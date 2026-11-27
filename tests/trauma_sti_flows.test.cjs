@@ -54,7 +54,7 @@ test('engine attaches each algorithm when its card is the top match', () => {
   assert.equal(t.top.id, 'ANT-TRAUMA');
   assert.equal(t.top.diagram && t.top.diagram.id, 'FD-ANT-TRAUMA');
   assert.equal(t.top.card && t.top.card.id, 'ANT-TRAUMA');
-  const s = E.triage('28 yo G2P1 at 38 weeks, syphilis status unknown, no RPR on file', C, tables, validation);
+  const s = E.triage('25 yo G1P0 at 37 weeks with HSV, active genital lesions', C, tables, validation);
   assert.equal(s.top.id, 'ANT-STI');
   assert.equal(s.top.diagram && s.top.diagram.id, 'FD-ANT-STI');
 });
@@ -232,7 +232,7 @@ test('algorithm images exist, display copies are precached, and index loads the 
     assert.ok(fs.existsSync(path.join(root, 'assets/display-diagrams/' + it.id + '.png')), it.id);
     assert.ok(sw.includes('./assets/display-diagrams/' + it.id + '.png'), it.id);
   }
-  assert.ok(sw.includes('v45-2026-11-20-live'));
+  assert.ok(sw.includes('v46-2026-11-27'));
   assert.ok(sw.includes('./js/flow-cues.js'));
   assert.match(html, /js\/flow-cues\.js/);
 });

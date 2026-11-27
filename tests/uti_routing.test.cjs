@@ -55,7 +55,7 @@ test('algorithm has no dose amounts and points treatment to the card', () => {
   assert.ok(fs.existsSync(path.join(base, flow.img)));
   assert.ok(fs.existsSync(path.join(base, 'assets/display-diagrams/FD-ANT-UTI.png')));
   const sw = fs.readFileSync(path.join(base, 'sw.js'), 'utf8');
-  assert.ok(sw.includes('v45-2026-11-20-live'));
+  assert.ok(sw.includes('v46-2026-11-27'));
   assert.ok(sw.includes('./assets/display-diagrams/FD-ANT-UTI.png'));
 });
 
@@ -83,11 +83,12 @@ test('septic 30-wk flank pain stays on SYS-03 with ANT-UTI as the source-card al
   assert.equal(offered(r, 'GYNB-06'), false);
 });
 
-test('non-pregnant pyelo still opens GYNB-06; syphilis still opens ANT-STI', () => {
+test('non-pregnant pyelo still opens GYNB-06; syphilis opens ANT-SYPH with ANT-STI offered', () => {
   const rNP = triage('32 yo nonpregnant woman with flank pain, CVA tenderness, dysuria');
   assert.equal(rNP.top && rNP.top.id, 'GYNB-06');
   const rSti = triage('28 yo G2P1 at 38 weeks, syphilis status unknown, no RPR on file');
-  assert.equal(rSti.top && rSti.top.id, 'ANT-STI');
+  assert.equal(rSti.top && rSti.top.id, 'ANT-SYPH');
+  assert.ok(offered(rSti, 'ANT-STI'));
 });
 
 test('cards and algorithm link both ways', () => {

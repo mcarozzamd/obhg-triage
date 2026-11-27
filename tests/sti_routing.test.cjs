@@ -32,8 +32,6 @@ test('ANT-STI card is present, released (no PROVISIONAL tag or personal name), w
 });
 
 const routes = [
-  ['28 yo G2P1 at 38 weeks, syphilis status unknown, no RPR on file', 'syphilis'],
-  ['30 yo G1P0 at 39 weeks in labor, RPR pending', 'RPR'],
   ['25 yo G1P0 at 37 weeks with HSV, active genital lesions', 'HSV'],
   ['29 yo G3P2 at 40 weeks, history of genital herpes, asking about suppression', 'herpes'],
   ['26 yo G1P0 at 38 weeks in labor with vulvar lesions and prodrome', 'lesions'],
@@ -119,16 +117,27 @@ test('Browse Guidelines lists STIs on Labor and Delivery and opens the card', as
   t.close();
 });
 
-test('HPI triage of syphilis in labor shows the ANT-STI card', async () => {
+test('HPI triage of syphilis in labor shows the syphilis-at-delivery card, with STIs on Labor and Delivery offered', async () => {
   const t = await open();
   t.click('start-clinician');
   t.$('hpi').value = '28 yo G2P1 at 38 weeks, syphilis status unknown, no RPR on file';
   t.click('go');
   assert.ok(t.vis('result'));
-  assert.match(t.$('top').textContent, /STIs on Labor and Delivery/);
+  assert.match(t.$('top').textContent, /Syphilis at delivery/);
   assert.match(t.$('top').textContent, /benzathine penicillin/i);
   assert.deepEqual(t.errors, []);
   t.close();
+});
+
+test('syphilis and RPR HPIs top ANT-SYPH and still offer ANT-STI', () => {
+  for (const hpi of [
+    '28 yo G2P1 at 38 weeks, syphilis status unknown, no RPR on file',
+    '30 yo G1P0 at 39 weeks in labor, RPR pending',
+  ]) {
+    const r = triage(hpi);
+    assert.equal(r.top && r.top.id, 'ANT-SYPH', hpi + ' → ' + (r.top && r.top.id));
+    assert.ok(offered(r, 'ANT-STI'), 'ANT-STI should still be offered for ' + hpi);
+  }
 });
 
 test('local decisions applied on ANT-STI: SMFM #69, always-treat trich, inpatient pyelo, J-H local policy; LactMed-not-CDC removed', () => {

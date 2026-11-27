@@ -69,6 +69,26 @@
     ]
   },
   {
+    "id": "ANT-CSABX",
+    "old": "Cesarean antibiotic prophylaxis (ACOG Practice Bulletin 199 + C/SOAP + Freret JAMA 2026)",
+    "name": "Cesarean antibiotic prophylaxis",
+    "review": "27 Nov 2026",
+    "aliases": [
+      "Cesarean antibiotic prophylaxis (ACOG Practice Bulletin 199 + C/SOAP + Freret JAMA 2026)",
+      "cesarean antibiotics",
+      "cesarean prophylaxis",
+      "azithromycin cesarean",
+      "unscheduled cesarean",
+      "nonelective cesarean",
+      "C/SOAP",
+      "cefazolin cesarean",
+      "ANT-CSABX"
+    ],
+    "codes": [
+      "ANT-CSABX"
+    ]
+  },
+  {
     "id": "LND-06",
     "old": "Shoulder dystocia (ACOG PB 178)",
     "name": "Shoulder dystocia",
@@ -753,6 +773,27 @@
     ]
   },
   {
+    "id": "ANT-SYPH",
+    "old": "Syphilis at delivery (ACOG Practice Advisory 2024, reaffirmed Oct 2025 + CDC STI 2021)",
+    "name": "Syphilis at delivery",
+    "review": "27 Nov 2026",
+    "aliases": [
+      "Syphilis at delivery (ACOG Practice Advisory 2024, reaffirmed Oct 2025 + CDC STI 2021)",
+      "syphilis",
+      "RPR",
+      "VDRL",
+      "Bicillin",
+      "Lentocilin",
+      "congenital syphilis",
+      "stillbirth syphilis",
+      "TP-PA",
+      "ANT-SYPH"
+    ],
+    "codes": [
+      "ANT-SYPH"
+    ]
+  },
+  {
     "id": "FD-ANT-TRAUMA",
     "old": "Trauma in pregnancy: evaluate, monitor, decide",
     "name": "Trauma in pregnancy: evaluate, monitor, decide",
@@ -852,6 +893,59 @@
     ],
     "codes": [
       "ANT-SUD"
+    ]
+  },
+  {
+    "id": "ANT-SUDSC",
+    "old": "Substance use screening at the delivery admission (SMFM Special Statement 2026)",
+    "name": "Substance use screening at delivery",
+    "review": "27 Nov 2026",
+    "aliases": [
+      "Substance use screening at the delivery admission (SMFM Special Statement 2026)",
+      "urine drug screen",
+      "UDS",
+      "drug screen",
+      "substance use screening",
+      "TAPS",
+      "DAST",
+      "4Ps",
+      "toxicology screen",
+      "ANT-SUDSC"
+    ],
+    "codes": [
+      "ANT-SUDSC"
+    ]
+  },
+  {
+    "id": "ANT-GLP1",
+    "old": "GLP-1 receptor agonists in pregnancy and lactation (ACOG Practice Advisory, October 2026)",
+    "name": "GLP-1 medicines in pregnancy and lactation",
+    "review": "27 Nov 2026",
+    "aliases": [
+      "GLP-1 receptor agonists in pregnancy and lactation (ACOG Practice Advisory, October 2026)",
+      "GLP-1",
+      "GLP1",
+      "GLP-1RA",
+      "semaglutide",
+      "tirzepatide",
+      "dulaglutide",
+      "liraglutide",
+      "exenatide",
+      "Ozempic",
+      "Wegovy",
+      "Mounjaro",
+      "Zepbound",
+      "Trulicity",
+      "Victoza",
+      "Saxenda",
+      "Rybelsus",
+      "Byetta",
+      "Bydureon",
+      "compounded GLP-1",
+      "ANT-GLP1"
+    ],
+    "codes": [
+      "ANT-GLP1"
     ]
   },
   {
