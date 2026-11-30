@@ -1,6 +1,6 @@
 # v48 live: Unit board, readable share/print, board/log links, Charges (30 Nov 2026)
 
-Worktree `/workspace/obhg-triage-unit-board-2026-11-30`, branch `unit-board-2026-11-30`, from live main `522f1d5`. Released to main on the owner's go (30 Nov 2026). Cache `obhg-triage-v49-2026-11-30-dictation`.
+Worktree `/workspace/obhg-triage-unit-board-2026-11-30`, branch `unit-board-2026-11-30`, from live main `522f1d5`. Released to main on the owner's go (30 Nov 2026). Cache `obhg-triage-v50-2026-11-30-2south`.
 
 - Unit board (board.html): units with tabs (All / LD / AP/PP ...), room search, compact empty-room tiles, AP/PP fields (status, GA or PPD/POD, key issues/meds, pending labs, plan/notes), Rooms & units editor (ranges or single rooms, add/remove units, presets), saved per device in localStorage (`ldb.layout.v1.<board>`). Patient data stays in IndexedDB.
 - Presets: `?unit=demo` (101-110), `?unit=large` (L&D 1-20 + AP/PP 1-93), default (no param) unchanged. Old saved boards (bare room keys) migrate into the L&D unit.
@@ -17,5 +17,16 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
 - Words the parser does not recognize go into a new Notes field on the card. Later dictations add to Notes after "; " and never repeat a note.
 - Initials are now only the first word after the room, so a short word later in the line is not taken as initials.
 - The share text, the PDF and the print view show "Age, G/P, GA", and the details include "Notes: ...".
-- AP/PP "Plan / notes" is renamed "Plan" because Notes has its own field. Cache is v49-2026-11-30-dictation.
+- AP/PP "Plan / notes" is renamed "Plan" because Notes has its own field. Cache is v50-2026-11-30-2south.
 - Doc's converter: optional patient keys `age` and `notes` (plain strings).
+
+## Default board: L&D + 2 South (30 Nov 2026, live)
+- The default board ("My unit", no ?unit=) keeps its L&D unit exactly as it was (unit id `ld`, the same 16 rooms 212-250, data untouched). It adds "2 South (Antepartum/Postpartum)", which has 17 even-numbered rooms: 206-226 and 268-278 (228-266 skipped).
+- The tabs read: All units | L&D | 2 South. A unit can now carry an optional `tab` label.
+- Dictation accepts "LD 214", "2S 214", "2 South 214" and "2South 214". Compass words (North/South/East/West) shorten to N/S/E/W for every unit code.
+- Rooms 212-226 are on both units. On the All tab a bare number there goes to L&D, and the preview says so (e.g. "Say 2S 214 for 2 South"). On the 2 South tab it goes to 2 South. Bare 206-210 and 268-278 go to 2 South.
+- Saved layouts:
+  - A device still on the old default (one L&D unit that still has every original room) gains 2 South once and is tagged `2s-2026-11-30`. Its patients stay where they were.
+  - A layout with rooms removed, a renamed unit or extra units is left alone.
+  - Removing 2 South later does not bring it back.
+- The ?unit=large and ?unit=demo boards are unchanged. Cache is v50-2026-11-30-2south.

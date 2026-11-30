@@ -89,6 +89,7 @@ function normUnit(u, i) {
     name: String((u && u.name) || KIND_LABEL[kind]).slice(0, 40),
     code: String((u && u.code) || KIND_CODE[kind]).slice(0, 8).toUpperCase(),
     kind: kind,
+    tab: String((u && u.tab) || "").slice(0, 16),
     rooms: parseRooms(u && u.rooms)
   };
 }
@@ -108,18 +109,41 @@ function defaultLayoutFor(site) {
   for (const r of ((site && site.antepartumRooms) || []).map(String)) if (rooms.indexOf(r) < 0) rooms.push(r);
   return normLayout([{ id: "ld", name: "Labor & Delivery", code: "LD", kind: "ld", rooms: rooms }]);
 }
+let layoutTags = [];
+/* One-time upgrade of a saved layout that is still the old default (one L&D unit with every original room).
+   Adds the new unit(s) and never removes rooms, so patients stay where they are. Customized layouts are left alone. */
+function upgradeLayout(units, tags) {
+  const up = SITE && SITE.layoutUpgrade;
+  if (!up || tags.indexOf(up.tag) >= 0) return null;
+  const only = units.length === 1 && units[0].kind === "ld" ? units[0] : null;
+  if (!only || !(up.ifSingleLdWith || []).every(r => only.rooms.indexOf(String(r)) >= 0)) return null;
+  if (only.name !== "Labor & Delivery" || only.code !== "LD") return null;
+  if (up.tabs && up.tabs[only.id] && !only.tab) only.tab = up.tabs[only.id];
+  return normLayout(units.concat(JSON.parse(JSON.stringify(up.add))));
+}
 function loadLayout() {
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
     if (raw) {
       const l = JSON.parse(raw);
-      if (l && Array.isArray(l.units) && l.units.length) return normLayout(l.units);
+      if (l && Array.isArray(l.units) && l.units.length) {
+        layoutTags = Array.isArray(l.tags) ? l.tags.map(String) : [];
+        const units = normLayout(l.units);
+        const up = upgradeLayout(units, layoutTags);
+        if (up) {
+          layoutTags.push(SITE.layoutUpgrade.tag);
+          try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, site: siteId, units: up, tags: layoutTags })); } catch (e) {}
+          return up;
+        }
+        return units;
+      }
     }
   } catch (e) { /* storage unavailable or bad JSON: use the default */ }
+  if (SITE && SITE.layoutUpgrade) layoutTags = [SITE.layoutUpgrade.tag];
   return defaultLayoutFor(SITE);
 }
 function saveLayout() {
-  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, site: siteId, units: layout })); } catch (e) {}
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, site: siteId, units: layout, tags: layoutTags })); } catch (e) {}
 }
 let layout = loadLayout();
 function unitById(id) { return layout.find(u => u.id === id) || null; }
@@ -395,14 +419,20 @@ function parseDictation(text) {
   if (!raw) { result.errors.push("Type or dictate an update first."); return result; }
   let s = raw.replace(/\s+/g, " ");
   // Optional unit code first (LD, AP, PP, AP/PP or the unit's own code), then the room.
-  const roomM = s.match(/^(?:([A-Za-z][A-Za-z&\/]{0,7})\s+)?(\d{1,4}[A-Za-z]?)\b/);
-  if (roomM && (!roomM[1] || resolveUnitCode(roomM[1]))) {
+  // Codes may start with a digit and may be spelled out: "2S 206", "2 South 206", "2South 206".
+  let roomM = s.match(/^([A-Za-z0-9][A-Za-z0-9&\/]{0,7}(?:\s?(?:north|south|east|west)\b)?)\s+(\d{1,4}[A-Za-z]?)\b/i);
+  if (!roomM || !resolveUnitCode(roomM[1])) {
+    const plain = s.match(/^(\d{1,4}[A-Za-z]?)\b/);
+    roomM = plain ? [plain[0], "", plain[1]] : null;
+  }
+  if (roomM) {
     const room = roomM[2].toUpperCase();
     s = s.slice(roomM[0].length).trim();
     const hit = resolveRoom(roomM[1] || "", room);
     if (hit.key) {
       result.room = hit.key;
       if (hit.mode) result.applied.mode = hit.mode;
+      if (hit.note) result.tokens.push(hit.note);
     } else result.errors.push(hit.error);
   }
   const take = (re, fn) => {
@@ -519,13 +549,15 @@ function parseDictation(text) {
 }
 
 function resolveUnitCode(code) {
-  const c = String(code || "").toUpperCase().replace(/&/g, "").replace(/\//g, "");
+  const compass = x => x.replace(/NORTH$/, "N").replace(/SOUTH$/, "S").replace(/EAST$/, "E").replace(/WEST$/, "W");
+  const c = compass(String(code || "").toUpperCase().replace(/[&\/\s]/g, ""));
   if (!c) return null;
   const hits = [];
   for (const u of layout) {
-    const own = u.code.toUpperCase().replace(/&/g, "").replace(/\//g, "");
+    const own = compass(u.code.toUpperCase().replace(/[&\/\s]/g, ""));
+    const tabC = compass(String(u.tab || "").toUpperCase().replace(/[&\/\s]/g, ""));
     let mode = null, ok = false;
-    if (c === own) ok = true;
+    if (c === own || (tabC && c === tabC)) ok = true;
     if ((c === "LD" || c === "LND") && u.kind === "ld") ok = true;
     if (c === "AP" && (u.kind === "ap" || u.kind === "appp")) { ok = true; mode = "antepartum"; }
     if (c === "PP" && (u.kind === "pp" || u.kind === "appp")) { ok = true; mode = "postpartum"; }
@@ -544,7 +576,13 @@ function resolveRoom(code, room) {
     if (!cands.length) return { error: "Room " + room + " is not on this board's room list." };
     if (cands.length > 1) {
       const act = cands.find(h => h.unit.id === activeUnit);
+      const pref = SITE && SITE.overlapDefault ? cands.find(h => h.unit.id === SITE.overlapDefault) : null;
       if (act) cands = [act];
+      else if (pref) {
+        const others = cands.filter(h => h !== pref).map(h => h.unit);
+        return { key: keyOf(pref.unit.id, room), mode: null,
+          note: "Room " + room + " is also on " + others.map(u => u.tab || u.name).join(", ") + ": using " + (pref.unit.tab || pref.unit.name) + ". Say " + others[0].code + " " + room + " for " + (others[0].tab || others[0].name) + "." };
+      }
       else return { error: "Room " + room + " is on " + cands.map(h => h.unit.name).join(" and ") + ". Start with the unit, for example " + cands[0].unit.code + " " + room + ", or pick that unit's tab." };
     }
   }
@@ -762,7 +800,7 @@ function renderUnitTabs() {
   let h = tab("all", "All units", all.filter(k => patientAt(k)).length, all.length);
   for (const u of layout) {
     const ks = unitKeys(u);
-    h += tab(u.id, u.code, ks.filter(k => patientAt(k)).length, ks.length);
+    h += tab(u.id, u.tab || u.code, ks.filter(k => patientAt(k)).length, ks.length);
   }
   nav.innerHTML = h;
   nav.querySelectorAll("button[data-unit]").forEach(b => b.onclick = () => {
@@ -1341,7 +1379,7 @@ function renderRooms(msg) {
   box.querySelectorAll("fieldset.unit-edit").forEach(fs => {
     const i = parseInt(fs.dataset.i, 10);
     const u = roomsDraft[i];
-    fs.querySelector('[data-k="name"]').addEventListener("input", ev => { u.name = ev.target.value; fs.querySelector("legend").textContent = u.name || ("Unit " + (i + 1)); });
+    fs.querySelector('[data-k="name"]').addEventListener("input", ev => { u.name = ev.target.value; u.tab = ""; fs.querySelector("legend").textContent = u.name || ("Unit " + (i + 1)); });
     fs.querySelector('[data-k="code"]').addEventListener("input", ev => { u.code = ev.target.value.toUpperCase(); });
     fs.querySelector('[data-k="kind"]').addEventListener("change", ev => {
       const old = u.kind;

@@ -1,0 +1,68 @@
+// Default board (My unit): L&D keeps its rooms; 2 South (AP/PP) added; old saved layouts upgraded once (30 Nov 2026).
+// Fake initials only. Run: BASE=http://127.0.0.1:8931/ SHOTS=/path node tests/unit_2south_browser.js
+const {chromium}=require('playwright-core');const path=require('path');const fs=require('fs');
+const BASE=(process.env.BASE||'http://127.0.0.1:8931/').replace(/\/?$/,'/');
+const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/unit-board/app-preview';fs.mkdirSync(SHOTS,{recursive:true});
+const OLD=['212','214','216','218','220','222','224','226','234','236','238','240','244','246','248','250'];
+const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','268','270','272','274','276','278'];
+(async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});let n=0,f=0;const ok=(c,m)=>{n++;if(!c){f++;console.log('FAIL '+m);}else console.log('PASS '+m);};
+ const mk=async()=>{const c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));return {c,p,errs};};
+ const tabs=p=>p.$$eval('#unitTabs button',bs=>bs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
+ const lay=p=>p.evaluate(()=>layout.map(u=>({id:u.id,code:u.code,tab:u.tab,kind:u.kind,rooms:u.rooms})));
+ // 1. fresh device
+ {const {c,p,errs}=await mk();await p.goto(BASE+'board.html');await p.waitForSelector('#board');
+  const L=await lay(p);ok(L.length===2&&L[0].id==='ld'&&JSON.stringify(L[0].rooms)===JSON.stringify(OLD),'fresh: L&D unit unchanged (16 rooms 212-250)');
+  ok(L[1].code==='2S'&&L[1].kind==='appp'&&JSON.stringify(L[1].rooms)===JSON.stringify(SOUTH),'fresh: 2 South AP/PP with 17 even rooms 206-226, 268-278');
+  const T=await tabs(p);ok(T.join('|')==='All units 0/33|L&D 0/16|2 South 0/17','fresh: tabs '+T.join(' | '));
+  const parse=t=>p.evaluate(t=>{const r=parseDictation(t);return {room:r.room,initials:r.initials,mode:r.applied.mode||'',err:r.errors.join(' '),tok:r.tokens.join(' | ')};},t);
+  let r=await parse('LD 214 MW 6 cm');ok(r.room==='ld:214'&&r.initials==='MW','LD 214 -> ld:214');
+  r=await parse('2S 214 AB 31w2d');ok(r.room==='2s:214'&&r.initials==='AB','2S 214 -> 2s:214');
+  r=await parse('2 South 206 CD');ok(r.room==='2s:206'&&r.initials==='CD','2 South 206 -> 2s:206');
+  r=await parse('2South 278 EF');ok(r.room==='2s:278'&&r.initials==='EF','2South 278 -> 2s:278');
+  r=await parse('2s 270 GH');ok(r.room==='2s:270','lowercase 2s 270 -> 2s:270');
+  r=await parse('206 JK');ok(r.room==='2s:206'&&r.initials==='JK','plain 206 -> 2 South');
+  r=await parse('272 JK');ok(r.room==='2s:272','plain 272 -> 2 South');
+  r=await parse('240 LM 5 cm');ok(r.room==='ld:240','plain 240 -> L&D');
+  r=await parse('214 NP 4 cm');ok(r.room==='ld:214'&&/also on 2 South/.test(r.tok)&&/2S 214/.test(r.tok),'plain 214 (on both) -> L&D with a preview note: '+r.tok);
+  r=await parse('PP 210 QR');ok(r.room==='2s:210'&&r.mode==='postpartum','PP 210 -> 2 South postpartum');
+  r=await parse('2S 240 ST');ok(!r.room&&/not on the 2S/i.test(r.err),'2S 240 rejected (not a 2 South room)');
+  r=await parse('LD 206 ST');ok(!r.room&&/not on the LD/i.test(r.err),'LD 206 rejected (not an L&D room)');
+  await p.click('#unitTabs button[data-unit="2s"]');r=await parse('214 UV');ok(r.room==='2s:214','214 on the 2 South tab -> 2 South');
+  await p.click('#unitTabs button[data-unit="all"]');
+  await p.fill('#dictation','2 South 206 KL 24yo 34w1d PPROM latency abx');await p.click('#parseBtn');await p.click('#parseConfirm');
+  await p.waitForSelector('article.card[data-room="2s:206"]:not(.empty)');
+  await p.fill('#dictation','LD 236 MW 31yo 39w2d 6 cm pit 4');await p.click('#parseBtn');await p.click('#parseConfirm');
+  await p.waitForSelector('article.card[data-room="ld:236"]:not(.empty)');
+  ok((await tabs(p)).join('|')==='All units 2/33|L&D 1/16|2 South 1/17','dictated patients land in the right units');
+  await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:path.join(SHOTS,'iphone-default-ld-2south.png')});
+  ok(!errs.length,'fresh: no page errors '+errs.join('|'));await c.close();}
+ // 2. device on the old default with fake patients (legacy bare key + new key) -> upgraded once, patients kept
+ {const {c,p,errs}=await mk();await p.goto(BASE+'board.html?view=all');
+  const now=new Date().toISOString();
+  await p.evaluate(async({OLD,now})=>{localStorage.setItem('ldb.layout.v1.unit',JSON.stringify({version:1,site:'unit',units:[{id:'ld',name:'Labor & Delivery',code:'LD',kind:'ld',rooms:OLD}]}));
+   const rec={site:'unit',schema:2,savedAt:now,patients:{'ld:212':{initials:'ZA',mode:'labor',updated:now,fields:{}},'240':{initials:'ZB',mode:'postpartum',updated:now,fields:{}}},unassigned:[]};
+   await new Promise((res,rej)=>{const r=indexedDB.open('obhg-ld-board',1);r.onupgradeneeded=()=>r.result.createObjectStore('boards');r.onsuccess=()=>{const tx=r.result.transaction('boards','readwrite');tx.objectStore('boards').put(rec,'ldb.v2.unit');tx.oncomplete=()=>{r.result.close();res();};tx.onerror=()=>rej(tx.error);};});},{OLD,now});
+  await p.reload();await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)');
+  const L=await lay(p);ok(L.length===2&&L[1].id==='2s'&&L[1].rooms.length===17&&JSON.stringify(L[0].rooms)===JSON.stringify(OLD),'old default layout upgraded: L&D same, 2 South added');
+  ok(await p.locator('article.card[data-room="ld:240"]:not(.empty)').count()===1,'legacy patient 240 kept in L&D');
+  ok((await tabs(p)).join('|')==='All units 2/33|L&D 2/16|2 South 0/17','upgrade: patients stay in L&D');
+  const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('ldb.layout.v1.unit')));ok(saved.units.length===2&&saved.tags.indexOf('2s-2026-11-30')>=0,'upgrade saved once with tag');
+  // removing 2 South afterwards sticks (no re-add)
+  await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ldb.layout.v1.unit'));s.units=s.units.slice(0,1);localStorage.setItem('ldb.layout.v1.unit',JSON.stringify(s));});
+  await p.reload();await p.waitForSelector('#board');ok((await lay(p)).length===1,'a user who removes 2 South later does not get it back');
+  ok(!errs.length,'upgrade: no page errors '+errs.join('|'));await c.close();}
+ // 3. customized layout left alone
+ {const {c,p,errs}=await mk();await p.goto(BASE+'board.html');
+  await p.evaluate(()=>localStorage.setItem('ldb.layout.v1.unit',JSON.stringify({version:1,site:'unit',units:[{id:'ld',name:'Labor & Delivery',code:'LD',kind:'ld',rooms:['212','214','216']}]})));
+  await p.reload();await p.waitForSelector('#board');const L=await lay(p);ok(L.length===1&&L[0].rooms.length===3,'customized layout (rooms removed) left alone');
+  await p.evaluate(()=>localStorage.setItem('ldb.layout.v1.unit',JSON.stringify({version:1,site:'unit',units:[{id:'ld',name:'Labor & Delivery',code:'LD',kind:'ld',rooms:['212']},{id:'pp',name:'Postpartum',code:'PP',kind:'pp',rooms:['300-310']}]})));
+  await p.reload();await p.waitForSelector('#board');ok((await lay(p)).map(u=>u.id).join(',')==='ld,pp','customized two-unit layout left alone');
+  await c.close();}
+ // 4. other presets unaffected
+ {const {c,p,errs}=await mk();await p.goto(BASE+'board.html?unit=large');await p.waitForSelector('#board');
+  ok((await tabs(p)).join('|')==='All units 0/113|LD 0/20|AP/PP 0/93','?unit=large unchanged');
+  const r=await p.evaluate(()=>parseDictation('5 MW').errors.join(' '));ok(/Start with the unit/.test(r),'?unit=large still asks for a unit on overlapping rooms');
+  await p.goto(BASE+'board.html?unit=demo');await p.waitForSelector('#board');const L=await lay(p);
+  ok(L.length===1&&L[0].rooms.join(',')==='101,102,103,104,105,106,107,108,109,110'&&await p.locator('#unitTabs').isHidden(),'?unit=demo unchanged (101-110, no tabs)');
+  ok(!errs.length,'presets: no page errors');await c.close();}
+ console.log((n-f)+'/'+n+' default board L&D + 2 South checks');await b.close();process.exitCode=f?1:0;})();

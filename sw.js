@@ -16,7 +16,7 @@
 // v24 (11 Nov 2026): precaches the plain-name diagram images the app shows; original diagram files are cached on first use.
 // Only deletes caches with its own prefix. Cache-first assets, network-first navigation. No network calls carry user input.
 const PREFIX = 'obhg-triage-';
-const CACHE = PREFIX + 'v49-2026-11-30-dictation';
+const CACHE = PREFIX + 'v50-2026-11-30-2south';
 const ASSETS = [
   './',
   './index.html',
