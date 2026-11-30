@@ -1,6 +1,6 @@
 # v48 live: Unit board, readable share/print, board/log links, Charges (30 Nov 2026)
 
-Worktree `/workspace/obhg-triage-unit-board-2026-11-30`, branch `unit-board-2026-11-30`, from live main `522f1d5`. Released to main on the owner's go (30 Nov 2026). Cache `obhg-triage-v51-2026-11-30-2north`.
+Worktree `/workspace/obhg-triage-unit-board-2026-11-30`, branch `unit-board-2026-11-30`, from live main `522f1d5`. Released to main on the owner's go (30 Nov 2026). Cache `obhg-triage-v52-2026-11-30-ga-ap`.
 
 - Unit board (board.html): units with tabs (All / LD / AP/PP ...), room search, compact empty-room tiles, AP/PP fields (status, GA or PPD/POD, key issues/meds, pending labs, plan/notes), Rooms & units editor (ranges or single rooms, add/remove units, presets), saved per device in localStorage (`ldb.layout.v1.<board>`). Patient data stays in IndexedDB.
 - Presets: `?unit=demo` (101-110), `?unit=large` (L&D 1-20 + AP/PP 1-93), default (no param) unchanged. Old saved boards (bare room keys) migrate into the L&D unit.
@@ -17,7 +17,7 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
 - Words the parser does not recognize go into a new Notes field on the card. Later dictations add to Notes after "; " and never repeat a note.
 - Initials are now only the first word after the room, so a short word later in the line is not taken as initials.
 - The share text, the PDF and the print view show "Age, G/P, GA", and the details include "Notes: ...".
-- AP/PP "Plan / notes" is renamed "Plan" because Notes has its own field. Cache is v51-2026-11-30-2north.
+- AP/PP "Plan / notes" is renamed "Plan" because Notes has its own field. Cache is v52-2026-11-30-ga-ap.
 - Doc's converter: optional patient keys `age` and `notes` (plain strings).
 
 ## Default board: L&D + 2 South (30 Nov 2026, live)
@@ -29,7 +29,7 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
   - A device still on the old default (one L&D unit that still has every original room) gains 2 South once and is tagged `2s-2026-11-30`. Its patients stay where they were.
   - A layout with rooms removed, a renamed unit or extra units is left alone.
   - Removing 2 South later does not bring it back.
-- The ?unit=large and ?unit=demo boards are unchanged. Cache is v51-2026-11-30-2north.
+- The ?unit=large and ?unit=demo boards are unchanged. Cache is v52-2026-11-30-ga-ap.
 
 ## Default board: 2 North (L&D) + 2 South (30 Nov 2026, live)
 - These are separate wings. The L&D unit is now "2 North (Labor & Delivery)": code 2N, tab "2 North". Its unit id stays `ld`, so patient keys and rooms don't change.
@@ -39,4 +39,12 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
   - The old one-unit L&D default is renamed to 2 North and gains 2 South.
   - A layout from the first 2 South release is renamed only.
   - If 2 South was removed after that release, the layout is renamed only and 2 South is not added back.
-- The "previews as L&D" note from the first 2 South release is gone. The ?unit=large and ?unit=demo boards are unchanged. Cache is v51-2026-11-30-2north.
+- The "previews as L&D" note from the first 2 South release is gone. The ?unit=large and ?unit=demo boards are unchanged. Cache is v52-2026-11-30-ga-ap.
+
+## GA means antepartum on combined AP/PP units (30 Nov 2026, live)
+- On a combined AP/PP unit (2 South on the default board, AP/PP on ?unit=large), a patient switches to Antepartum when a gestational age shows up in any of these places:
+  - dictation
+  - the GA field
+  - text typed in Notes, Plan or Indication (39w2d, 34 weeks, 31 wks, 39+2, GA 30; weeks 4-44 only)
+- An explicit choice always wins: AP or PP in the dictation, the AP-or-PP chips, or a delivery entry (SVD/CS/VBAC/vac). It is saved as `modeSet`, so a later GA edit never flips that patient.
+- Patients with no GA still start as Postpartum. L&D units and the demo board are unchanged. Cache is v52-2026-11-30-ga-ap.

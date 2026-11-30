@@ -438,7 +438,7 @@ function parseDictation(text) {
     const hit = resolveRoom(roomM[1] || "", room);
     if (hit.key) {
       result.room = hit.key;
-      if (hit.mode) result.applied.mode = hit.mode;
+      if (hit.mode) { result.applied.mode = hit.mode; result.applied.modeExplicit = true; }
       if (hit.note) result.tokens.push(hit.note);
     } else result.errors.push(hit.error);
   }
@@ -503,6 +503,7 @@ function parseDictation(text) {
     else if (x.indexOf("vac") === 0 || x === "forceps") route = "vac";
     result.applied.delivery_route = route;
     result.applied.mode = "postpartum";
+    result.applied.modeExplicit = true;
     result.tokens.push("Delivery " + route);
   });
   take(/\bebl\s*(\d+)\b/i, m => {
@@ -616,13 +617,16 @@ function applyParsed(parsed) {
   }
   if (a.provider) p.provider = a.provider;
   if (a.mode) p.mode = a.mode;
+  if (a.modeExplicit) p.modeSet = true;
   ["exam", "oxytocin", "misoprostol", "cook", "epidural", "gbs", "delivery_route", "ebl", "nitrous"].forEach(id => {
     if (a[id] != null && a[id] !== "") p.fields[id] = { value: a[id], updated: ts };
   });
   if (a.delivery_route) {
     p.mode = "postpartum";
+    p.modeSet = true;
     if (!fget(p, "delivery_time").value) p.fields.delivery_time = { value: fmtTime(ts), updated: ts };
   }
+  inferAntepartum(p, room);
   p.updated = ts;
   state.patients[room] = p;
   if (p.initials) {
@@ -631,10 +635,35 @@ function applyParsed(parsed) {
   saveState();
 }
 
+/* Combined AP/PP units: a gestational age (GA field, or a GA written in Notes, Plan or Indication) means the patient
+   is antepartum, unless AP/PP was chosen explicitly (AP/PP in dictation, the AP-or-PP chips, or a delivery entry). */
+const GA_TEXT_RE = /\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b|\b(\d{1,2})w\d|\b(\d{1,2})\s*\+\s*[0-6](?!\d)|\bGA\s*:?\s*(\d{1,2})\b/gi;
+function textHasGA(t) {
+  const str = String(t || "");
+  GA_TEXT_RE.lastIndex = 0;
+  let m;
+  while ((m = GA_TEXT_RE.exec(str))) {
+    const w = +(m[1] || m[2] || m[3] || m[4]);
+    if (w >= 4 && w <= 44) return true;
+  }
+  return false;
+}
+function patientHasGA(p) {
+  return !!String(p.ga || "").trim() || textHasGA(p.notes) || textHasGA(p.next_step) || textHasGA(p.indication);
+}
+function inferAntepartum(p, room) {
+  const u = unitOfKey(room);
+  if (!u || u.kind !== "appp" || p.modeSet) return false;
+  if (fget(p, "delivery_route").value) return false;
+  if (p.mode !== "antepartum" && patientHasGA(p)) { p.mode = "antepartum"; return true; }
+  return false;
+}
 function setCore(room, field, value) {
   const p = patientAt(room);
   if (!p) return;
   p[field] = value;
+  if (field === "mode") p.modeSet = true;
+  else if (field === "ga" || field === "notes" || field === "next_step" || field === "indication") inferAntepartum(p, room);
   p.updated = iso(clock());
   if (field === "mode" && value === "postpartum") p.fields = p.fields || {};
   saveState();
@@ -646,7 +675,7 @@ function setField(room, id, value) {
   const ts = iso(clock());
   p.fields = p.fields || {};
   p.fields[id] = { value: value, updated: ts };
-  if (id === "delivery_route" && value) p.mode = "postpartum";
+  if (id === "delivery_route" && value) { p.mode = "postpartum"; p.modeSet = true; }
   p.updated = ts;
   saveState();
   render();
@@ -975,6 +1004,8 @@ function addPatientToRoom(room, initials, mode) {
   };
   p.initials = init;
   p.mode = unitModes.indexOf(mode) >= 0 ? mode : defaultMode(unitOfKey(room));
+  if (p.mode !== defaultMode(unitOfKey(room))) p.modeSet = true;
+  inferAntepartum(p, String(room));
   p.updated = ts;
   p.fields = p.fields || {};
   state.patients[String(room)] = p;
