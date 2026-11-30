@@ -5,7 +5,7 @@ const fs=require('fs');
 const path=require('path');
 const BASE=(process.env.BASE||'http://127.0.0.1:8899/').replace(/\/?$/,'/');
 const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/ld-board/app-preview';
-const CACHE=process.env.CACHE||'v47-2026-11-27';
+const CACHE=process.env.CACHE||'v48-2026-11-30-unitboard';
 const DISCLAIMER='only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop';
 fs.mkdirSync(SHOTS,{recursive:true});
 
@@ -30,40 +30,40 @@ fs.mkdirSync(SHOTS,{recursive:true});
 
     // Empty board: All rooms, add a patient to 212, edit a note, persist
     await p.click('#viewAll');
-    await p.waitForSelector('article.card.empty[data-room="212"]');
-    await p.click('article.card.empty[data-room="212"] .card-head');
-    await p.waitForSelector('article.card.empty[data-room="212"].open form.add-patient');
-    await p.fill('article[data-room="212"] form.add-patient input[name="initials"]','AA');
-    await p.selectOption('article[data-room="212"] form.add-patient select[name="mode"]','labor');
-    await p.click('article[data-room="212"] form.add-patient button[type="submit"]');
-    await p.waitForSelector('article.card[data-room="212"]:not(.empty)');
-    ok(await p.locator('article[data-room="212"] .ident .name').innerText().then(t=>t.includes('AA')), 'added room 212 with initials AA');
+    await p.waitForSelector('article.card.empty[data-room="ld:212"]');
+    await p.click('article.card.empty[data-room="ld:212"] .card-head');
+    await p.waitForSelector('article.card.empty[data-room="ld:212"].open form.add-patient');
+    await p.fill('article[data-room="ld:212"] form.add-patient input[name="initials"]','AA');
+    await p.selectOption('article[data-room="ld:212"] form.add-patient select[name="mode"]','labor');
+    await p.click('article[data-room="ld:212"] form.add-patient button[type="submit"]');
+    await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)');
+    ok(await p.locator('article[data-room="ld:212"] .ident .name').innerText().then(t=>t.includes('AA')), 'added room 212 with initials AA');
 
     // Open card and edit cervical exam + a notes-style field
-    if(!await p.locator('article[data-room="212"].open').count()) await p.click('article[data-room="212"] .card-head');
-    await p.waitForSelector('article[data-room="212"].open input[data-field="exam"]');
-    await p.fill('article[data-room="212"] input[data-field="exam"]','6 cm');
-    await p.locator('article[data-room="212"] input[data-field="exam"]').blur();
+    if(!await p.locator('article[data-room="ld:212"].open').count()) await p.click('article[data-room="ld:212"] .card-head');
+    await p.waitForSelector('article[data-room="ld:212"].open input[data-field="exam"]');
+    await p.fill('article[data-room="ld:212"] input[data-field="exam"]','6 cm');
+    await p.locator('article[data-room="ld:212"] input[data-field="exam"]').blur();
     // also next_step (full-width notes)
-    const note=p.locator('article[data-room="212"] textarea[data-core="next_step"]');
+    const note=p.locator('article[data-room="ld:212"] textarea[data-core="next_step"]');
     if(await note.count()){ await note.fill('Labor curve; recheck in 2 h'); await note.blur(); }
     await p.waitForTimeout(200);
-    ok(await p.locator('article[data-room="212"] input[data-field="exam"]').inputValue().then(v=>v==='6 cm'), 'exam edited to 6 cm');
+    ok(await p.locator('article[data-room="ld:212"] input[data-field="exam"]').inputValue().then(v=>v==='6 cm'), 'exam edited to 6 cm');
 
     // Persist across reload
     await p.reload({waitUntil:'load'});
     await p.waitForSelector('#board');
     await p.click('#viewAll');
-    await p.waitForSelector('article.card[data-room="212"]:not(.empty)');
-    ok(await p.locator('article[data-room="212"] .ident .name').innerText().then(t=>t.includes('AA')), 'initials AA persist after reload');
-    if(!await p.locator('article[data-room="212"].open').count()) await p.click('article[data-room="212"] .card-head');
-    await p.waitForSelector('article[data-room="212"] input[data-field="exam"]');
-    ok(await p.locator('article[data-room="212"] input[data-field="exam"]').inputValue().then(v=>v==='6 cm'), 'exam 6 cm persists after reload');
+    await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)');
+    ok(await p.locator('article[data-room="ld:212"] .ident .name').innerText().then(t=>t.includes('AA')), 'initials AA persist after reload');
+    if(!await p.locator('article[data-room="ld:212"].open').count()) await p.click('article[data-room="ld:212"] .card-head');
+    await p.waitForSelector('article[data-room="ld:212"] input[data-field="exam"]');
+    ok(await p.locator('article[data-room="ld:212"] input[data-field="exam"]').inputValue().then(v=>v==='6 cm'), 'exam 6 cm persists after reload');
 
     // Export via share confirm (download fallback when Web Share is unavailable)
     const [download]=await Promise.all([
       p.waitForEvent('download',{timeout:8000}),
-      (async()=>{ await p.click('#shareBtn'); await p.waitForSelector('#shareMask.show'); ok((await p.locator('#shareDlgText').innerText()).includes(DISCLAIMER),'confirm dialog repeats the disclaimer'); await p.click('#shareConfirm'); })()
+      (async()=>{ await p.click('#shareBtn'); await p.waitForSelector('#shareMask.show'); ok((await p.locator('#shareDlgText').innerText()).includes(DISCLAIMER),'confirm dialog repeats the disclaimer'); await p.click('#shareData'); })()
     ]).catch(e=>{ ok(false,'export did not produce a file: '+e.message); return [null]; });
     let exported=null;
     if(download){
@@ -72,8 +72,8 @@ fs.mkdirSync(SHOTS,{recursive:true});
       exported=dest;
       const raw=fs.readFileSync(dest,'utf8');
       const data=JSON.parse(raw);
-      ok(data.type==='obhg-ld-board' && data.patients && data.patients['212'] && data.patients['212'].initials==='AA', 'exported JSON has room 212 AA');
-      ok(data.patients['212'].fields && data.patients['212'].fields.exam && data.patients['212'].fields.exam.value==='6 cm', 'exported exam is 6 cm');
+      ok(data.type==='obhg-ld-board' && data.patients && data.patients['ld:212'] && data.patients['ld:212'].initials==='AA', 'exported JSON has room 212 AA');
+      ok(data.patients['ld:212'].fields && data.patients['ld:212'].fields.exam && data.patients['ld:212'].fields.exam.value==='6 cm', 'exported exam is 6 cm');
     }
 
     // Clear, then import
@@ -81,15 +81,15 @@ fs.mkdirSync(SHOTS,{recursive:true});
     await p.click('#clearYes');
     await p.waitForTimeout(200);
     await p.click('#viewAll');
-    ok(await p.locator('article.card.empty[data-room="212"]').count().then(c=>c===1), 'room 212 empty after clear');
+    ok(await p.locator('article.card.empty[data-room="ld:212"]').count().then(c=>c===1), 'room 212 empty after clear');
 
     if(exported){
       await p.setInputFiles('#loadShared', exported);
-      await p.waitForSelector('article.card[data-room="212"]:not(.empty)',{timeout:5000});
-      ok(await p.locator('article[data-room="212"] .ident .name').innerText().then(t=>t.includes('AA')), 'import restores initials AA');
-      if(!await p.locator('article[data-room="212"].open').count()) await p.click('article[data-room="212"] .card-head');
-      await p.waitForSelector('article[data-room="212"] input[data-field="exam"]');
-      ok(await p.locator('article[data-room="212"] input[data-field="exam"]').inputValue().then(v=>v==='6 cm'), 'import restores exam 6 cm');
+      await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)',{timeout:5000});
+      ok(await p.locator('article[data-room="ld:212"] .ident .name').innerText().then(t=>t.includes('AA')), 'import restores initials AA');
+      if(!await p.locator('article[data-room="ld:212"].open').count()) await p.click('article[data-room="ld:212"] .card-head');
+      await p.waitForSelector('article[data-room="ld:212"] input[data-field="exam"]');
+      ok(await p.locator('article[data-room="ld:212"] input[data-field="exam"]').inputValue().then(v=>v==='6 cm'), 'import restores exam 6 cm');
     }
 
     // No duplicate NT when example is loaded (antepartum patient is only on the room card)

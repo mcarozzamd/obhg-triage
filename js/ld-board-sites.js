@@ -883,3 +883,69 @@ self.LD_BOARD_EXAMPLES = {
     }
   }
 };
+
+/* Unit board presets (30 Nov 2026). Generic names only; no hospital names. No patient data. */
+(function () {
+  const S = self.LD_BOARD_SITES;
+  const clone = o => JSON.parse(JSON.stringify(o));
+  S.unit.shortName = "My unit";
+  S.demo.shortName = "Demo";
+  S.large = {
+    siteName: "Large unit: L&D 1-20, AP/PP 1-93",
+    shortName: "Large unit",
+    rooms: [],
+    antepartumRooms: [],
+    units: [
+      { id: "ld", name: "Labor & Delivery", code: "LD", kind: "ld", rooms: "1-20" },
+      { id: "appp", name: "Antepartum / Postpartum", code: "AP/PP", kind: "appp", rooms: "1-93" }
+    ],
+    checklist: clone(S.unit.checklist)
+  };
+  /* Presets the room editor can load into any board on this device. */
+  self.LD_BOARD_PRESETS = [
+    { id: "demo", label: "Demo: rooms 101-110" },
+    { id: "large", label: "Large unit: L&D 1-20, AP/PP 1-93" },
+    { id: "unit", label: "My unit (original room list)" }
+  ];
+  const t = (h, m) => "2026-11-30T" + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":00-06:00";
+  const f = (value, h, m) => ({ value: value, updated: t(h, m) });
+  const P = (o) => Object.assign({ gp: "", ga: "", provider: "hospitalist", clinic: "", indication: "", next_step: "",
+    next_due: null, status: "", fields: {} }, o);
+  self.LD_BOARD_EXAMPLES.large = {
+    example: true,
+    label: "EXAMPLE DATA",
+    site: "large",
+    as_of: t(19, 30),
+    title: "EXAMPLE DATA — large unit snapshot",
+    notes: "Fictional example census for the large-unit preset. Initials are made up. Local-only: data stays on this device; clear at checkout.",
+    unassigned: [],
+    patients: {
+      "ld:4": P({ initials: "RS", gp: "2/1", ga: "39w1d", indication: "IOL: gestational hypertension", mode: "labor",
+        next_step: "Recheck exam 21:00", next_due: t(21, 0), updated: t(18, 55),
+        fields: { exam: f("5/60/-1", 18, 55), oxytocin: f("8", 18, 55), epidural: f("yes", 17, 40), epidural_time: f("17:40", 17, 40), gbs: f("neg", 9, 0) } }),
+      "ld:9": P({ initials: "TM", gp: "1/0", ga: "40w3d", provider: "CNM", indication: "Spontaneous labor", mode: "labor",
+        next_step: "Anticipate delivery; peds aware", updated: t(19, 10),
+        fields: { exam: f("8/90/0", 19, 10), epidural: f("yes", 15, 20), gbs: f("pos", 12, 0), abx: f("penicillin G", 12, 30) } }),
+      "ld:15": P({ initials: "DV", gp: "3/3", ga: "38w6d", indication: "Delivered; recovery", mode: "postpartum",
+        next_step: "Fundal checks; transfer to AP/PP when stable", updated: t(19, 5),
+        fields: { delivery_route: f("SVD", 18, 52), delivery_time: f("18:52", 18, 52), who_delivered: f("hospitalist", 18, 52), ebl: f("350 mL", 19, 5), pph: f("no", 19, 5), rh: f("pos", 8, 0) } }),
+      "appp:12": P({ initials: "AL", gp: "1/0", ga: "31w2d", indication: "Preeclampsia with severe features", mode: "antepartum",
+        next_step: "Strict I/O; reflexes q1h; delivery plan if labs worsen", next_due: t(20, 0), updated: t(18, 0),
+        fields: { unit_status: f("watch", 18, 0), issues: f("Mag 2 g/h; nifedipine ER 30 mg", 18, 0), labs: f("Preeclampsia labs 20:00", 18, 0),
+          magnesium: f("yes", 14, 0), steroids: f("betamethasone #1 14:00", 14, 0), bp_plan: f("Treat ≥160/110 within 15 min", 14, 0) } }),
+      "appp:27": P({ initials: "KW", gp: "2/1", ga: "28w5d", indication: "PPROM, latency antibiotics day 2", mode: "antepartum",
+        next_step: "NST q shift; watch for chorioamnionitis", updated: t(16, 30),
+        fields: { unit_status: f("stable", 16, 30), issues: f("Latency antibiotics", 16, 30), labs: f("CBC in AM", 16, 30), steroids: f("course complete", 9, 0), surveillance: f("NST q shift", 16, 30) } }),
+      "appp:41": P({ initials: "MH", gp: "2/2", ga: "39w0d", indication: "Repeat cesarean", mode: "postpartum",
+        next_step: "Ambulate; advance diet", updated: t(17, 15),
+        fields: { unit_status: f("stable", 17, 15), ppd: f("POD 1", 17, 15), delivery_route: f("CS", 11, 0), issues: f("Labetalol 200 mg BID", 17, 15),
+          labs: f("AM CBC", 17, 15), rh: f("pos", 8, 0), rubella: f("immune", 8, 0), vte: f("SCDs + enoxaparin", 17, 15) } }),
+      "appp:58": P({ initials: "JC", gp: "1/1", ga: "40w1d", indication: "Vaginal delivery", mode: "postpartum",
+        next_step: "Discharge after RhIG and MMR", updated: t(15, 45),
+        fields: { unit_status: f("dc-today", 15, 45), ppd: f("PPD 2", 15, 45), delivery_route: f("SVD", 8, 0), rh: f("neg", 8, 0), rhig: f("yes", 15, 0), rubella: f("nonimmune", 8, 0) } }),
+      "appp:77": P({ initials: "BN", gp: "3/2", ga: "37w4d", indication: "GDMA2, delivered", mode: "postpartum",
+        next_step: "Fasting glucose in AM", updated: t(14, 10),
+        fields: { unit_status: f("watch", 14, 10), ppd: f("PPD 1", 14, 10), delivery_route: f("VBAC", 6, 0), issues: f("Insulin stopped after delivery", 14, 10), labs: f("Fasting glucose 06:00", 14, 10) } })
+    }
+  };
+})();

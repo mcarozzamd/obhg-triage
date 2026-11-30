@@ -7,7 +7,7 @@
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex, nofollow">
-<title>L&amp;D board</title>
+<title>Unit board</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
@@ -19,8 +19,12 @@
   <div class="banner" id="exampleBanner" hidden>EXAMPLE DATA</div>
   <header class="top">
     <div class="top-row">
-      <h1 id="siteName">L&amp;D board</h1>
+      <h1 id="siteName">Unit board</h1>
       <a class="board-home" id="board-home" href="index.html">← Start</a>
+    </div>
+    <div class="top-links">
+      <a class="board-link" id="board-log" href="index.html#log">Patient log</a>
+      <button type="button" class="board-link" id="roomsBtn">Rooms &amp; units</button>
     </div>
     <div class="meta">
       <span id="clockLine"></span>
@@ -28,16 +32,22 @@
       <span>Checkout 21:00 / 02:00</span>
     </div>
     <div class="site-switch">
-      <label for="siteSelect">Site</label>
+      <label for="siteSelect">Board</label>
       <select id="siteSelect"></select>
     </div>
   </header>
+
+  <nav class="unit-tabs" id="unitTabs" role="tablist" aria-label="Units" hidden></nav>
 
   <nav class="filters" aria-label="Board view">
     <button type="button" id="viewAll" aria-pressed="false">All</button>
     <button type="button" id="viewOcc" aria-pressed="true">Occupied <span class="count" id="occCount">0</span></button>
     <button type="button" id="viewCheck" aria-pressed="false">Checkout <span class="count" id="gapCount">0</span></button>
   </nav>
+
+  <div class="search" id="searchWrap">
+    <input id="boardSearch" type="search" placeholder="Find room or initials" aria-label="Find room or initials" autocomplete="off" autocapitalize="characters" enterkeyhint="search">
+  </div>
 
   <section class="dictate" aria-label="Dictation update">
     <label for="dictation">Dictation (confirm before saving)</label>
@@ -46,7 +56,7 @@
         placeholder="236 MW 6 cm Pit Cook out epi no">
       <button type="button" class="go" id="parseBtn">Parse</button>
     </div>
-    <p class="hint">Room first, then tokens. Phone mic types into this box — nothing is recorded or sent. Preview appears below; nothing is saved until you confirm.</p>
+    <p class="hint">Room first (add the unit code when room numbers repeat, e.g. LD 5 or PP 12), then tokens. Phone mic types into this box — nothing is recorded or sent. Preview appears below; nothing is saved until you confirm.</p>
     <div id="preview" hidden></div>
   </section>
 
@@ -58,7 +68,8 @@
     <h2>Share</h2>
     <p class="disclaimer" id="shareDisclaimer">only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop</p>
     <div class="actions-row">
-      <button type="button" class="share-btn" id="shareBtn">Share board</button>
+      <button type="button" class="share-btn" id="shareBtn">Share board (PDF)</button>
+      <button type="button" class="load-shared" id="printBtn">Print board</button>
       <button type="button" class="load-shared" id="loadSharedBtn">Load shared board</button>
       <input id="loadShared" type="file" accept="application/json,.json" hidden>
     </div>
@@ -87,12 +98,27 @@
     <div class="confirm-box">
       <h2 id="shareQ">Share board</h2>
       <p id="shareDlgText"></p>
-      <div class="actions">
+      <p class="share-how">Sends a readable PDF of the occupied rooms, with a plain-text summary in the message. Use the data file only to load this board on another device running the app.</p>
+      <div class="actions share-actions">
+        <button type="button" class="yes share-yes" id="shareConfirm">I understand, share PDF</button>
+        <button type="button" class="no data-btn" id="shareData">Share data file (for another device)</button>
         <button type="button" class="no" id="shareCancel">Cancel</button>
-        <button type="button" class="yes share-yes" id="shareConfirm">I understand, share</button>
       </div>
     </div>
   </div>
+
+  <div class="confirm-mask sheet" id="roomsMask" role="dialog" aria-labelledby="roomsQ">
+    <div class="confirm-box">
+      <h2 id="roomsQ">Rooms &amp; units</h2>
+      <div id="roomsBody"></div>
+      <div class="actions sticky-actions">
+        <button type="button" class="no" id="roomsCancel">Cancel</button>
+        <button type="button" class="yes" id="roomsSave">Save rooms</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="printView" class="print-view" aria-hidden="true"></div>
 
 <script src="js/ld-board-sites.js"></script>
 <script src="js/ld-board.js"></script>

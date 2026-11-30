@@ -1,4 +1,4 @@
-/* L&D labor board: local IndexedDB only; share is user-initiated. */
+/* Unit board (L&D, antepartum, postpartum): patient data in local IndexedDB only; room layout in localStorage; share is user-initiated. */
 
 const SITES = self.LD_BOARD_SITES;
 const EXAMPLES = self.LD_BOARD_EXAMPLES;
@@ -12,8 +12,11 @@ const DB_NAME = "obhg-ld-board";
 const DB_STORE = "boards";
 
 const params = new URLSearchParams(location.search);
-const siteId = (params.get("site") || "unit").toLowerCase();
-const SITE = SITES[siteId] || SITES.unit;
+// ?unit=<preset> (or the older ?site=<id>) opens that board; unknown names fall back to the default board.
+const PRESET_ALIASES = { "large": "large", "large-unit": "large", "demo": "demo", "unit": "unit" };
+const reqSite = String(params.get("unit") || params.get("site") || "unit").toLowerCase();
+const siteId = SITES[PRESET_ALIASES[reqSite] || reqSite] ? (PRESET_ALIASES[reqSite] || reqSite) : "unit";
+const SITE = SITES[siteId];
 const EXAMPLE = EXAMPLES[siteId] || EXAMPLES.unit || {};
 const STORAGE_KEY = "ldb.v2." + siteId;
 
@@ -42,14 +45,113 @@ function idbGet(key) { return idbOp("readonly", store => store.get(key)); }
 function idbSet(key, value) { return idbOp("readwrite", store => store.put(value, key)); }
 function idbDel(key) { return idbOp("readwrite", store => store.delete(key)); }
 
+/* ---------- Units and rooms (layout saved per device in localStorage; no patient data in it) ---------- */
+const LAYOUT_KEY = "ldb.layout.v1." + siteId;
+const KIND_LABEL = { ld: "Labor & Delivery", ap: "Antepartum", pp: "Postpartum", appp: "Antepartum / Postpartum (combined)" };
+const KIND_CODE = { ld: "LD", ap: "AP", pp: "PP", appp: "AP/PP" };
+const KIND_MODES = { ld: ["labor", "postpartum", "antepartum"], ap: ["antepartum"], pp: ["postpartum"], appp: ["antepartum", "postpartum"] };
+const MAX_ROOMS_PER_UNIT = 300;
+function parseRooms(spec) {
+  const list = Array.isArray(spec) ? spec.map(String) : String(spec == null ? "" : spec).split(/[,\s;]+/);
+  const out = [];
+  const push = r => { r = String(r).trim(); if (r && out.indexOf(r) < 0 && out.length < MAX_ROOMS_PER_UNIT) out.push(r); };
+  for (const raw of list) {
+    const tok = String(raw).trim();
+    if (!tok) continue;
+    const m = tok.match(/^(\d{1,4})\s*[-–]\s*(\d{1,4})$/);
+    if (m) {
+      let a = parseInt(m[1], 10), b = parseInt(m[2], 10);
+      if (a > b) { const x = a; a = b; b = x; }
+      for (let i = a; i <= b && out.length < MAX_ROOMS_PER_UNIT; i++) push(String(i));
+    } else if (/^[A-Za-z0-9]{1,6}$/.test(tok)) push(tok.toUpperCase());
+  }
+  return out;
+}
+function roomsToSpec(rooms) {
+  const parts = [];
+  let i = 0;
+  const arr = (rooms || []).map(String);
+  while (i < arr.length) {
+    const a = arr[i];
+    if (/^\d+$/.test(a)) {
+      let j = i;
+      while (j + 1 < arr.length && /^\d+$/.test(arr[j + 1]) && parseInt(arr[j + 1], 10) === parseInt(arr[j], 10) + 1) j++;
+      parts.push(j > i ? (a + "-" + arr[j]) : a);
+      i = j + 1;
+    } else { parts.push(a); i++; }
+  }
+  return parts.join(", ");
+}
+function normUnit(u, i) {
+  const kind = KIND_MODES[u && u.kind] ? u.kind : "ld";
+  return {
+    id: String((u && u.id) || ("u" + (i + 1))).replace(/[^a-z0-9_-]/gi, "").toLowerCase() || ("u" + (i + 1)),
+    name: String((u && u.name) || KIND_LABEL[kind]).slice(0, 40),
+    code: String((u && u.code) || KIND_CODE[kind]).slice(0, 8).toUpperCase(),
+    kind: kind,
+    rooms: parseRooms(u && u.rooms)
+  };
+}
+function normLayout(units) {
+  const seen = {};
+  return (units || []).map(normUnit).map(u => {
+    let id = u.id, n = 2;
+    while (seen[id]) id = u.id + "-" + (n++);
+    seen[id] = 1;
+    u.id = id;
+    return u;
+  });
+}
+function defaultLayoutFor(site) {
+  if (site && site.units && site.units.length) return normLayout(site.units);
+  const rooms = ((site && site.rooms) || []).map(String);
+  for (const r of ((site && site.antepartumRooms) || []).map(String)) if (rooms.indexOf(r) < 0) rooms.push(r);
+  return normLayout([{ id: "ld", name: "Labor & Delivery", code: "LD", kind: "ld", rooms: rooms }]);
+}
+function loadLayout() {
+  try {
+    const raw = localStorage.getItem(LAYOUT_KEY);
+    if (raw) {
+      const l = JSON.parse(raw);
+      if (l && Array.isArray(l.units) && l.units.length) return normLayout(l.units);
+    }
+  } catch (e) { /* storage unavailable or bad JSON: use the default */ }
+  return defaultLayoutFor(SITE);
+}
+function saveLayout() {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, site: siteId, units: layout })); } catch (e) {}
+}
+let layout = loadLayout();
+function unitById(id) { return layout.find(u => u.id === id) || null; }
+function ldUnit() { return layout.find(u => u.kind === "ld") || layout[0]; }
+function keyOf(unitId, room) { return unitId + ":" + room; }
+function splitKey(k) {
+  k = String(k || "");
+  const i = k.indexOf(":");
+  return i < 0 ? { unit: "", room: k } : { unit: k.slice(0, i), room: k.slice(i + 1) };
+}
+function unitOfKey(k) { return unitById(splitKey(k).unit); }
+function roomLabel(k, withUnit) {
+  const s = splitKey(k);
+  const u = unitById(s.unit);
+  return (withUnit && u && layout.length > 1) ? (u.code + " " + s.room) : s.room;
+}
+function unitKeys(u) { return u.rooms.map(r => keyOf(u.id, r)); }
+
 
 let state = emptyState();
 let view = params.get("view") || "occupied";
 let expandAll = params.get("expand") === "1";
 let pendingParse = null;
+let searchQ = "";
+let activeUnit = (function () {
+  const t = params.get("tab");
+  if (t) return t.toLowerCase();
+  try { return sessionStorage.getItem("ldb.tab." + siteId) || "all"; } catch (e) { return "all"; }
+})();
 
 function emptyState() {
-  return { site: siteId, savedAt: null, example: false, asOf: null, patients: {}, unassigned: [] };
+  return { site: siteId, schema: 2, savedAt: null, example: false, asOf: null, patients: {}, unassigned: [] };
 }
 function realNow() { return new Date(); }
 function clock() { return (state.example && state.asOf) ? new Date(state.asOf) : realNow(); }
@@ -83,11 +185,43 @@ function fmtDateTime(ts) {
   } catch (e) { return d.toString(); }
 }
 function roomList() {
-  const rooms = (SITE.rooms || []).map(String);
-  for (const r of (SITE.antepartumRooms || []).map(String)) {
-    if (rooms.indexOf(r) < 0) rooms.push(r);
+  const out = [];
+  for (const u of layout) for (const k of unitKeys(u)) out.push(k);
+  return out;
+}
+/* Old boards keyed patients by bare room number ("212"); those move into the L&D unit ("ld:212"). */
+function migratePatients(patients, noAdd) {
+  const out = {};
+  const ld = ldUnit();
+  let changed = false;
+  for (const k of Object.keys(patients || {})) {
+    const p = patients[k];
+    if (!p) continue;
+    if (k.indexOf(":") >= 0) { out[k] = p; continue; }
+    const room = String(k);
+    if (ld.rooms.indexOf(room) < 0 && !noAdd) { ld.rooms.push(room); changed = true; }
+    out[keyOf(ld.id, room)] = p;
   }
-  return rooms;
+  if (changed) saveLayout();
+  return out;
+}
+/* Patients whose room is no longer on the layout are kept, as unassigned, never dropped. */
+function sweepOrphans() {
+  const keys = new Set(roomList());
+  let moved = 0;
+  for (const k of Object.keys(state.patients || {})) {
+    if (keys.has(k)) continue;
+    const p = state.patients[k];
+    delete state.patients[k];
+    if (!p) continue;
+    const s = splitKey(k);
+    const u = unitById(s.unit);
+    p.next_step = [p.next_step, "Was in " + ((u ? u.code : s.unit.toUpperCase()) + " " + s.room).trim() + " (room removed from layout)"].filter(Boolean).join("; ");
+    state.unassigned = state.unassigned || [];
+    state.unassigned.push(p);
+    moved++;
+  }
+  return moved;
 }
 function patientAt(room) { return state.patients[String(room)] || null; }
 function allPatients() {
@@ -113,6 +247,9 @@ function optionLabel(id, opt) {
   const map = { pos: "GBS+", neg: "GBS−", unknown: "Unknown", yes: "Yes", no: "No",
     in: "In", out: "Out", requested: "Requested", immune: "Immune", nonimmune: "Nonimmune" };
   if (id === "cook") return "Cook " + opt;
+  if (id === "rh") return opt === "pos" ? "Rh+" : (opt === "neg" ? "Rh−" : opt);
+  if (id === "unit_status") return ({ stable: "Stable", watch: "Watch closely", "dc-today": "Discharge today", "dc-pending": "Discharge pending" })[opt] || opt;
+  if (id === "__mode") return ({ labor: "Labor", antepartum: "Antepartum", postpartum: "Postpartum" })[opt] || opt;
   return map[opt] || opt;
 }
 function fieldSummary(p) {
@@ -129,6 +266,14 @@ function fieldSummary(p) {
   if (cook) bits.push("Cook " + cook);
   if (epi) bits.push("epi " + epi);
   if (route) bits.push([route, time, who].filter(Boolean).join(" · "));
+  const st = fget(p, "unit_status").value;
+  const ppd = fget(p, "ppd").value;
+  const issues = fget(p, "issues").value;
+  const labs = fget(p, "labs").value;
+  if (ppd) bits.push(ppd);
+  if (st) bits.push(optionLabel("unit_status", st));
+  if (issues) bits.push(issues);
+  if (labs) bits.push("labs: " + labs);
   if (p.next_due) bits.push("due " + fmtTime(p.next_due));
   return bits.join(" · ");
 }
@@ -140,8 +285,10 @@ function applyLoaded(s) {
     return "purged";
   }
   state = Object.assign(emptyState(), s || {});
-  state.patients = state.patients || {};
+  state.patients = migratePatients(state.patients || {});
+  state.schema = 2;
   state.unassigned = state.unassigned || [];
+  sweepOrphans();
   return "loaded";
 }
 async function loadState() {
@@ -181,12 +328,14 @@ function seedExample() {
   const ex = JSON.parse(JSON.stringify(EXAMPLE));
   state = {
     site: siteId,
+    schema: 2,
     savedAt: iso(realNow()),
     example: true,
     asOf: ex.as_of,
-    patients: ex.patients || {},
+    patients: migratePatients(ex.patients || {}, true),
     unassigned: ex.unassigned || []
   };
+  sweepOrphans();
   for (const k of Object.keys(state.patients)) {
     if (!state.patients[k]) delete state.patients[k];
   }
@@ -245,13 +394,16 @@ function parseDictation(text) {
   const result = { ok: false, errors: [], tokens: [], raw, room: "", initials: "", applied: {} };
   if (!raw) { result.errors.push("Type or dictate an update first."); return result; }
   let s = raw.replace(/\s+/g, " ");
-  const roomM = s.match(/^(\d{3})\b/);
-  if (roomM) {
-    result.room = roomM[1];
+  // Optional unit code first (LD, AP, PP, AP/PP or the unit's own code), then the room.
+  const roomM = s.match(/^(?:([A-Za-z][A-Za-z&\/]{0,7})\s+)?(\d{1,4}[A-Za-z]?)\b/);
+  if (roomM && (!roomM[1] || resolveUnitCode(roomM[1]))) {
+    const room = roomM[2].toUpperCase();
     s = s.slice(roomM[0].length).trim();
-    if (roomList().indexOf(result.room) < 0) {
-      result.errors.push("Room " + result.room + " is not on the " + (SITE.siteName || siteId) + " room list.");
-    }
+    const hit = resolveRoom(roomM[1] || "", room);
+    if (hit.key) {
+      result.room = hit.key;
+      if (hit.mode) result.applied.mode = hit.mode;
+    } else result.errors.push(hit.error);
   }
   const take = (re, fn) => {
     const m = s.match(re);
@@ -339,11 +491,49 @@ function parseDictation(text) {
       const hit = allPatients().find(p => (p.initials || "").toUpperCase() === result.initials);
       if (hit) result.room = hit.room || "";
     }
-    if (!result.room) result.errors.push("Start with a room number (for example 236 MW 6 cm Pit).");
+    if (!result.room && !result.errors.length) result.errors.push("Start with a room number (for example " + dictationExample() + ").");
   }
   if (!result.tokens.length && !result.initials) result.errors.push("No recognized tokens.");
   result.ok = result.errors.length === 0;
   return result;
+}
+
+function resolveUnitCode(code) {
+  const c = String(code || "").toUpperCase().replace(/&/g, "").replace(/\//g, "");
+  if (!c) return null;
+  const hits = [];
+  for (const u of layout) {
+    const own = u.code.toUpperCase().replace(/&/g, "").replace(/\//g, "");
+    let mode = null, ok = false;
+    if (c === own) ok = true;
+    if ((c === "LD" || c === "LND") && u.kind === "ld") ok = true;
+    if (c === "AP" && (u.kind === "ap" || u.kind === "appp")) { ok = true; mode = "antepartum"; }
+    if (c === "PP" && (u.kind === "pp" || u.kind === "appp")) { ok = true; mode = "postpartum"; }
+    if (c === "APPP" && u.kind === "appp") ok = true;
+    if (ok) hits.push({ unit: u, mode: mode });
+  }
+  return hits.length ? hits : null;
+}
+function resolveRoom(code, room) {
+  let cands;
+  if (code) {
+    cands = (resolveUnitCode(code) || []).filter(h => h.unit.rooms.indexOf(room) >= 0);
+    if (!cands.length) return { error: "Room " + room + " is not on the " + code.toUpperCase() + " room list." };
+  } else {
+    cands = layout.filter(u => u.rooms.indexOf(room) >= 0).map(u => ({ unit: u, mode: null }));
+    if (!cands.length) return { error: "Room " + room + " is not on this board's room list." };
+    if (cands.length > 1) {
+      const act = cands.find(h => h.unit.id === activeUnit);
+      if (act) cands = [act];
+      else return { error: "Room " + room + " is on " + cands.map(h => h.unit.name).join(" and ") + ". Start with the unit, for example " + cands[0].unit.code + " " + room + ", or pick that unit's tab." };
+    }
+  }
+  return { key: keyOf(cands[0].unit.id, room), mode: cands[0].mode };
+}
+function dictationExample() {
+  const u = (activeUnit !== "all" && unitById(activeUnit)) || layout[0];
+  const r = (u && u.rooms[Math.min(5, u.rooms.length - 1)]) || "1";
+  return (layout.length > 1 ? u.code + " " : "") + r + " MW 6 cm Pit";
 }
 
 function applyParsed(parsed) {
@@ -352,7 +542,7 @@ function applyParsed(parsed) {
   if (!room) return;
   let p = patientAt(room) ? JSON.parse(JSON.stringify(patientAt(room))) : {
     initials: "", gp: "", ga: "", provider: "hospitalist", clinic: "", indication: "",
-    mode: "labor", next_step: "", next_due: null, status: "", updated: ts, fields: {}
+    mode: defaultMode(unitOfKey(room)), next_step: "", next_due: null, status: "", updated: ts, fields: {}
   };
   p.fields = p.fields || {};
   if (parsed.initials) p.initials = parsed.initials;
@@ -426,24 +616,44 @@ function renderItem(room, p, item, now) {
   return `<div class="field${stale ? " stale-field" : ""}"><div class="flab">${esc(item.label)}${custom}</div>${inner}${when}</div>`;
 }
 
+function modesFor(u) { return KIND_MODES[(u && u.kind) || "ld"] || KIND_MODES.ld; }
+function defaultMode(u) {
+  const k = (u && u.kind) || "ld";
+  return k === "ld" ? "labor" : (k === "ap" ? "antepartum" : "postpartum");
+}
+/* Extra fields for antepartum / postpartum rooms (not shown on L&D rooms, which keep the labor board fields). */
+const UNIT_STATUS = ["stable", "watch", "dc-pending", "dc-today"];
+function apppExtras(room, p, mode, now) {
+  let h = "";
+  h += renderItem(room, p, { id: "unit_status", label: "Status", type: "chip", options: UNIT_STATUS }, now);
+  if (mode === "antepartum") {
+    h += `<div class="field"><div class="flab">GA</div><input type="text" placeholder="e.g. 31w2d" aria-label="GA" data-core="ga" data-room="${esc(room)}" value="${esc(p.ga || "")}"></div>`;
+  } else {
+    h += renderItem(room, p, { id: "ppd", label: "PPD / POD", type: "text" }, now);
+  }
+  h += renderItem(room, p, { id: "issues", label: "Key issues / meds (Mag, BP meds, insulin)", type: "text" }, now);
+  h += renderItem(room, p, { id: "labs", label: "Pending labs", type: "text" }, now);
+  return h;
+}
+
 function renderCard(room, p, now, forceOpen) {
+  const u = unitOfKey(room);
+  const modes = modesFor(u);
+  const label = roomLabel(room, false);
   if (!p) {
-    return `<article class="card empty" data-room="${esc(room)}">
-      <div class="card-bar"></div>
-      <button type="button" class="card-head" aria-expanded="false">
-        <span class="room">${esc(room)}</span>
+    const opts = modes.map(m => `<option value="${m}"${m === defaultMode(u) ? " selected" : ""}>${esc(optionLabel("__mode", m))}</option>`).join("");
+    const open = forceOpen ? " open" : "";
+    return `<article class="card empty mini${open}" data-room="${esc(room)}">
+      <button type="button" class="card-head" aria-expanded="${!!forceOpen}" aria-label="${esc((u ? u.name : "") + " room " + label + ", empty")}">
+        <span class="room">${esc(label)}</span>
         <span class="ident"><span class="sub">Empty</span></span>
-        <span class="chev">▸</span>
+        <span class="chev">${forceOpen ? "▾" : "+"}</span>
       </button>
       <div class="card-body"><div class="empty-body">
-        <p>Add a patient to this room, or dictate starting with ${esc(room)}.</p>
+        <p>Add a patient to ${esc(u ? u.code : "")} ${esc(label)}, or dictate starting with ${esc((layout.length > 1 && u ? u.code + " " : "") + label)}.</p>
         <form class="add-patient" data-room="${esc(room)}">
-          <label>Initials <input name="initials" maxlength="4" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(room)}"></label>
-          <label>Mode <select name="mode" aria-label="Mode for room ${esc(room)}">
-            <option value="labor">Labor</option>
-            <option value="postpartum">Postpartum</option>
-            <option value="antepartum">Antepartum</option>
-          </select></label>
+          <label>Initials <input name="initials" maxlength="4" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
+          <label>${u && u.kind === "ld" ? "Mode" : "AP or PP"} <select name="mode" aria-label="Mode for room ${esc(label)}">${opts}</select></label>
           <button type="submit">Add to room</button>
         </form>
       </div></div>
@@ -452,11 +662,15 @@ function renderCard(room, p, now, forceOpen) {
   const gaps = gapsFor(Object.assign({ room }, p), now);
   const due = gaps.some(g => g.kind === "due");
   const stale = gaps.some(g => g.kind === "stale") || isStale(p.updated, now);
-  const mode = p.mode || "labor";
+  const mode = p.mode || defaultMode(u);
+  const isLD = !u || u.kind === "ld";
   const open = forceOpen || expandAll;
   const gapN = gaps.filter(g => g.kind === "gap").length;
+  const modeTag = isLD ? mode : (mode === "antepartum" ? "AP" : (mode === "postpartum" ? "PP" : mode));
+  const st = fget(p, "unit_status").value;
   const badges = [
-    `<span class="badge mode-${esc(mode)}">${esc(mode)}</span>`,
+    `<span class="badge mode-${esc(mode)}">${esc(modeTag)}</span>`,
+    st && st !== "stable" ? `<span class="badge st-${esc(st)}">${esc(optionLabel("unit_status", st))}</span>` : "",
     due ? `<span class="badge due">Due</span>` : "",
     stale ? `<span class="badge stale">Stale</span>` : "",
     gapN ? `<span class="badge gap">${gapN} gap${gapN > 1 ? "s" : ""}</span>` : ""
@@ -464,11 +678,13 @@ function renderCard(room, p, now, forceOpen) {
   const sub = [p.gp, p.ga, p.provider, p.clinic].filter(Boolean).join(" · ");
   let body = "";
   body += `<div class="field"><div class="flab">Provider</div>${chipGroup(room, "__provider", PROVIDERS, p.provider)}</div>`;
-  body += `<div class="field"><div class="flab">Mode</div>${chipGroup(room, "__mode", ["labor", "postpartum", "antepartum"], mode)}</div>`;
-  body += `<div class="field"><div class="flab">Indication / risk (free text)</div>
+  if (modes.length > 1) body += `<div class="field"><div class="flab">${isLD ? "Mode" : "AP or PP"}</div>${chipGroup(room, "__mode", modes, mode)}</div>`;
+  if (!isLD) body += apppExtras(room, p, mode, now);
+  body += `<div class="field"><div class="flab">${isLD ? "Indication / risk (free text)" : "Diagnosis / reason for admission (free text)"}</div>
     <textarea data-core="indication" data-room="${esc(room)}">${esc(p.indication || "")}</textarea></div>`;
-  for (const item of enabledItems(mode)) body += renderItem(room, p, item, now);
-  body += `<div class="field"><div class="flab">Next step / due (free text)</div>
+  if (open) for (const item of enabledItems(mode)) body += renderItem(room, p, item, now);
+  else body += `<div class="lazy-fields" data-room="${esc(room)}"></div>`;
+  body += `<div class="field"><div class="flab">${isLD ? "Next step / due (free text)" : "Plan / notes (free text)"}</div>
     <textarea data-core="next_step" data-room="${esc(room)}">${esc(p.next_step || "")}</textarea></div>`;
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
@@ -476,7 +692,7 @@ function renderCard(room, p, now, forceOpen) {
   return `<article class="${cls}" data-room="${esc(room)}">
     <div class="card-bar"></div>
     <button type="button" class="card-head" aria-expanded="${open}">
-      <span class="room">${esc(room)}</span>
+      <span class="room">${esc(label)}</span>
       <span class="ident"><span class="name">${esc(p.initials || "—")}</span><div class="sub">${esc(sub)}</div>
         <div class="sub">${esc(fieldSummary(p))}</div></span>
       <span class="badges">${badges}</span>
@@ -487,11 +703,11 @@ function renderCard(room, p, now, forceOpen) {
 }
 
 function renderCheckout(now) {
-  const items = allPatients().map(p => ({ p, gaps: gapsFor(p, now) })).filter(x => x.gaps.length);
+  const items = allPatients().filter(p => activeUnit === "all" || !p.room || splitKey(p.room).unit === activeUnit).map(p => ({ p, gaps: gapsFor(p, now) })).filter(x => x.gaps.length);
   document.getElementById("gapCount").textContent = items.length;
   if (!items.length) return `<div class="checkout-empty">No stale fields, due items, or checklist gaps right now.</div>`;
   return `<p class="section-label">Checkout gaps only</p><div class="list">` + items.map(({ p, gaps }) => {
-    const loc = p.room ? ("Rm " + p.room) : "No room";
+    const loc = p.room ? ("Rm " + roomLabel(p.room, true)) : "No room";
     return `<article class="checkout-item">
       <h3>${esc(loc)} · ${esc(p.initials || "—")} · ${esc(p.mode || "")}</h3>
       <div class="sub" style="color:var(--muted);font-size:13px;margin-bottom:6px">${esc([p.gp, p.ga, p.provider, p.indication].filter(Boolean).join(" · "))}</div>
@@ -500,26 +716,64 @@ function renderCheckout(now) {
   }).join("") + `</div>`;
 }
 
+function boardTitle() {
+  return (SITE.shortName || SITE.siteName || siteId.toUpperCase()) + " · Unit board";
+}
+function matchesSearch(key, p) {
+  const q = searchQ.trim().toUpperCase();
+  if (!q) return true;
+  const room = splitKey(key).room.toUpperCase();
+  if (room === q || room.indexOf(q) === 0) return true;
+  if (p && (p.initials || "").toUpperCase().indexOf(q) >= 0) return true;
+  return false;
+}
+function renderUnitTabs() {
+  const nav = document.getElementById("unitTabs");
+  if (!nav) return;
+  if (layout.length < 2) { nav.hidden = true; nav.innerHTML = ""; if (activeUnit !== "all" && !unitById(activeUnit)) activeUnit = "all"; return; }
+  nav.hidden = false;
+  const tab = (id, label, occ, total) => `<button type="button" role="tab" data-unit="${esc(id)}" aria-selected="${activeUnit === id}">${esc(label)} <span class="count">${occ}/${total}</span></button>`;
+  const all = roomList();
+  let h = tab("all", "All units", all.filter(k => patientAt(k)).length, all.length);
+  for (const u of layout) {
+    const ks = unitKeys(u);
+    h += tab(u.id, u.code, ks.filter(k => patientAt(k)).length, ks.length);
+  }
+  nav.innerHTML = h;
+  nav.querySelectorAll("button[data-unit]").forEach(b => b.onclick = () => {
+    activeUnit = b.dataset.unit;
+    try { sessionStorage.setItem("ldb.tab." + siteId, activeUnit); } catch (e) {}
+    render();
+  });
+}
+
 function render() {
   const keepOpen = new Set([...document.querySelectorAll("article.card.open")].map(c => String(c.getAttribute("data-room") || "")));
   const now = clock();
+  if (activeUnit !== "all" && !unitById(activeUnit)) activeUnit = "all";
+  const units = activeUnit === "all" ? layout : [unitById(activeUnit)];
   const rooms = roomList();
   const occ = rooms.filter(r => patientAt(r)).length;
   const un = (state.unassigned || []).length;
-  const short = siteId.toUpperCase();
-  document.getElementById("siteName").textContent = (SITE.siteName || short) + " L&D board";
-  document.title = (SITE.siteName || short) + " L&D board";
+  document.getElementById("siteName").textContent = boardTitle();
+  document.title = boardTitle();
   document.getElementById("clockLine").innerHTML = state.example
     ? "<strong>EXAMPLE DATA</strong> · demo " + fmtDateTime(state.asOf)
     : fmtDateTime(iso(now));
   document.getElementById("occLine").textContent = occ + " of " + rooms.length + " rooms occupied" + (un ? (" · " + un + " unassigned") : "");
-  document.getElementById("occCount").textContent = occ + un;
-  document.getElementById("gapCount").textContent = allPatients().filter(p => gapsFor(p, now).length).length;
+  const scopeKeys = [].concat(...units.map(unitKeys));
+  document.getElementById("occCount").textContent = scopeKeys.filter(k => patientAt(k)).length + (activeUnit === "all" ? un : 0);
+  document.getElementById("gapCount").textContent = allPatients().filter(p => (activeUnit === "all" || !p.room || splitKey(p.room).unit === activeUnit) && gapsFor(p, now).length).length;
   document.querySelector("header.top .meta span:last-child").textContent = "Checkout " + CHECKOUT_TIMES.join(" / ");
+  const dict = document.getElementById("dictation");
+  if (dict) dict.placeholder = dictationExample() + " Cook out epi no";
+  renderUnitTabs();
 
   document.getElementById("viewAll").setAttribute("aria-pressed", view === "all" ? "true" : "false");
   document.getElementById("viewOcc").setAttribute("aria-pressed", view === "occupied" ? "true" : "false");
   document.getElementById("viewCheck").setAttribute("aria-pressed", view === "checkout" ? "true" : "false");
+  const sw = document.getElementById("searchWrap");
+  if (sw) sw.hidden = view === "checkout";
 
   const board = document.getElementById("board");
   const unW = document.getElementById("unassignedWrap");
@@ -531,15 +785,30 @@ function render() {
     board.innerHTML = renderCheckout(now);
   } else {
     const showEmpty = view === "all";
-    let cards = "";
-    for (const r of rooms) {
-      const p = patientAt(r);
-      if (!p && !showEmpty) continue;
-      cards += renderCard(r, p, now, keepOpen.has(String(r)));
+    let html = "";
+    let shown = 0;
+    for (const u of units) {
+      const ks = unitKeys(u);
+      const occK = ks.filter(k => patientAt(k) && matchesSearch(k, patientAt(k)));
+      const empK = showEmpty ? ks.filter(k => !patientAt(k) && matchesSearch(k, null)) : [];
+      const label = (layout.length > 1 ? u.name : (showEmpty ? "All rooms" : "Occupied rooms")) +
+        " · " + ks.filter(k => patientAt(k)).length + " of " + ks.length + " occupied";
+      let cards = occK.map(k => renderCard(k, patientAt(k), now, keepOpen.has(k))).join("");
+      shown += occK.length + empK.length;
+      if (!cards && !empK.length && searchQ) continue;
+      html += `<section class="unit-sec unit-${esc(u.kind)}" data-unit="${esc(u.id)}"><p class="section-label">${esc(label)}</p>`;
+      html += `<div class="list">${cards || (showEmpty ? "" : "<div class='checkout-empty quiet'>No occupied rooms.</div>")}</div>`;
+      if (empK.length) {
+        html += `<p class="section-label sub-label">Empty rooms (${empK.length}) · tap to add</p><div class="room-grid">` +
+          empK.map(k => renderCard(k, null, now, keepOpen.has(k))).join("") + `</div>`;
+      }
+      html += `</section>`;
     }
-    board.innerHTML = `<p class="section-label">${showEmpty ? "All rooms" : "Occupied rooms"}</p><div class="list">${cards || "<div class='checkout-empty'>No occupied rooms.</div>"}</div>`;
+    if (!html) html = `<div class='checkout-empty quiet'>${searchQ ? "No room or initials match “" + esc(searchQ) + "”." : "No rooms on this board. Open Rooms &amp; units to add some."}</div>`;
+    board.innerHTML = html;
+    void shown;
 
-    if (un) {
+    if (un && activeUnit === "all") {
       unW.innerHTML = `<p class="section-label">Unassigned (no room)</p><div class="list">` +
         state.unassigned.map(p => {
           const gaps = gapsFor(Object.assign({ unassigned: true }, p), now);
@@ -567,17 +836,42 @@ function render() {
   bindDynamic();
 }
 
-function bindDynamic() {
-  document.querySelectorAll(".card-head").forEach(btn => {
+function fillLazy(card) {
+  const lazy = card.querySelector(".lazy-fields");
+  if (!lazy) return;
+  const key = lazy.dataset.room;
+  const p = patientAt(key);
+  if (!p) { lazy.remove(); return; }
+  const now = clock();
+  const wrap = document.createElement("div");
+  wrap.className = "lazy-done";
+  wrap.innerHTML = enabledItems(p.mode || defaultMode(unitOfKey(key))).map(it => renderItem(key, p, it, now)).join("");
+  lazy.replaceWith(wrap);
+  bindDynamic(wrap);
+}
+function openCard(card) {
+  card.classList.add("open");
+  fillLazy(card);
+  const btn = card.querySelector(".card-head");
+  if (btn) btn.setAttribute("aria-expanded", "true");
+  const chev = card.querySelector(".chev");
+  if (chev) chev.textContent = "▾";
+}
+
+function bindDynamic(root) {
+  const scoped = !!root;
+  root = root || document;
+  if (!scoped) root.querySelectorAll(".card-head").forEach(btn => {
     btn.addEventListener("click", () => {
       const card = btn.closest(".card");
-      card.classList.toggle("open");
-      btn.setAttribute("aria-expanded", card.classList.contains("open") ? "true" : "false");
+      if (!card.classList.contains("open")) { openCard(card); const inp = card.querySelector("form.add-patient input[name=initials]"); if (inp) inp.focus(); return; }
+      card.classList.remove("open");
+      btn.setAttribute("aria-expanded", "false");
       const chev = btn.querySelector(".chev");
-      if (chev) chev.textContent = card.classList.contains("open") ? "▾" : "▸";
+      if (chev) chev.textContent = card.classList.contains("empty") ? "+" : "▸";
     });
   });
-  document.querySelectorAll(".chips button[data-field]").forEach(btn => {
+  root.querySelectorAll(".chips button[data-field]").forEach(btn => {
     btn.addEventListener("click", ev => {
       ev.preventDefault(); ev.stopPropagation();
       const f = btn.dataset.field;
@@ -586,15 +880,15 @@ function bindDynamic() {
       else setField(btn.dataset.room, f, btn.dataset.value);
     });
   });
-  document.querySelectorAll("textarea[data-core]").forEach(el => {
+  root.querySelectorAll("textarea[data-core], input[data-core]").forEach(el => {
     el.addEventListener("change", () => setCore(el.dataset.room, el.dataset.core, el.value));
     el.addEventListener("click", ev => ev.stopPropagation());
   });
-  document.querySelectorAll("input[data-field]").forEach(el => {
+  root.querySelectorAll("input[data-field]").forEach(el => {
     el.addEventListener("change", () => setField(el.dataset.room, el.dataset.field, el.value));
     el.addEventListener("click", ev => ev.stopPropagation());
   });
-  document.querySelectorAll("form.add-patient").forEach(form => {
+  root.querySelectorAll("form.add-patient").forEach(form => {
     form.addEventListener("click", ev => ev.stopPropagation());
     form.addEventListener("submit", ev => {
       ev.preventDefault(); ev.stopPropagation();
@@ -607,14 +901,15 @@ function addPatientToRoom(room, initials, mode) {
   const init = String(initials || "").trim().toUpperCase();
   if (!room || !init) return;
   if (roomList().indexOf(String(room)) < 0) return;
+  const unitModes = modesFor(unitOfKey(room));
   const ts = iso(clock());
   const existing = patientAt(room);
   const p = existing ? JSON.parse(JSON.stringify(existing)) : {
     initials: "", gp: "", ga: "", provider: "hospitalist", clinic: "", indication: "",
-    mode: "labor", next_step: "", next_due: null, status: "", updated: ts, fields: {}
+    mode: unitModes[0], next_step: "", next_due: null, status: "", updated: ts, fields: {}
   };
   p.initials = init;
-  p.mode = (mode === "postpartum" || mode === "antepartum") ? mode : "labor";
+  p.mode = unitModes.indexOf(mode) >= 0 ? mode : defaultMode(unitOfKey(room));
   p.updated = ts;
   p.fields = p.fields || {};
   state.patients[String(room)] = p;
@@ -623,21 +918,17 @@ function addPatientToRoom(room, initials, mode) {
   saveState();
   render();
   const card = document.querySelector('article.card[data-room="'+CSS.escape(String(room))+'"]');
-  if (card) {
-    card.classList.add("open");
-    const btn = card.querySelector(".card-head");
-    if (btn) btn.setAttribute("aria-expanded", "true");
-    const chev = card.querySelector(".chev");
-    if (chev) chev.textContent = "▾";
-  }
+  if (card) { openCard(card); card.scrollIntoView({ block: "nearest" }); }
 }
 
 function exportPayload() {
   return {
     type: "obhg-ld-board",
-    version: 1,
+    version: 2,
+    schema: 2,
     site: siteId,
     siteName: SITE.siteName || siteId,
+    units: layout,
     savedAt: state.savedAt,
     example: !!state.example,
     asOf: state.asOf || null,
@@ -646,18 +937,21 @@ function exportPayload() {
   };
 }
 function boardFileName() {
-  return "ld-board-" + siteId + "-" + (new Date().toISOString().slice(0,10)) + ".json";
+  return "unit-board-" + siteId + "-" + (new Date().toISOString().slice(0,10)) + ".json";
 }
 function importPayload(data) {
-  if (!data || data.type !== "obhg-ld-board") throw new Error("This file is not a shared L&D board.");
+  if (!data || data.type !== "obhg-ld-board") throw new Error("This file is not a shared unit board.");
+  // A shared file from a newer board carries its room layout; older files (bare room numbers) go into L&D.
+  if (Array.isArray(data.units) && data.units.length) { layout = normLayout(data.units); saveLayout(); }
   state = Object.assign(emptyState(), {
     site: siteId,
     savedAt: data.savedAt || iso(realNow()),
     example: !!data.example,
     asOf: data.asOf || null,
-    patients: data.patients || {},
+    patients: migratePatients(data.patients || {}),
     unassigned: data.unassigned || []
   });
+  sweepOrphans();
   return saveState();
 }
 
@@ -673,9 +967,9 @@ function showPreview(parsed) {
   }
   const existing = parsed.room ? patientAt(parsed.room) : null;
   const warn = existing && parsed.initials && existing.initials && existing.initials.toUpperCase() !== parsed.initials
-    ? `<p class="err">Room ${esc(parsed.room)} already has ${esc(existing.initials)}. Confirm only if you mean to replace them.</p>` : "";
+    ? `<p class="err">Room ${esc(roomLabel(parsed.room, true))} already has ${esc(existing.initials)}. Confirm only if you mean to replace them.</p>` : "";
   const items = [];
-  if (parsed.room) items.push("Room " + parsed.room + (existing ? (" (now " + (existing.initials || "empty") + ")") : " (empty)"));
+  if (parsed.room) items.push("Room " + roomLabel(parsed.room, true) + (existing ? (" (now " + (existing.initials || "empty") + ")") : " (empty)"));
   items.push(...parsed.tokens);
   box.innerHTML = `<h3>Parsed preview — confirm to save</h3>
     ${parsed.errors.length ? `<p class="err">${parsed.errors.map(esc).join(" ")}</p>` : ""}
@@ -704,34 +998,41 @@ function openShareDialog() {
 function closeShareDialog() {
   document.getElementById("shareMask").classList.remove("show");
 }
-function downloadBoardFile() {
-  const blob = new Blob([JSON.stringify(exportPayload(), null, 2)], { type: "application/json" });
+function downloadBlob(blob, name) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = boardFileName();
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
-async function doShare() {
-  closeShareDialog();
-  const title = (SITE.siteName || siteId) + " L&D board";
-  const text = SHARE_DISCLAIMER;
-  const blob = new Blob([JSON.stringify(exportPayload(), null, 2)], { type: "application/json" });
-  const file = new File([blob], boardFileName(), { type: "application/json" });
+function downloadBoardFile() {
+  downloadBlob(new Blob([JSON.stringify(exportPayload(), null, 2)], { type: "application/json" }), boardFileName());
+}
+async function shareFile(file, title, text, fallback) {
   try {
     if (navigator.share) {
       const canFiles = !navigator.canShare || navigator.canShare({ files: [file] });
-      if (canFiles) {
-        await navigator.share({ title: title, text: text, files: [file] });
-        return;
-      }
-      await navigator.share({ title: title, text: text });
+      if (canFiles) { await navigator.share({ title: title, text: text, files: [file] }); return; }
     }
   } catch (e) {
     if (e && e.name === "AbortError") return;
   }
-  downloadBoardFile();
+  fallback();
+}
+/* Readable share (default): PDF attachment plus a plain-text summary in the message body. */
+async function doShare() {
+  closeShareDialog();
+  const pdf = new Blob([boardPDF()], { type: "application/pdf" });
+  const file = new File([pdf], pdfFileName(), { type: "application/pdf" });
+  await shareFile(file, boardTitle(), boardText(), () => downloadBlob(pdf, pdfFileName()));
+}
+/* Data file for "Load shared board" on another device (not meant to be read in mail). */
+async function doShareData() {
+  closeShareDialog();
+  const blob = new Blob([JSON.stringify(exportPayload(), null, 2)], { type: "application/json" });
+  const file = new File([blob], boardFileName(), { type: "application/json" });
+  await shareFile(file, boardTitle() + " (data file)", SHARE_DISCLAIMER + "\n\nData file for Load shared board in OB OnCall. Open it from the app, not from mail.", downloadBoardFile);
 }
 
 async function onLoadSharedFile(file) {
@@ -745,6 +1046,296 @@ async function onLoadSharedFile(file) {
   } catch (e) {
     if (status) { status.hidden = false; status.textContent = "Could not load that file. " + (e && e.message ? e.message : ""); }
   }
+}
+
+/* ---------- Readable output: PDF, plain-text email body, and print view (30 Nov 2026) ----------
+   Share used to send only the JSON data file (for "Load shared board"); mail apps show that as raw code.
+   Now the readable PDF is the default share, the email body carries a plain-text summary, and Print uses
+   a clean table. The JSON data file is still available for loading the board on another device. */
+const SUMMARY_IDS = { exam: 1, oxytocin: 1, cook: 1, epidural: 1, delivery_route: 1, delivery_time: 1, who_delivered: 1, unit_status: 1, ppd: 1, issues: 1, labs: 1 };
+function plain(s) {
+  return String(s == null ? "" : s)
+    .replace(/[\u2212\u2013\u2014]/g, "-").replace(/\u00b7/g, ";").replace(/\u2265/g, ">=").replace(/\u2264/g, "<=")
+    .replace(/[\u201c\u201d]/g, '"').replace(/[\u2018\u2019]/g, "'").replace(/\u2026/g, "...").replace(/\u00b0/g, " deg")
+    .replace(/\u2192/g, "->").replace(/\u00d7/g, "x")
+    .normalize("NFKD").replace(/[^\x20-\x7E]/g, "");
+}
+function rowFor(key, p, now) {
+  const u = key ? unitOfKey(key) : null;
+  const isLD = !u || u.kind === "ld";
+  const mode = p.mode || defaultMode(u);
+  const type = isLD ? (optionLabel("__mode", mode)) : (mode === "antepartum" ? "AP" : (mode === "postpartum" ? "PP" : mode));
+  const extra = [];
+  for (const it of enabledItems(mode)) {
+    if (SUMMARY_IDS[it.id]) continue;
+    const v = fget(p, it.id).value;
+    if (!v) continue;
+    const shown = (it.type === "chip" || it.type === "yn") ? optionLabel(it.id, v) : v;
+    const lab = it.label || it.id;
+    extra.push(String(shown).toUpperCase().indexOf(lab.toUpperCase()) === 0 ? shown : (lab + ": " + shown));
+  }
+  const details = [p.indication, fieldSummary(p), extra.join("; "), p.status].filter(Boolean).join(" | ");
+  const gaps = gapsFor(Object.assign({ room: key || "", unassigned: !key }, p), now).map(g => g.text);
+  return {
+    room: key ? roomLabel(key, false) : "-",
+    initials: p.initials || "-",
+    type: type,
+    gpga: [p.gp, p.ga].filter(Boolean).join(" / "),
+    provider: p.provider || "",
+    details: details,
+    plan: p.next_step || "",
+    gaps: gaps.join("; ")
+  };
+}
+function boardGroups() {
+  const now = clock();
+  const groups = layout.map(u => {
+    const ks = unitKeys(u);
+    const occ = ks.filter(k => patientAt(k));
+    return { title: u.name, code: u.code, total: ks.length, occupied: occ.length, rows: occ.map(k => rowFor(k, patientAt(k), now)) };
+  });
+  const un = state.unassigned || [];
+  if (un.length) groups.push({ title: "Unassigned (no room)", code: "", total: 0, occupied: un.length, rows: un.map(p => rowFor("", p, now)) });
+  return groups;
+}
+function boardHeading() {
+  return {
+    title: plain(boardTitle().replace(" \u00b7 ", " - ")).toUpperCase(),
+    when: (state.example ? "EXAMPLE DATA - " : "") + plain(fmtDateTime(iso(clock()))),
+    occ: roomList().filter(k => patientAt(k)).length + " of " + roomList().length + " rooms occupied"
+  };
+}
+const PRINT_NOTE = "Initials only. Not the medical record. Destroy after checkout.";
+function boardText() {
+  const h = boardHeading();
+  const out = [SHARE_DISCLAIMER, "", h.title, h.when + " - " + h.occ, ""];
+  for (const g of boardGroups()) {
+    out.push(plain(g.title).toUpperCase() + (g.total ? " (" + g.occupied + " of " + g.total + " occupied)" : ""));
+    if (!g.rows.length) out.push("  No patients.");
+    for (const r of g.rows) {
+      out.push("  " + plain([(g.code ? g.code + " " : "") + r.room, r.initials, r.type, r.gpga, r.provider].filter(Boolean).join(" - ")));
+      if (r.details) out.push("    " + plain(r.details));
+      if (r.plan) out.push("    Plan: " + plain(r.plan));
+      if (r.gaps) out.push("    Gaps: " + plain(r.gaps));
+    }
+    out.push("");
+  }
+  out.push(PRINT_NOTE);
+  return out.join("\n");
+}
+function boardPDF() {
+  const W = 792, H = 612, M = 36;
+  const cols = [["Room", 40], ["Pt", 34], ["Type", 50], ["G/P / GA", 58], ["Provider", 52], ["Status and key fields", 222], ["Plan / next", 170], ["Checkout gaps", 94]];
+  const esc2 = s => "(" + plain(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)") + ")";
+  const charW = 0.5;
+  const wrap = (text, width, size) => {
+    const max = Math.max(1, Math.floor(width / (size * charW))); const out = []; let line = "";
+    for (const w0 of plain(text).split(/\s+/).filter(Boolean)) {
+      let w = w0;
+      while (w.length > max) { if (line) { out.push(line); line = ""; } out.push(w.slice(0, max)); w = w.slice(max); }
+      if (!line) line = w; else if ((line + " " + w).length <= max) line += " " + w; else { out.push(line); line = w; }
+    }
+    if (line) out.push(line);
+    return out.length ? out : [""];
+  };
+  const pages = []; let ops = [], y = 0;
+  const T = (x, yy, s, size, bold) => ops.push("BT /" + (bold ? "F2" : "F1") + " " + size + " Tf " + x.toFixed(1) + " " + yy.toFixed(1) + " Td " + esc2(s) + " Tj ET");
+  const L = (x1, y1, x2, y2, w) => ops.push((w || 0.5) + " w " + x1.toFixed(1) + " " + y1.toFixed(1) + " m " + x2.toFixed(1) + " " + y2.toFixed(1) + " l S");
+  const hd = boardHeading();
+  const footer = n => { L(M, 40, W - M, 40, 0.5); T(M, 28, PRINT_NOTE, 8, true); T(W - M - 60, 28, "Page " + n, 8, false); };
+  const colHead = () => {
+    let x = M;
+    for (const [c, w] of cols) { T(x + 2, y, c, 7.5, true); x += w; }
+    y -= 5; L(M, y, W - M, y, 0.8); y -= 10;
+  };
+  const newPage = () => {
+    if (ops.length) { footer(pages.length + 1); pages.push(ops); }
+    ops = []; y = H - M - 6;
+    T(M, y, hd.title, 15, true); y -= 15;
+    T(M, y, hd.when + "    " + hd.occ, 9, false); y -= 18;
+  };
+  newPage();
+  for (const g of boardGroups()) {
+    if (y < 110) newPage();
+    T(M, y, plain(g.title).toUpperCase() + (g.total ? "  (" + g.occupied + " of " + g.total + " occupied)" : ""), 10.5, true); y -= 14;
+    if (!g.rows.length) { T(M + 2, y, "No patients.", 8.5, false); y -= 18; continue; }
+    colHead();
+    for (const r of g.rows) {
+      const vals = [(g.code && layout.length > 1 ? g.code + " " : "") + r.room, r.initials, r.type, r.gpga, r.provider, r.details, r.plan, r.gaps];
+      const cells = vals.map((v, i) => wrap(v, cols[i][1] - 5, 8));
+      const lines = Math.max(...cells.map(c => c.length));
+      const h = lines * 10 + 4;
+      if (y - h < 52) { newPage(); T(M, y, plain(g.title).toUpperCase() + " (continued)", 10.5, true); y -= 14; colHead(); }
+      let x = M;
+      cells.forEach((c, i) => { c.forEach((ln, j) => T(x + 2, y - j * 10, ln, 8, i < 2)); x += cols[i][1]; });
+      y -= h; L(M, y + 7, W - M, y + 7, 0.2);
+    }
+    y -= 10;
+  }
+  footer(pages.length + 1); pages.push(ops);
+  const objs = []; const add = s => { objs.push(s); return objs.length; };
+  add("<< /Type /Catalog /Pages 2 0 R >>"); add("PAGES");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>");
+  add("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+  const kids = [];
+  for (const pg of pages) {
+    const stream = pg.join("\n");
+    const c = add("<< /Length " + stream.length + " >>\nstream\n" + stream + "\nendstream");
+    kids.push(add("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + W + " " + H + "] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents " + c + " 0 R >>"));
+  }
+  objs[1] = "<< /Type /Pages /Kids [" + kids.map(k => k + " 0 R").join(" ") + "] /Count " + kids.length + " >>";
+  let out = "%PDF-1.4\n"; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + " 0 obj\n" + o + "\nendobj\n"; });
+  const xref = out.length;
+  out += "xref\n0 " + (objs.length + 1) + "\n0000000000 65535 f \n" + offs.map(o => String(o).padStart(10, "0") + " 00000 n \n").join("");
+  out += "trailer\n<< /Size " + (objs.length + 1) + " /Root 1 0 R /Info << /Title (" + hd.title + ") >> >>\nstartxref\n" + xref + "\n%%EOF\n";
+  const bytes = new Uint8Array(out.length);
+  for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+  return bytes;
+}
+function pdfFileName() { return "unit-board-" + siteId + "-" + (new Date().toISOString().slice(0, 10)) + ".pdf"; }
+function renderPrintView() {
+  const el = document.getElementById("printView");
+  if (!el) return;
+  const hd = boardHeading();
+  let h = `<h1>${esc(hd.title)}</h1><p class="pv-meta">${esc(hd.when)} · ${esc(hd.occ)}</p>`;
+  for (const g of boardGroups()) {
+    h += `<h2>${esc(g.title)}${g.total ? ` <span>(${g.occupied} of ${g.total} occupied)</span>` : ""}</h2>`;
+    if (!g.rows.length) { h += `<p class="pv-none">No patients.</p>`; continue; }
+    h += `<table><thead><tr><th>Room</th><th>Pt</th><th>Type</th><th>G/P / GA</th><th>Provider</th><th>Status and key fields</th><th>Plan / next</th><th>Checkout gaps</th></tr></thead><tbody>` +
+      g.rows.map(r => `<tr><td><b>${esc(r.room)}</b></td><td><b>${esc(r.initials)}</b></td><td>${esc(r.type)}</td><td>${esc(r.gpga)}</td><td>${esc(r.provider)}</td><td>${esc(r.details)}</td><td>${esc(r.plan)}</td><td>${esc(r.gaps)}</td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+  h += `<p class="pv-note">${esc(PRINT_NOTE)}</p>`;
+  el.innerHTML = h;
+}
+function printBoard() { renderPrintView(); window.print(); }
+window.addEventListener("beforeprint", renderPrintView);
+
+/* ---------- Rooms & units editor (layout only; saved on this device) ---------- */
+let roomsDraft = null;
+let roomsConfirmOrphans = false;
+function presetLinks() {
+  const base = location.origin + location.pathname;
+  return (self.LD_BOARD_PRESETS || []).map(pr => ({ id: pr.id, label: pr.label, url: base + "?unit=" + encodeURIComponent(pr.id) }));
+}
+function openRooms() {
+  roomsDraft = JSON.parse(JSON.stringify(layout));
+  roomsConfirmOrphans = false;
+  renderRooms("");
+  document.getElementById("roomsMask").classList.add("show");
+}
+function closeRooms() {
+  roomsDraft = null;
+  document.getElementById("roomsMask").classList.remove("show");
+}
+function renderRooms(msg) {
+  const box = document.getElementById("roomsBody");
+  const kindOpts = sel => Object.keys(KIND_LABEL).map(k => `<option value="${k}"${k === sel ? " selected" : ""}>${esc(KIND_LABEL[k])}</option>`).join("");
+  const presets = (self.LD_BOARD_PRESETS || []).map(pr => `<option value="${esc(pr.id)}">${esc(pr.label)}</option>`).join("");
+  const total = roomsDraft.reduce((n, u) => n + u.rooms.length, 0);
+  box.innerHTML = `
+    <p class="hint">Room list for this board, saved on this device only. No patient data is kept here. ${total} rooms in ${roomsDraft.length} unit${roomsDraft.length === 1 ? "" : "s"}.</p>
+    <div class="preset-row">
+      <label for="presetSel">Start from a preset</label>
+      <div class="row"><select id="presetSel">${presets}</select><button type="button" id="presetApply">Use preset</button></div>
+    </div>
+    ${roomsDraft.map((u, i) => `<fieldset class="unit-edit" data-i="${i}">
+      <legend>${esc(u.name || "Unit " + (i + 1))}</legend>
+      <div class="ue-row">
+        <label>Unit name <input type="text" data-k="name" value="${esc(u.name)}" maxlength="40"></label>
+        <label class="short">Code <input type="text" data-k="code" value="${esc(u.code)}" maxlength="8" autocapitalize="characters"></label>
+      </div>
+      <label>Type <select data-k="kind">${kindOpts(u.kind)}</select></label>
+      <label>Rooms (ranges and single rooms, e.g. 1-20, 25, 30-32) <input type="text" data-k="rooms" value="${esc(roomsToSpec(u.rooms))}" autocomplete="off"></label>
+      <div class="ue-row ue-one">
+        <input type="text" data-k="one" placeholder="Room" aria-label="Single room for ${esc(u.name)}" maxlength="6" autocapitalize="characters">
+        <button type="button" data-act="add">Add room</button>
+        <button type="button" data-act="remove">Remove room</button>
+      </div>
+      <div class="ue-foot"><span class="ue-count">${u.rooms.length} room${u.rooms.length === 1 ? "" : "s"}</span>
+        <button type="button" class="ue-del" data-act="del-unit"${roomsDraft.length < 2 ? " disabled" : ""}>Remove unit</button></div>
+    </fieldset>`).join("")}
+    <button type="button" class="add-unit" id="addUnit">+ Add unit</button>
+    <div class="preset-links">
+      <h3>Open a preset directly</h3>
+      <p class="hint">Each link opens its own board on that device, with its own saved rooms and patients.</p>
+      ${presetLinks().map(l => `<div class="pl-row"><span>${esc(l.label)}</span><code>${esc(l.url)}</code><button type="button" data-copy="${esc(l.url)}">Copy link</button></div>`).join("")}
+    </div>
+    <p id="roomsMsg" class="rooms-msg" role="status"${msg ? "" : " hidden"}>${esc(msg || "")}</p>`;
+  box.querySelectorAll("fieldset.unit-edit").forEach(fs => {
+    const i = parseInt(fs.dataset.i, 10);
+    const u = roomsDraft[i];
+    fs.querySelector('[data-k="name"]').addEventListener("input", ev => { u.name = ev.target.value; fs.querySelector("legend").textContent = u.name || ("Unit " + (i + 1)); });
+    fs.querySelector('[data-k="code"]').addEventListener("input", ev => { u.code = ev.target.value.toUpperCase(); });
+    fs.querySelector('[data-k="kind"]').addEventListener("change", ev => {
+      const old = u.kind;
+      u.kind = ev.target.value;
+      if (!u.name || u.name === KIND_LABEL[old] || u.name === KIND_LABEL[old].replace(" (combined)", "")) u.name = KIND_LABEL[u.kind].replace(" (combined)", "");
+      if (!u.code || u.code === KIND_CODE[old]) u.code = KIND_CODE[u.kind];
+      renderRooms("");
+    });
+    fs.querySelector('[data-k="rooms"]').addEventListener("change", ev => { u.rooms = parseRooms(ev.target.value); renderRooms(""); });
+    const one = fs.querySelector('[data-k="one"]');
+    fs.querySelector('[data-act="add"]').onclick = () => {
+      const r = parseRooms(one.value);
+      if (!r.length) return renderRooms("Type a room number first.");
+      r.forEach(x => { if (u.rooms.indexOf(x) < 0) u.rooms.push(x); });
+      renderRooms("Added " + r.join(", ") + " to " + u.name + ". Not saved yet.");
+    };
+    fs.querySelector('[data-act="remove"]').onclick = () => {
+      const r = parseRooms(one.value);
+      if (!r.length) return renderRooms("Type a room number first.");
+      u.rooms = u.rooms.filter(x => r.indexOf(x) < 0);
+      renderRooms("Removed " + r.join(", ") + " from " + u.name + ". Not saved yet.");
+    };
+    fs.querySelector('[data-act="del-unit"]').onclick = () => {
+      if (roomsDraft.length < 2) return;
+      roomsDraft.splice(i, 1);
+      renderRooms("Removed " + (u.name || "unit") + ". Not saved yet.");
+    };
+  });
+  document.getElementById("addUnit").onclick = () => {
+    roomsDraft.push({ id: "u" + Date.now().toString(36), name: "Postpartum", code: "PP", kind: "pp", rooms: [] });
+    renderRooms("Added a unit. Set its rooms, then Save.");
+  };
+  document.getElementById("presetApply").onclick = () => {
+    const id = document.getElementById("presetSel").value;
+    if (!SITES[id]) return;
+    roomsDraft = defaultLayoutFor(SITES[id]);
+    roomsConfirmOrphans = false;
+    renderRooms("Preset loaded into the editor. Tap Save rooms to use it on this board.");
+  };
+  box.querySelectorAll("button[data-copy]").forEach(b => b.onclick = () => copyText(b.dataset.copy, b));
+}
+function copyText(text, btn) {
+  const done = ok => { if (btn) { btn.textContent = ok ? "Copied" : "Select and copy"; setTimeout(() => { btn.textContent = "Copy link"; }, 1600); } };
+  try {
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(() => done(true), () => done(false)); return; }
+  } catch (e) {}
+  const ta = document.createElement("textarea");
+  ta.value = text; document.body.appendChild(ta); ta.select();
+  let ok = false; try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove(); done(ok);
+}
+async function saveRooms() {
+  const next = normLayout(roomsDraft);
+  const empty = next.filter(u => !u.rooms.length);
+  if (!next.length) return renderRooms("Add at least one unit.");
+  if (empty.length) return renderRooms(empty.map(u => u.name).join(", ") + " has no rooms. Add rooms or remove the unit.");
+  const codes = next.map(u => u.code);
+  if (new Set(codes).size !== codes.length) return renderRooms("Each unit needs its own short code (for dictation, e.g. LD 5 or AP 12).");
+  const keys = new Set([].concat(...next.map(u => u.rooms.map(r => keyOf(u.id, r)))));
+  const orphans = Object.keys(state.patients || {}).filter(k => !keys.has(k));
+  if (orphans.length && !roomsConfirmOrphans) {
+    roomsConfirmOrphans = true;
+    return renderRooms(orphans.length + " patient" + (orphans.length > 1 ? "s are" : " is") + " in a room you removed. They will move to Unassigned (nothing is deleted). Tap Save rooms again to confirm.");
+  }
+  layout = next;
+  saveLayout();
+  if (sweepOrphans()) await saveState();
+  closeRooms();
+  render();
 }
 
 function fillSiteSelect() {
@@ -801,9 +1392,16 @@ async function init() {
     mask.classList.remove("show");
     render();
   };
+  document.getElementById("roomsBtn").onclick = openRooms;
+  document.getElementById("roomsCancel").onclick = closeRooms;
+  document.getElementById("roomsSave").onclick = saveRooms;
+  const search = document.getElementById("boardSearch");
+  if (search) search.addEventListener("input", () => { searchQ = search.value; render(); });
   document.getElementById("shareBtn").onclick = openShareDialog;
   document.getElementById("shareCancel").onclick = closeShareDialog;
   document.getElementById("shareConfirm").onclick = doShare;
+  document.getElementById("shareData").onclick = doShareData;
+  document.getElementById("printBtn").onclick = printBoard;
   const loadBtn = document.getElementById("loadSharedBtn");
   const loadInput = document.getElementById("loadShared");
   if (loadBtn && loadInput) {
@@ -816,5 +1414,6 @@ async function init() {
   }
   render();
   if (params.get("dialog") === "share") openShareDialog();
+  if (params.get("dialog") === "rooms") openRooms();
 }
 init();
