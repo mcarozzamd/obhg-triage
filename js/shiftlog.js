@@ -89,7 +89,7 @@
     if (privacyIssues(text).length || /\b(?:G\s*\d+\s*P\s*\d+|\d+\s*\/\s*\d+|\d{1,3}\s*(?:yo|y\/o|years?[- ]old)|(?:age|initials|born|patient|pt|Mrs|Ms|Mr|Dr)\b|(?:19|20)\d{2})\b/i.test(text))
       throw new Error('Remove all identifiers and demographics from diagnosis/question; clinical terms only.');
     const initials = String(entry.initials || '').trim();
-    if (initials && /^[A-Za-z]{2,3}$/.test(initials) && new RegExp('\\b' + initials + '\\b', 'i').test(text))
+    if (initials && /^[A-Za-z]{2,3}\d{0,2}$/.test(initials) && new RegExp('\\b' + initials + '\\b', 'i').test(text))
       throw new Error('Remove patient initials from diagnosis/question.');
     // A bare age matching this row is also blocked (conservative: may flag a dose).
     const age = String(entry.age || '').trim();
@@ -121,7 +121,8 @@
 
   function validateEntry(e) {
     const errs = [];
-    if (!/^[A-Za-z]{2,3}$/.test(e.initials || '')) errs.push('Initials must be 2-3 letters only.');
+    // 2-3 letters plus an optional 1-2 digit suffix when two patients share initials (e.g. CS2). 30 Nov 2026.
+    if (!/^[A-Za-z]{2,3}\d{0,2}$/.test(e.initials || '')) errs.push('Initials must be 2-3 letters, with an optional 1-2 digit suffix (e.g. CS2).');
     if (e.age !== '' && e.age != null && !/^\d{1,3}$/.test(String(e.age))) errs.push('Age must be a number.');
     if (e.ga && !/^\d{1,2}w(\d)?d?$|^\d{1,2}w\dd$|^\d{1,2}$/i.test(e.ga.replace(/\s/g, ''))) errs.push('GA format e.g. 37w2d.');
     if (e.gp && !normalizeGP(e.gp)) errs.push('G/P format e.g. 2/1, G2P1, G1, or G0.');
@@ -390,7 +391,7 @@
     const f = E.parse(t);
     // Leading initials need not be followed by an age: phone dictation often starts
     // 'AB. leaking fluid'. Title-case tokens require a demographic prefix to avoid pronouns.
-    const explicit = t.match(/\binitials?\s*:?\s*([A-Za-z]{2,3})\b/i);
+    const explicit = t.match(/\binitials?\s*:?\s*([A-Za-z]{2,3}\d{0,2})\b/i);
     const leading = t.match(/^\s*(?:pt\.?\s+)?([A-Z]{2,3}|[A-Z][a-z]{1,2})\b(?=[\s.,:;\u2013\u2014-]|$)/);
     const m = explicit || leading;
     const demographicLead = leading && /^\s*[.,:;-]?\s*\d{1,3}\s*(?:yo|y\/o|years?[- ]old)\b/i.test(t.slice(leading[0].length));
@@ -400,7 +401,7 @@
     if (f.gaWeeks != null) out.ga = f.gaWeeks + 'w' + (f.gaDays || 0) + 'd';
     for (const [re, d] of DISPO_RULES) if (re.test(t)) { out.disposition = d; break; }
     // HPI = summary with the demographic prefix removed (stays on screen only; never stored)
-    let h = t.replace(/\binitials?\s*:?\s*[A-Za-z]{2,3}\b[,;:]?/i, ' ');
+    let h = t.replace(/\binitials?\s*:?\s*[A-Za-z]{2,3}\d{0,2}\b[,;:]?/i, ' ');
     if (out.initials) h = h.replace(new RegExp('^\\s*(?:pt\\.?\\s+)?' + out.initials + '\\b[.,;:]?', 'i'), ' ');
     h = h.replace(/\b\d{1,3}\s*(?:yo|y\/o|y\.o\.|yrs?|years?[- ]old|year[- ]old|yof|f)\b,?/i, ' ')
       .replace(/\bG\d{1,2}\s*P\d{1,2}(?:\s*\(?\d{4}\)?|\s*[\d-]{4,7})?\b,?/i, ' ')

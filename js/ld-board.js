@@ -3,7 +3,7 @@
 const SITES = self.LD_BOARD_SITES;
 const EXAMPLES = self.LD_BOARD_EXAMPLES;
 const CHECKOUT_TIMES = ["21:00", "02:00"];
-const STALE_H = 3;
+const STALE_H = 8; // 30 Nov 2026: stale after 8 hours (was 3)
 const PURGE_H = 24;
 const PROVIDERS = ["hospitalist", "CNM", "private"];
 const TZ = "America/Chicago";
@@ -479,7 +479,7 @@ function parseDictation(text) {
     result.applied.nitrous = v;
     result.tokens.push("Nitrous " + v);
   });
-  const initM = s.match(/\b([A-Za-z]{1,3}\d?)\b/);
+  const initM = s.match(/\b([A-Za-z]{1,3}\d{0,2})\b/); // initials may carry a 1-2 digit suffix, e.g. CS2
   if (initM) {
     result.initials = initM[1].toUpperCase();
     s = (s.slice(0, initM.index) + " " + s.slice(initM.index + initM[0].length)).replace(/\s+/g, " ").trim();
@@ -652,7 +652,7 @@ function renderCard(room, p, now, forceOpen) {
       <div class="card-body"><div class="empty-body">
         <p>Add a patient to ${esc(u ? u.code : "")} ${esc(label)}, or dictate starting with ${esc((layout.length > 1 && u ? u.code + " " : "") + label)}.</p>
         <form class="add-patient" data-room="${esc(room)}">
-          <label>Initials <input name="initials" maxlength="4" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
+          <label>Initials <input name="initials" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
           <label>${u && u.kind === "ld" ? "Mode" : "AP or PP"} <select name="mode" aria-label="Mode for room ${esc(label)}">${opts}</select></label>
           <button type="submit">Add to room</button>
         </form>

@@ -73,6 +73,16 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     ok(await p.locator('article.card[data-room="ld:12"] .ident .name').innerText().then(t=>t.includes('AB')),'LD 12 dictation lands in L&D 12');
     await p.fill('#dictation','AP 12 CD 31w2d'); await p.click('#parseBtn'); await p.click('#parseConfirm');
     ok(await p.locator('article.card[data-room="appp:12"].antepartum').count()===1,'AP 12 dictation lands in AP/PP 12 tagged antepartum');
+    // initials with a number suffix (CS2) via dictation and the add form
+    await p.fill('#dictation','LD 7 CS2 5 cm'); await p.click('#parseBtn'); await p.click('#parseConfirm');
+    ok(await p.locator('article.card[data-room="ld:7"] .ident .name').innerText().then(t=>t.trim()==='CS2'),'dictation keeps the CS2 suffix');
+    await p.click('#viewAll'); await p.click('article.card.empty[data-room="ld:8"] .card-head');
+    await p.fill('article[data-room="ld:8"] form.add-patient input[name="initials"]','cs12'); await p.click('article[data-room="ld:8"] form.add-patient button[type="submit"]');
+    ok(await p.locator('article.card[data-room="ld:8"] .ident .name').innerText().then(t=>t.trim()==='CS12'),'add form accepts CS12');
+    await p.click('#viewOcc');
+    // stale flag at 8 hours
+    const stale=await p.evaluate(()=>{const now=new Date();const h=x=>new Date(now-x*3600000).toISOString();return [isStale(h(5),now),isStale(h(7.9),now),isStale(h(8.1),now)];});
+    ok(stale[0]===false && stale[1]===false && stale[2]===true,'stale flag turns on after 8 h, not at 5 h ('+stale+')');
     // search
     await p.click('#viewAll');
     await p.fill('#boardSearch','57');

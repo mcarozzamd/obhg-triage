@@ -116,7 +116,7 @@
       <textarea id="lg-hpi" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="e.g. AB 22 yo G1P0 at 32 weeks with leaking fluid, admit antepartum"></textarea>
       <div id="lg-warn" class="privacy-warn" hidden></div>
       <div class="lgrid">
-        <label>Initials<input id="lg-initials" maxlength="3" pattern="[A-Za-z]{2,3}" autocomplete="off" autocapitalize="characters"></label>
+        <label>Initials<input id="lg-initials" maxlength="5" pattern="[A-Za-z]{2,3}[0-9]{0,2}" autocomplete="off" autocapitalize="characters"></label>
         <label>Age<input id="lg-age" inputmode="numeric" maxlength="3" autocomplete="off"></label>
         <label>G/P<input id="lg-gp" maxlength="40" placeholder="2/1 or G2P1" autocomplete="off"></label>
         <label>GA<input id="lg-ga" maxlength="7" placeholder="37w2d" autocomplete="off"></label>
@@ -164,7 +164,7 @@
         <label class="wide">Plan (short log summary; verify before saving)<textarea id="lg-plan" rows="2" maxlength="240" autocomplete="off" spellcheck="false" placeholder="Brief actions / follow-up only; no identifiers"></textarea></label>
         <label class="wide">A&amp;P for this entry (copy to your note; not saved)<textarea id="lg-apentry" rows="4" autocomplete="off" spellcheck="false"></textarea></label>
       </div>
-      <p class="privacy-line">Initials only (2-3 letters). No names, MRNs, DOBs, or other identifiers.</p>
+      <p class="privacy-line">Initials only (2-3 letters; add a number like CS2 when two patients share initials). No names, MRNs, DOBs, or other identifiers.</p>
       <p class="alt-tag"><b>Codes are suggestions; provider verifies before billing.</b></p>
       <div id="lg-err" class="privacy-warn" hidden></div>
       <div class="btns"><button id="lg-add" class="primary" type="button">Add to log</button><button id="lg-cancel" type="button" hidden>Cancel amendment</button></div>

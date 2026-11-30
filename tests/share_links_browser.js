@@ -59,9 +59,14 @@ const PROFILE=JSON.stringify({name:'Test User',title:'MD',site:'My unit',retenti
   await p.setInputFiles('#lg-load-file',tmp); await p.waitForTimeout(200);
   ok(await p.locator('#lg-load-status').innerText().then(t=>/Loaded 0 rows; 3 already on this log/.test(t)),'loading the same file again skips duplicates');
   // initials rule unchanged: CS2 is rejected with a reason
-  const bad={type:'ob-oncall-log',version:1,entries:[{initials:'CS2',diagnosis:'Synthetic',disposition:'Observation',ts:'2026-11-30T16:00:00Z'}]};
-  fs.writeFileSync(tmp,JSON.stringify(bad)); await p.setInputFiles('#lg-load-file',tmp); await p.waitForTimeout(200);
-  ok(await p.locator('#lg-load-status').innerText().then(t=>/not loaded: CS2: Initials must be 2-3 letters only/.test(t)),'2-3 letter initials rule unchanged (CS2 not loaded, reason shown)');
+  const sfx={type:'ob-oncall-log',version:1,entries:[{initials:'CS2',diagnosis:'Synthetic',disposition:'Observation',ts:'2026-11-30T16:00:00Z'},{initials:'cs12',diagnosis:'Synthetic',disposition:'Observation',ts:'2026-11-30T16:01:00Z'},{initials:'CS123',diagnosis:'Synthetic',disposition:'Observation',ts:'2026-11-30T16:02:00Z'},{initials:'C2',diagnosis:'Synthetic',disposition:'Observation',ts:'2026-11-30T16:03:00Z'}]};
+  fs.writeFileSync(tmp,JSON.stringify(sfx)); await p.setInputFiles('#lg-load-file',tmp); await p.waitForTimeout(200);
+  const st=await p.locator('#lg-load-status').innerText();
+  ok(/Loaded 2 rows/.test(st) && /CS123: Initials must be 2-3 letters, with an optional 1-2 digit suffix/.test(st) && /C2: Initials/.test(st),'initials suffix: CS2 and CS12 load; CS123 and C2 are refused with the reason ('+st+')');
+  ok(await p.locator('#log-table').innerText().then(t=>/\bCS2\b/.test(t) && /\bCS12\b/.test(t)),'CS2 and CS12 show in the log');
+  await p.fill('#lg-initials','CS3'); await p.fill('#lg-diagnosis','Synthetic encounter'); await p.selectOption('#lg-disposition','Observation'); await p.click('#lg-add');
+  await p.waitForTimeout(150);
+  ok(await p.locator('#log-table').innerText().then(t=>/\bCS3\b/.test(t)),'CS3 typed into the log form saves');
   await p.locator('#log-table').scrollIntoViewIfNeeded(); await p.screenshot({path:path.join(SHOTS,'iphone-log-loaded-charges.png')});
   // #log= link and combined bundle link
   const one={type:'ob-oncall-log',version:1,entries:[{n:1,initials:'XZ',diagnosis:'Synthetic link row',disposition:'Discharged home',charges:'ED level 3',ts:'2026-11-30T16:30:00Z'}]};
