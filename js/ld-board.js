@@ -408,10 +408,21 @@ function parseDictation(text) {
   const take = (re, fn) => {
     const m = s.match(re);
     if (!m) return false;
-    fn(m);
+    if (fn(m) === false) return false; // a handler can refuse a match (e.g. out-of-range age), leaving the text for Notes
     s = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim();
     return true;
   };
+  // Age (e.g. 32 yo, 32yo, 32 y/o, 32 year old, age 32). Taken first so it is not read as anything else.
+  const ageOk = n => n >= 10 && n <= 65;
+  take(/\b(\d{1,2})\s*(?:-?\s*years?[\s-]*old|yrs?\s*old|y\s*\/\s*o|y\.o\.?|yo|yrs?|years?)(?![A-Za-z])/i, m => {
+    if (!ageOk(+m[1])) return false;
+    result.applied.age = m[1];
+    result.tokens.push("Age " + m[1]);
+  }) || take(/\bage[sd]?\s*:?\s*(\d{1,2})\b/i, m => {
+    if (!ageOk(+m[1])) return false;
+    result.applied.age = m[1];
+    result.tokens.push("Age " + m[1]);
+  });
   take(/\b(\d{1,2})\s*\/\s*(\d{1,3})\s*\/\s*([+\-]?\d)\b/i, m => {
     result.applied.exam = m[1] + "/" + m[2] + "/" + m[3];
     result.tokens.push("Exam " + result.applied.exam);
@@ -470,22 +481,31 @@ function parseDictation(text) {
     result.applied.gp = m[2] != null ? (m[2] + "/" + m[3]) : (m[4] + "/" + m[5]);
     result.tokens.push("G/P " + result.applied.gp);
   });
-  take(/\b(\d{1,2})\s*w(?:eeks?)?(?:(\d)\s*d)?\b/i, m => {
-    result.applied.ga = m[1] + "w" + (m[2] ? m[2] + "d" : "");
+  // Gestational age: 39w2d, 39 wks 2 days, 39 weeks, 39+2, GA 39.
+  const gaSet = (w, d) => {
+    if (+w < 4 || +w > 44) return false;
+    result.applied.ga = w + "w" + (d != null && d !== "" ? d + "d" : "");
     result.tokens.push("GA " + result.applied.ga);
-  });
+  };
+  take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b(?:\s*(\d)\s*(?:d|day|days)\b)?/i, m => gaSet(m[1], m[2]))
+    || take(/\b(?:GA\s*:?\s*)?(\d{1,2})w(\d)d?\b/i, m => gaSet(m[1], m[2]))
+    || take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*\+\s*([0-6])(?!\d)/i, m => gaSet(m[1], m[2]))
+    || take(/\bGA\s*:?\s*(\d{1,2})\b/i, m => gaSet(m[1], ""));
   take(/\bnitrous\s*(on|off|yes|no)?\b/i, m => {
     const v = !m[1] || /on|yes/i.test(m[1]) ? "yes" : "no";
     result.applied.nitrous = v;
     result.tokens.push("Nitrous " + v);
   });
-  const initM = s.match(/\b([A-Za-z]{1,3}\d{0,2})\b/); // initials may carry a 1-2 digit suffix, e.g. CS2
+  // Initials: the first word left after the room, if it is 1-3 letters with an optional 1-2 digit suffix (e.g. CS2).
+  const initM = s.match(/^([A-Za-z]{1,3}\d{0,2})(?=\s|$)/);
   if (initM) {
     result.initials = initM[1].toUpperCase();
     s = (s.slice(0, initM.index) + " " + s.slice(initM.index + initM[0].length)).replace(/\s+/g, " ").trim();
     result.tokens.unshift("Initials " + result.initials);
   }
-  if (s) result.tokens.push("Unparsed: “" + s + "”");
+  // Everything not parsed goes to Notes (shown in the preview; saved only on confirm).
+  const rest = s.replace(/^[\s,;:.\-]+|[\s,;:\-]+$/g, "").trim();
+  if (rest) { result.applied.notes = rest; result.tokens.push("Notes: “" + rest + "”"); }
   if (!result.room) {
     if (result.initials) {
       const hit = allPatients().find(p => (p.initials || "").toUpperCase() === result.initials);
@@ -549,6 +569,11 @@ function applyParsed(parsed) {
   const a = parsed.applied;
   if (a.gp) p.gp = a.gp;
   if (a.ga) p.ga = a.ga;
+  if (a.age) p.age = a.age;
+  if (a.notes) {
+    const cur = String(p.notes || "").trim();
+    if (cur.split("; ").indexOf(a.notes) < 0) p.notes = cur ? cur + "; " + a.notes : a.notes;
+  }
   if (a.provider) p.provider = a.provider;
   if (a.mode) p.mode = a.mode;
   ["exam", "oxytocin", "misoprostol", "cook", "epidural", "gbs", "delivery_route", "ebl", "nitrous"].forEach(id => {
@@ -626,11 +651,7 @@ const UNIT_STATUS = ["stable", "watch", "dc-pending", "dc-today"];
 function apppExtras(room, p, mode, now) {
   let h = "";
   h += renderItem(room, p, { id: "unit_status", label: "Status", type: "chip", options: UNIT_STATUS }, now);
-  if (mode === "antepartum") {
-    h += `<div class="field"><div class="flab">GA</div><input type="text" placeholder="e.g. 31w2d" aria-label="GA" data-core="ga" data-room="${esc(room)}" value="${esc(p.ga || "")}"></div>`;
-  } else {
-    h += renderItem(room, p, { id: "ppd", label: "PPD / POD", type: "text" }, now);
-  }
+  if (mode !== "antepartum") h += renderItem(room, p, { id: "ppd", label: "PPD / POD", type: "text" }, now);
   h += renderItem(room, p, { id: "issues", label: "Key issues / meds (Mag, BP meds, insulin)", type: "text" }, now);
   h += renderItem(room, p, { id: "labs", label: "Pending labs", type: "text" }, now);
   return h;
@@ -675,17 +696,21 @@ function renderCard(room, p, now, forceOpen) {
     stale ? `<span class="badge stale">Stale</span>` : "",
     gapN ? `<span class="badge gap">${gapN} gap${gapN > 1 ? "s" : ""}</span>` : ""
   ].join("");
-  const sub = [p.gp, p.ga, p.provider, p.clinic].filter(Boolean).join(" · ");
+  const sub = [p.age ? p.age + "y" : "", p.gp, p.ga, p.provider, p.clinic].filter(Boolean).join(" · ");
   let body = "";
   body += `<div class="field"><div class="flab">Provider</div>${chipGroup(room, "__provider", PROVIDERS, p.provider)}</div>`;
+  body += `<div class="field core-row"><div><div class="flab">Age</div><input type="text" inputmode="numeric" placeholder="e.g. 32" aria-label="Age" data-core="age" data-room="${esc(room)}" value="${esc(p.age || "")}"></div>
+    <div><div class="flab">GA</div><input type="text" placeholder="e.g. 39w2d" aria-label="GA" data-core="ga" data-room="${esc(room)}" value="${esc(p.ga || "")}"></div></div>`;
   if (modes.length > 1) body += `<div class="field"><div class="flab">${isLD ? "Mode" : "AP or PP"}</div>${chipGroup(room, "__mode", modes, mode)}</div>`;
   if (!isLD) body += apppExtras(room, p, mode, now);
   body += `<div class="field"><div class="flab">${isLD ? "Indication / risk (free text)" : "Diagnosis / reason for admission (free text)"}</div>
     <textarea data-core="indication" data-room="${esc(room)}">${esc(p.indication || "")}</textarea></div>`;
   if (open) for (const item of enabledItems(mode)) body += renderItem(room, p, item, now);
   else body += `<div class="lazy-fields" data-room="${esc(room)}"></div>`;
-  body += `<div class="field"><div class="flab">${isLD ? "Next step / due (free text)" : "Plan / notes (free text)"}</div>
+  body += `<div class="field"><div class="flab">${isLD ? "Next step / due (free text)" : "Plan (free text)"}</div>
     <textarea data-core="next_step" data-room="${esc(room)}">${esc(p.next_step || "")}</textarea></div>`;
+  body += `<div class="field notes"><div class="flab">Notes (free text; dictation adds anything it does not recognize here)</div>
+    <textarea data-core="notes" data-room="${esc(room)}">${esc(p.notes || "")}</textarea></div>`;
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
   const cls = ["card", mode, due ? "due" : "", stale && !due ? "stale" : "", open ? "open" : ""].filter(Boolean).join(" ");
@@ -1082,13 +1107,13 @@ function rowFor(key, p, now) {
     const lab = it.label || it.id;
     extra.push(String(shown).toUpperCase().indexOf(lab.toUpperCase()) === 0 ? shown : (lab + ": " + shown));
   }
-  const details = [p.indication, fieldSummary(p), extra.join("; "), p.status].filter(Boolean).join(" | ");
+  const details = [p.indication, fieldSummary(p), extra.join("; "), p.status, p.notes ? "Notes: " + p.notes : ""].filter(Boolean).join(" | ");
   const gaps = gapsFor(Object.assign({ room: key || "", unassigned: !key }, p), now).map(g => g.text);
   return {
     room: key ? roomLabel(key, false) : "-",
     initials: p.initials || "-",
     type: type,
-    gpga: [p.gp, p.ga].filter(Boolean).join(" / "),
+    gpga: [p.age ? p.age + "y" : "", p.gp, p.ga].filter(Boolean).join(", "),
     provider: p.provider || "",
     details: details,
     plan: p.next_step || "",
@@ -1133,7 +1158,7 @@ function boardText() {
 }
 function boardPDF() {
   const W = 792, H = 612, M = 36;
-  const cols = [["Room", 40], ["Pt", 34], ["Type", 50], ["G/P / GA", 58], ["Provider", 52], ["Status and key fields", 222], ["Plan / next", 170], ["Checkout gaps", 94]];
+  const cols = [["Room", 40], ["Pt", 34], ["Type", 50], ["Age, G/P, GA", 62], ["Provider", 52], ["Status and key fields", 218], ["Plan / next", 170], ["Checkout gaps", 94]];
   const esc2 = s => "(" + plain(s).replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)") + ")";
   const charW = 0.5;
   const wrap = (text, width, size) => {
@@ -1210,7 +1235,7 @@ function renderPrintView() {
   for (const g of boardGroups()) {
     h += `<h2>${esc(g.title)}${g.total ? ` <span>(${g.occupied} of ${g.total} occupied)</span>` : ""}</h2>`;
     if (!g.rows.length) { h += `<p class="pv-none">No patients.</p>`; continue; }
-    h += `<table><thead><tr><th>Room</th><th>Pt</th><th>Type</th><th>G/P / GA</th><th>Provider</th><th>Status and key fields</th><th>Plan / next</th><th>Checkout gaps</th></tr></thead><tbody>` +
+    h += `<table><thead><tr><th>Room</th><th>Pt</th><th>Type</th><th>Age, G/P, GA</th><th>Provider</th><th>Status and key fields</th><th>Plan / next</th><th>Checkout gaps</th></tr></thead><tbody>` +
       g.rows.map(r => `<tr><td><b>${esc(r.room)}</b></td><td><b>${esc(r.initials)}</b></td><td>${esc(r.type)}</td><td>${esc(r.gpga)}</td><td>${esc(r.provider)}</td><td>${esc(r.details)}</td><td>${esc(r.plan)}</td><td>${esc(r.gaps)}</td></tr>`).join("") +
       `</tbody></table>`;
   }

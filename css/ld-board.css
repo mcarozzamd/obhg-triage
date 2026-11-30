@@ -309,3 +309,7 @@
     #printView tr { break-inside: avoid; }
     #printView .pv-note { margin-top: 10px; font-weight: 700; }
   }
+
+  /* Age + GA side by side on every card (30 Nov 2026) */
+  .field.core-row { display: flex; gap: 8px; }
+  .field.core-row > div { flex: 1; min-width: 0; }
