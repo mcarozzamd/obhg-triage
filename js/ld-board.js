@@ -115,11 +115,18 @@ let layoutTags = [];
 function upgradeLayout(units, tags) {
   const up = SITE && SITE.layoutUpgrade;
   if (!up || tags.indexOf(up.tag) >= 0) return null;
-  const only = units.length === 1 && units[0].kind === "ld" ? units[0] : null;
-  if (!only || !(up.ifSingleLdWith || []).every(r => only.rooms.indexOf(String(r)) >= 0)) return null;
-  if (only.name !== "Labor & Delivery" || only.code !== "LD") return null;
-  if (up.tabs && up.tabs[only.id] && !only.tab) only.tab = up.tabs[only.id];
-  return normLayout(units.concat(JSON.parse(JSON.stringify(up.add))));
+  const ld = units[0];
+  const pristineLd = ld && ld.id === "ld" && ld.kind === "ld" && ld.name === "Labor & Delivery" && ld.code === "LD" &&
+    (!ld.tab || ld.tab === "L&D") && up.ldRooms.every(r => ld.rooms.indexOf(String(r)) >= 0);
+  if (!pristineLd) return null;
+  let out;
+  if (units.length === 1) out = tags.indexOf("2s-2026-11-30") >= 0 ? units.slice()   // 2 South removed on purpose: rename only
+    : units.concat(JSON.parse(JSON.stringify(up.south)));                                   // old one-unit default
+  else if (units.length === 2 && units[1].id === up.south.id && units[1].code === up.south.code &&
+    units[1].name === up.south.name && units[1].kind === up.south.kind) out = units.slice(); // first 2 South release
+  else return null;
+  out[0] = Object.assign({}, ld, up.ld);
+  return normLayout(out);
 }
 function loadLayout() {
   try {
@@ -576,14 +583,9 @@ function resolveRoom(code, room) {
     if (!cands.length) return { error: "Room " + room + " is not on this board's room list." };
     if (cands.length > 1) {
       const act = cands.find(h => h.unit.id === activeUnit);
-      const pref = SITE && SITE.overlapDefault ? cands.find(h => h.unit.id === SITE.overlapDefault) : null;
       if (act) cands = [act];
-      else if (pref) {
-        const others = cands.filter(h => h !== pref).map(h => h.unit);
-        return { key: keyOf(pref.unit.id, room), mode: null,
-          note: "Room " + room + " is also on " + others.map(u => u.tab || u.name).join(", ") + ": using " + (pref.unit.tab || pref.unit.name) + ". Say " + others[0].code + " " + room + " for " + (others[0].tab || others[0].name) + "." };
-      }
-      else return { error: "Room " + room + " is on " + cands.map(h => h.unit.name).join(" and ") + ". Start with the unit, for example " + cands[0].unit.code + " " + room + ", or pick that unit's tab." };
+      else return { error: "Room " + room + " is on " + cands.map(h => h.unit.tab || h.unit.name).join(" and ") + ". Start with the unit: say " +
+        cands.map(h => h.unit.code + " " + room).join(" or ") + ", or pick that unit's tab. Nothing is saved until then." };
     }
   }
   return { key: keyOf(cands[0].unit.id, room), mode: cands[0].mode };

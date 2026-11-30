@@ -889,19 +889,20 @@ self.LD_BOARD_EXAMPLES = {
   const S = self.LD_BOARD_SITES;
   const clone = o => JSON.parse(JSON.stringify(o));
   S.unit.shortName = "My unit";
-  /* My unit (30 Nov 2026): L&D keeps its original rooms; 2 South (antepartum/postpartum) is even rooms
-     206-226 and 268-278 (228-266 skipped). Rooms 212-226 are on both units, so a bare room number there
-     goes to L&D and the preview says so; say "2S 214" (or "2 South 214") for 2 South. */
+  /* My unit (30 Nov 2026): two wings. 2 North is Labor & Delivery (original rooms); 2 South is antepartum/postpartum,
+     even rooms 206-226 and 268-278 (228-266 skipped). Rooms 212-226 exist on both wings, so a bare number there
+     needs the wing ("2N 214" or "2S 214") unless that wing's tab is open. */
   const evens = (a, b) => { const o = []; for (let i = a; i <= b; i += 2) o.push(String(i)); return o; };
   const ldRooms = S.unit.rooms.map(String).concat((S.unit.antepartumRooms || []).map(String).filter(r => S.unit.rooms.map(String).indexOf(r) < 0));
   const south = { id: "2s", name: "2 South (Antepartum/Postpartum)", code: "2S", tab: "2 South", kind: "appp", rooms: evens(206, 226).concat(evens(268, 278)) };
   S.unit.units = [
-    { id: "ld", name: "Labor & Delivery", code: "LD", tab: "L&D", kind: "ld", rooms: ldRooms },
+    { id: "ld", name: "2 North (Labor & Delivery)", code: "2N", tab: "2 North", kind: "ld", rooms: ldRooms },
     south
   ];
-  S.unit.overlapDefault = "ld";
-  /* Devices still on the old one-unit default (L&D only, nothing removed) gain 2 South once; patients stay put. */
-  S.unit.layoutUpgrade = { tag: "2s-2026-11-30", ifSingleLdWith: ldRooms, add: [south], tabs: { ld: "L&D" } };
+  /* Saved layouts still on an earlier default are upgraded once: renamed to 2 North, 2 South added if missing.
+     Unit ids (and so patient keys) never change, rooms are never removed, customized layouts are left alone. */
+  S.unit.layoutUpgrade = { tag: "2n-2026-11-30", ldRooms: ldRooms, south: south,
+    ld: { name: "2 North (Labor & Delivery)", code: "2N", tab: "2 North" } };
   S.demo.shortName = "Demo";
   S.large = {
     siteName: "Large unit: L&D 1-20, AP/PP 1-93",
@@ -918,7 +919,7 @@ self.LD_BOARD_EXAMPLES = {
   self.LD_BOARD_PRESETS = [
     { id: "demo", label: "Demo: rooms 101-110" },
     { id: "large", label: "Large unit: L&D 1-20, AP/PP 1-93" },
-    { id: "unit", label: "My unit: L&D + 2 South" }
+    { id: "unit", label: "My unit: 2 North L&D + 2 South" }
   ];
   const t = (h, m) => "2026-11-30T" + String(h).padStart(2, "0") + ":" + String(m).padStart(2, "0") + ":00-06:00";
   const f = (value, h, m) => ({ value: value, updated: t(h, m) });
