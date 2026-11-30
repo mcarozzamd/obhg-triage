@@ -1,0 +1,65 @@
+{
+  "shiftlog_profile": {
+    "name": "Test User",
+    "title": "MD",
+    "site": "My unit",
+    "retention": 30
+  },
+  "shiftlog_logs": {
+    "s1796047200000": {
+      "id": "s1796047200000",
+      "start": "2026-11-30T14:00:00.000Z",
+      "end": null,
+      "entries": [
+        {
+          "n": 1,
+          "ts": "2026-11-30T14:20:00.000Z",
+          "voided": false,
+          "initials": "XA",
+          "age": "30",
+          "ga": "39w2d",
+          "gp": "2/1",
+          "diagnosis": "Gestational hypertension, IOL",
+          "icd": "O13.3, Z3A.39",
+          "cpt": "99223",
+          "disposition": "Admitted L&D",
+          "clinic": "Clinic Y",
+          "plan": "Pit per protocol; PIH labs; BP q15 min",
+          "card": ""
+        },
+        {
+          "n": 2,
+          "ts": "2026-11-30T14:45:00.000Z",
+          "voided": false,
+          "initials": "XB",
+          "age": "21",
+          "ga": "32w1d",
+          "gp": "1/0",
+          "diagnosis": "Preterm labor",
+          "icd": "O60.03, Z3A.32",
+          "cpt": "99223",
+          "disposition": "Admitted antepartum",
+          "clinic": "Clinic Z",
+          "plan": "BMZ x2; GBS ppx; tocolysis per guideline",
+          "card": ""
+        },
+        {
+          "n": 3,
+          "ts": "2026-11-30T15:30:00.000Z",
+          "voided": false,
+          "initials": "XD",
+          "age": "25",
+          "ga": "30w0d",
+          "gp": "1/0",
+          "diagnosis": "Round ligament pain",
+          "icd": "O26.893, Z3A.30",
+          "cpt": "99283",
+          "disposition": "Discharged home",
+          "clinic": "Clinic Y",
+          "plan": "NST reactive; precautions; f/u clinic",
+          "card": ""
+        }
+      ]
+    }
+  }
+}

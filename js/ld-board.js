@@ -940,7 +940,8 @@ function boardFileName() {
   return "unit-board-" + siteId + "-" + (new Date().toISOString().slice(0,10)) + ".json";
 }
 function importPayload(data) {
-  if (!data || data.type !== "obhg-ld-board") throw new Error("This file is not a shared unit board.");
+  if (data && data.type === "ob-oncall-bundle") data = data.board;
+  if (!data || (data.type !== "obhg-ld-board" && data.type !== "ob-oncall-board")) throw new Error("This file is not a shared unit board.");
   // A shared file from a newer board carries its room layout; older files (bare room numbers) go into L&D.
   if (Array.isArray(data.units) && data.units.length) { layout = normLayout(data.units); saveLayout(); }
   state = Object.assign(emptyState(), {
@@ -951,6 +952,13 @@ function importPayload(data) {
     patients: migratePatients(data.patients || {}),
     unassigned: data.unassigned || []
   });
+  // A keyed room ("ld:236") whose unit exists here but whose room is not on this layout is added, not dropped.
+  let added = false;
+  for (const k of Object.keys(state.patients)) {
+    const sk = splitKey(k), u = unitById(sk.unit);
+    if (u && sk.room && u.rooms.indexOf(sk.room) < 0) { u.rooms.push(sk.room); added = true; }
+  }
+  if (added) saveLayout();
   sweepOrphans();
   return saveState();
 }
@@ -1212,6 +1220,48 @@ function renderPrintView() {
 function printBoard() { renderPrintView(); window.print(); }
 window.addEventListener("beforeprint", renderPrintView);
 
+/* ---------- One-tap board link: #board=<base64 JSON> (or #bundle=) runs the same import as Load shared board.
+   The hash never reaches the web server; it is cleared from the address bar before the confirm. ---------- */
+function decodeHashJSON(b64) {
+  let s = String(b64 || "").trim().replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
+  try { s = decodeURIComponent(s); } catch (e) {}
+  while (s.length % 4) s += "=";
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder("utf-8").decode(bytes));
+}
+function encodeHashJSON(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+async function hashImport() {
+  const m = location.hash.match(/^#(board|bundle)=(.+)$/);
+  if (!m) return false;
+  history.replaceState(null, "", location.pathname + location.search);
+  const status = document.getElementById("loadSharedStatus");
+  const say = t => { if (status) { status.hidden = false; status.textContent = t; } };
+  let data;
+  try { data = decodeHashJSON(m[2]); } catch (e) { say("That board link could not be read."); return true; }
+  const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
+  const n = board && board.patients ? Object.keys(board.patients).filter(k => board.patients[k]).length : 0;
+  const un = board && Array.isArray(board.unassigned) ? board.unassigned.length : 0;
+  if (board) {
+    const msg = "Load shared board from link? " + n + " patient" + (n === 1 ? "" : "s") + (un ? " and " + un + " unassigned" : "") +
+      " will replace the board on this device" + (Array.isArray(board.units) && board.units.length ? ", with the link's room layout" : "") + ".";
+    if (confirm(msg)) {
+      try { await importPayload(board); view = "occupied"; render(); say("Loaded shared board from link onto this device."); }
+      catch (e) { say("Could not load that link. " + (e && e.message ? e.message : "")); }
+    } else say("Link not loaded. Nothing changed.");
+  }
+  if (data && data.type === "ob-oncall-bundle" && data.log && confirm("This link also has a patient log. Open the patient log to load it?")) {
+    location.href = "index.html#log=" + encodeHashJSON(data.log);
+  }
+  return true;
+}
+
 /* ---------- Rooms & units editor (layout only; saved on this device) ---------- */
 let roomsDraft = null;
 let roomsConfirmOrphans = false;
@@ -1415,5 +1465,7 @@ async function init() {
   render();
   if (params.get("dialog") === "share") openShareDialog();
   if (params.get("dialog") === "rooms") openRooms();
+  await hashImport();
+  window.addEventListener("hashchange", () => { hashImport(); });
 }
 init();

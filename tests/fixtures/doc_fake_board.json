@@ -1,0 +1,78 @@
+{
+  "type": "obhg-ld-board",
+  "version": 2,
+  "schema": 2,
+  "site": "unit",
+  "siteName": "My unit",
+  "savedAt": "2026-11-30T10:00:00-06:00",
+  "example": false,
+  "asOf": "2026-11-30T10:00:00-06:00",
+  "patients": {
+    "ld:236": {
+      "initials": "XA",
+      "gp": "2/1",
+      "ga": "39w2d",
+      "provider": "hospitalist",
+      "clinic": "",
+      "indication": "IOL for gHTN",
+      "mode": "labor",
+      "next_step": "Recheck 12:00",
+      "next_due": "2026-11-30T12:00:00-06:00",
+      "status": "6/80/-1, Pit 8",
+      "updated": "2026-11-30T09:40:00-06:00",
+      "fields": {
+        "gbs": {
+          "value": "neg",
+          "updated": "2026-11-30T09:40:00-06:00"
+        }
+      }
+    },
+    "ld:240": {
+      "initials": "XB",
+      "gp": "1/0",
+      "ga": "32w1d",
+      "provider": "private",
+      "clinic": "Clinic Z",
+      "indication": "PTL, BMZ #1 given",
+      "mode": "antepartum",
+      "next_step": "BMZ #2 due 08:30 tomorrow",
+      "next_due": "2026-12-01T08:30:00-06:00",
+      "status": "Ctx spaced, cvx unchanged",
+      "updated": "2026-11-30T09:10:00-06:00",
+      "fields": {
+        "gbs": {
+          "value": "pending",
+          "updated": "2026-11-30T09:10:00-06:00"
+        },
+        "abx": {
+          "value": "PCN",
+          "updated": "2026-11-30T09:10:00-06:00"
+        }
+      }
+    },
+    "ld:244": {
+      "initials": "XC",
+      "gp": "3/3",
+      "ga": "40w0d",
+      "provider": "CNM",
+      "clinic": "",
+      "indication": "SVD",
+      "mode": "postpartum",
+      "next_step": "Routine PP",
+      "next_due": null,
+      "status": "EBL 300, stable",
+      "updated": "2026-11-30T08:55:00-06:00",
+      "fields": {
+        "gbs": {
+          "value": "pos",
+          "updated": "2026-11-30T08:55:00-06:00"
+        },
+        "abx": {
+          "value": "PCN x2",
+          "updated": "2026-11-30T08:55:00-06:00"
+        }
+      }
+    }
+  },
+  "unassigned": []
+}

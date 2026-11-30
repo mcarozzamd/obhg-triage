@@ -7,9 +7,10 @@
   const K_PROFILE = PREFIX + 'profile', K_LOGS = PREFIX + 'logs';
   const RETAIN_DEFAULT = 30;
   const DISPOSITIONS = ['Discharged home', 'Admitted L&D', 'Admitted antepartum', 'Admitted GYN', 'Admitted postpartum', 'Observation', 'To OR', 'Transferred', 'Other'];
-  const AMEND_FIELDS = ['initials', 'age', 'ga', 'gp', 'diagnosis', 'icd', 'cpt', 'disposition', 'clinic', 'plan', 'card'];
-  const COLS = ['Initials', 'G/P', 'GA', 'Clinic', 'Age', 'Diagnosis', 'ICD', 'CPT', 'Disposition', 'Time (CT)', 'Plan'];
-  const LOG_FIELDS = ['initials', 'gp', 'ga', 'clinic', 'age', 'diagnosis', 'icd', 'cpt', 'disposition', 'ts', 'plan'];
+  const AMEND_FIELDS = ['initials', 'age', 'ga', 'gp', 'diagnosis', 'icd', 'cpt', 'disposition', 'clinic', 'plan', 'card', 'charges'];
+  // Charges (30 Nov 2026) is the close-shift charge checklist, separate from CPT; it is the last column so the original eleven keep their order.
+  const COLS = ['Initials', 'G/P', 'GA', 'Clinic', 'Age', 'Diagnosis', 'ICD', 'CPT', 'Disposition', 'Time (CT)', 'Plan', 'Charges'];
+  const LOG_FIELDS = ['initials', 'gp', 'ga', 'clinic', 'age', 'diagnosis', 'icd', 'cpt', 'disposition', 'ts', 'plan', 'charges'];
   const PLAN_LIMIT = 240;
   // Normalize presentation only: legacy records keep their original values/audit trails.
   function normalizeGP(value) {
@@ -126,10 +127,10 @@
     if (e.gp && !normalizeGP(e.gp)) errs.push('G/P format e.g. 2/1, G2P1, G1, or G0.');
     if (!e.diagnosis) errs.push('Diagnosis required.');
     if (!e.disposition) errs.push('Disposition required.');
-    for (const f of ['diagnosis', 'icd', 'cpt', 'clinic']) if ((e[f] || '').length > 120) errs.push(f + ' too long.');
+    for (const f of ['diagnosis', 'icd', 'cpt', 'clinic', 'charges']) if ((e[f] || '').length > 120) errs.push(f + ' too long.');
     if ((e.plan || '').length > PLAN_LIMIT) errs.push('Plan must be a short summary (240 characters or less).');
     // Block obvious identifiers in any text field
-    const joined = [e.diagnosis, e.icd, e.cpt, e.clinic, e.plan].join(' ');
+    const joined = [e.diagnosis, e.icd, e.cpt, e.clinic, e.plan, e.charges].join(' ');
     if (/\b\d{6,}\b/.test(joined)) errs.push('Remove long numbers (possible MRN).');
     if (/\b\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4}\b/.test(joined)) errs.push('Remove dates (possible DOB).');
     return errs;
@@ -234,6 +235,36 @@
         }
         save(o); return count;
       },
+      // Load shared log (30 Nov 2026): adds rows to the open shift, never overwrites existing rows, keeps each row's
+      // own amendment history and updates. Rows already loaded (same initials and original time) are skipped.
+      importEntries(items, now, source) {
+        const t = new Date(now || Date.now()).toISOString();
+        const id = api.current(now).id; const o = load(); const sh = o[id];
+        const res = { added: 0, skipped: 0, rejected: [] };
+        const seen = new Set(sh.entries.map(e => String(e.initials || '').toUpperCase() + '|' + ((e.importedFrom && e.importedFrom.ts) || e.ts)));
+        for (const item of items || []) {
+          const e = item && item.entry ? item.entry : item; if (!e || typeof e !== 'object') continue;
+          const rec = {};
+          for (const c of AMEND_FIELDS) rec[c] = String(e[c] == null ? '' : e[c]).trim();
+          rec.initials = rec.initials.toUpperCase();
+          const errs = validateEntry(rec);
+          if (errs.length) { res.rejected.push((rec.initials || '?') + ': ' + errs.join(' ')); continue; }
+          const origTs = e.ts && Number.isFinite(new Date(e.ts).getTime()) ? new Date(e.ts).toISOString() : t;
+          const key = rec.initials + '|' + origTs;
+          if (seen.has(key)) { res.skipped++; continue; }
+          seen.add(key);
+          const out = Object.assign({ n: sh.entries.length + 1, ts: origTs, voided: !!e.voided }, rec);
+          if (e.voidedTs) out.voidedTs = e.voidedTs;
+          if (e.amendedTs) out.amendedTs = e.amendedTs;
+          if (Array.isArray(e.amendments)) out.amendments = JSON.parse(JSON.stringify(e.amendments));
+          if (Array.isArray(e.updates)) out.updates = JSON.parse(JSON.stringify(e.updates)).filter(u => u && u.ts && u.text);
+          if (e.carriedFrom) out.carriedFrom = JSON.parse(JSON.stringify(e.carriedFrom));
+          out.importedFrom = { ts: origTs, n: e.n || null, shiftId: (item && item.shiftId) || null, source: String(source || 'shared file').slice(0, 40), importedTs: t };
+          sh.entries.push(out); res.added++;
+        }
+        if (res.added) save(o);
+        return res;
+      },
       void(id, n, now) { // append-only: mark voided, never delete the row
         const o = load(); const r = ((o[id] || {}).entries || []).find(x => x.n === n); if (!r || r.voided) return false;
         r.voided = true; r.voidedTs = new Date(now || Date.now()).toISOString(); save(o); return true;
@@ -265,7 +296,7 @@
     const entries = shift.entries;
     const W = 792, H = 612, M = 36;
     // Reference shift-log builder proportions, scaled to the printable 720 pt width.
-    const proportions = [40, 28, 36, 56, 28, 100, 76, 76, 72, 32, 176];
+    const proportions = [40, 28, 36, 56, 28, 96, 70, 64, 68, 32, 150, 64];
     const widths = proportions.map(w => w * (W - 2 * M) / proportions.reduce((a, b) => a + b, 0));
     const pages = []; let ops = [], y;
     const T = (x, yy, s, size, bold) => ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x + ' ' + yy + ' Td ' + pdfStr(s) + ' Tj ET');
@@ -553,6 +584,39 @@
   }
   const addCode = (field, code) => { const list = String(field || '').split(/\s*,\s*/).filter(Boolean); if (!list.includes(code)) list.push(code); return list.join(', '); };
 
-  const api = { readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
+  // Shared log files. Export: { type: 'ob-oncall-log', version: 1, entries }. Import also accepts a combined
+  // { type: 'ob-oncall-bundle', board, log } file and a raw store dump { shiftlog_logs: {...} }.
+  function logExportPayload(shift, profile) {
+    return { type: 'ob-oncall-log', version: 1, exportedAt: new Date().toISOString(), site: profile && profile.site || '',
+      shift: { id: shift.id, start: shift.start, end: shift.end || null }, entries: JSON.parse(JSON.stringify(shift.entries || [])) };
+  }
+  function logItemsFrom(data) {
+    if (!data || typeof data !== 'object') return null;
+    if (data.type === 'ob-oncall-bundle') return data.log ? logItemsFrom(data.log) : null;
+    if (Array.isArray(data)) return data.map(e => ({ entry: e, shiftId: null }));
+    if (data.type === 'ob-oncall-log') {
+      if (Array.isArray(data.entries)) return data.entries.map(e => ({ entry: e, shiftId: data.shift && data.shift.id || null }));
+      if (Array.isArray(data.shifts)) return [].concat(...data.shifts.map(sh => (sh.entries || []).map(e => ({ entry: e, shiftId: sh.id || null }))));
+    }
+    const logs = data.shiftlog_logs || data.logs;
+    if (logs && typeof logs === 'object') return [].concat(...Object.values(logs).map(sh => (Array.isArray(sh) ? sh : (sh.entries || [])).map(e => ({ entry: e, shiftId: sh.id || null }))));
+    return null;
+  }
+  // #log=, #board=, #bundle= links carry base64 (or base64url) UTF-8 JSON in the URL hash, which browsers never send to the server.
+  function decodeHashJSON(b64) {
+    let s = String(b64 || '').trim().replace(/-/g, '+').replace(/_/g, '/').replace(/\s/g, '');
+    try { s = decodeURIComponent(s); } catch (_) {}
+    while (s.length % 4) s += '=';
+    const bin = (typeof atob === 'function') ? atob(s) : Buffer.from(s, 'base64').toString('binary');
+    const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder('utf-8').decode(bytes));
+  }
+  function encodeHashJSON(obj) {
+    const bytes = new TextEncoder().encode(JSON.stringify(obj)); let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    const b = (typeof btoa === 'function') ? btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
+    return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  const api = { logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ShiftLog = api;
 })(typeof self !== 'undefined' ? self : this);

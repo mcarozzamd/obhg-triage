@@ -230,7 +230,7 @@
   const SL = self.ShiftLog, store = SL.Store();
   try { store.autoPurge(); } catch (_) {}
   $('lg-disposition').innerHTML = '<option value="">Select…</option>' + SL.DISPOSITIONS.map(d => '<option>' + esc(d) + '</option>').join('');
-  const F = ['initials', 'age', 'ga', 'gp', 'diagnosis', 'icd', 'cpt', 'disposition', 'clinic', 'plan'];
+  const F = ['initials', 'age', 'ga', 'gp', 'diagnosis', 'icd', 'cpt', 'charges', 'disposition', 'clinic', 'plan'];
   let lgCard = '', viewing = null, closingId = null;
   const rowDrafts = new Map(); // ephemeral only; lookup questions are never persisted
   const rowKey = (id, n) => id + ':' + n;
@@ -535,6 +535,51 @@
   });
   $('lg-export').onclick = () => exportShift(store.current().id);
   $('lg-purge').onclick = () => purgeShift(store.current().id, 'Purge');
+
+  // ---------- Load shared log (file, #log= link, or combined board+log file / #bundle= link) ----------
+  function loadStatus(msg) { const el = $('lg-load-status'); el.hidden = !msg; el.textContent = msg || ''; }
+  function importLogData(data, source, askFirst) {
+    const items = SL.logItemsFrom(data);
+    if (!items) throw new Error('This file is not a shared patient log.');
+    if (askFirst && !confirm('Load shared log from ' + source + '? ' + items.length + ' row' + (items.length === 1 ? '' : 's') + ' will be added to this shift. Rows already here are not changed.')) return null;
+    const res = store.importEntries(items, null, source);
+    const msg = 'Loaded ' + res.added + ' row' + (res.added === 1 ? '' : 's') + (res.skipped ? '; ' + res.skipped + ' already on this log (skipped)' : '') +
+      (res.rejected.length ? '; not loaded: ' + res.rejected.join(' | ') : '') + '.';
+    loadStatus(msg); return res;
+  }
+  $('lg-load').onclick = () => $('lg-load-file').click();
+  $('lg-load-file').addEventListener('change', async ev => {
+    const f = ev.target.files && ev.target.files[0]; ev.target.value = ''; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      importLogData(data, 'file', false); renderLog();
+      if (data && data.type === 'ob-oncall-bundle' && data.board && confirm('This file also has a unit board. Open the board to load it?')) location.href = 'board.html#board=' + SL.encodeHashJSON(data.board);
+    } catch (err) { loadStatus('Could not load that file. ' + (err && err.message ? err.message : '')); }
+  });
+  $('lg-share-data').onclick = async () => {
+    const sh = store.current(); const blob = new Blob([JSON.stringify(SL.logExportPayload(sh, store.getProfile()), null, 2)], { type: 'application/json' });
+    const name = 'shift-log-' + new Date().toISOString().slice(0, 10) + '.json'; const file = new File([blob], name, { type: 'application/json' });
+    const text = 'only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop\n\nData file for Load shared log in OB OnCall. For a readable copy, use Export PDF.';
+    try { if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) { await navigator.share({ files: [file], title: 'SHIFT LOG DATA FILE', text }); return; } }
+    catch (err) { if (err && err.name === 'AbortError') return; }
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  };
+  function hashImport(live) {
+    const m = location.hash.match(/^#(log|bundle)=(.+)$/);
+    if (!m) return;
+    history.replaceState(null, '', location.pathname + location.search + '#log'); // data leaves the address bar before anything else runs
+    if (live) route();
+    let data;
+    try { data = SL.decodeHashJSON(m[2]); } catch (err) { setTimeout(() => loadStatus('That link could not be read.'), 0); return; }
+    setTimeout(() => {
+      try {
+        const res = importLogData(data, 'link', true); renderLog(); void res;
+        if (data && data.type === 'ob-oncall-bundle' && data.board && confirm('This link also has a unit board. Open the board to load it?')) location.href = 'board.html#board=' + SL.encodeHashJSON(data.board);
+      } catch (err) { loadStatus('Could not load that link. ' + (err && err.message ? err.message : '')); }
+    }, 0);
+  }
+  hashImport(false);
+  window.addEventListener('hashchange', () => hashImport(true));
 
   route(); // start page on a fresh open; a #section deep link opens that section
 

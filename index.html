@@ -156,6 +156,7 @@
         <label class="wide">Diagnosis<input id="lg-diagnosis" maxlength="120" autocomplete="off"></label>
         <label>ICD<input id="lg-icd" maxlength="120" autocomplete="off"></label>
         <label>CPT<input id="lg-cpt" maxlength="120" autocomplete="off"></label>
+        <label>Charges<input id="lg-charges" maxlength="120" autocomplete="off" placeholder="Close-shift charge checklist"></label>
         <label>Disposition<select id="lg-disposition"></select></label>
         <label>Clinic<input id="lg-clinic" maxlength="40" autocomplete="off"></label>
         <label class="wide">Code search (ICD/CPT text or code prefix)<input id="lg-codeq" type="search" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. false labor, O80, 5940"></label>
@@ -170,6 +171,9 @@
     </div>
     <div class="box"><h3>THIS SHIFT</h3><p class="alt-tag"><b>Codes are suggestions; provider verifies before billing.</b></p><div class="logwrap"><table id="log-table" class="logtab"></table></div>
       <div class="btns"><button id="lg-closeout" type="button">Close shift log</button><button id="lg-carry" type="button">Bring carry-overs into this shift</button><button id="lg-export" class="primary" type="button">Export PDF</button><button id="lg-purge" type="button" class="danger">Purge after export</button><button id="lg-new" type="button">Start new shift log</button></div>
+      <div class="btns"><button id="lg-load" type="button">Load shared log</button><button id="lg-share-data" type="button">Share log data file</button><input id="lg-load-file" type="file" accept="application/json,.json" hidden></div>
+      <p class="alt-tag">Load shared log adds rows to this shift. It never overwrites rows already here, and each row keeps its own amendment history. Share a data file only by encrypted, hospital-approved email or AirDrop.</p>
+      <p id="lg-load-status" class="privacy-warn" role="status" hidden></p>
       <section id="closeout-panel" class="box" aria-label="Close shift log review" hidden>
         <h3>CLOSE SHIFT LOG REVIEW</h3>
         <p id="closeout-summary"></p><p class="alt-tag">Open = anything not discharged home or transferred. Inpatients are preselected; review each selection. This is a handoff aid, not a medical disposition order. Save any entry or update drafts first; unsaved drafts are not included.</p>
