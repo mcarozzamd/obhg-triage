@@ -515,16 +515,17 @@ function parseDictation(text) {
     result.applied.gp = m[2] != null ? (m[2] + "/" + m[3]) : (m[4] + "/" + m[5]);
     result.tokens.push("G/P " + result.applied.gp);
   });
-  // Gestational age: 39w2d, 39 wks 2 days, 39 weeks, 39+2, GA 39.
+  // Gestational age: 39w2d, 39 wks 2 days, 39 weeks, 39+2, GA 39, and weeks.days (EGA 40.1, 36.2). Days must be 0-6.
   const gaSet = (w, d) => {
     if (+w < 4 || +w > 44) return false;
     result.applied.ga = w + "w" + (d != null && d !== "" ? d + "d" : "");
     result.tokens.push("GA " + result.applied.ga);
   };
-  take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b(?:\s*(\d)\s*(?:d|day|days)\b)?/i, m => gaSet(m[1], m[2]))
+  take(/\b(?:E?GA\s*:?\s*)?(\d{1,2})\.([0-6])(?!\d)/i, m => gaSet(m[1], m[2]))
+    || take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b(?:\s*(\d)\s*(?:d|day|days)\b)?/i, m => gaSet(m[1], m[2]))
     || take(/\b(?:GA\s*:?\s*)?(\d{1,2})w(\d)d?\b/i, m => gaSet(m[1], m[2]))
     || take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*\+\s*([0-6])(?!\d)/i, m => gaSet(m[1], m[2]))
-    || take(/\bGA\s*:?\s*(\d{1,2})\b/i, m => gaSet(m[1], ""));
+    || take(/\b(?:E?GA)\s*:?\s*(\d{1,2})(?!\.\d)\b/i, m => gaSet(m[1], ""));
   take(/\bnitrous\s*(on|off|yes|no)?\b/i, m => {
     const v = !m[1] || /on|yes/i.test(m[1]) ? "yes" : "no";
     result.applied.nitrous = v;
@@ -657,13 +658,13 @@ function applyParsed(parsed) {
 
 /* Combined AP/PP units: a gestational age (GA field, or a GA written in Notes, Plan or Indication) means the patient
    is antepartum, unless AP/PP was chosen explicitly (AP/PP in dictation, the AP-or-PP chips, or a delivery entry). */
-const GA_TEXT_RE = /\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b|\b(\d{1,2})w\d|\b(\d{1,2})\s*\+\s*[0-6](?!\d)|\bGA\s*:?\s*(\d{1,2})\b/gi;
+const GA_TEXT_RE = /\b(?:E?GA\s*:?\s*)?(\d{1,2})\.([0-6])(?!\d)|\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b|\b(\d{1,2})w\d|\b(\d{1,2})\s*\+\s*[0-6](?!\d)|\b(?:E?GA)\s*:?\s*(\d{1,2})(?!\.\d)\b/gi;
 function textHasGA(t) {
   const str = String(t || "");
   GA_TEXT_RE.lastIndex = 0;
   let m;
   while ((m = GA_TEXT_RE.exec(str))) {
-    const w = +(m[1] || m[2] || m[3] || m[4]);
+    const w = +(m[1] || m[3] || m[4] || m[5] || m[6]);
     if (w >= 4 && w <= 44) return true;
   }
   return false;
@@ -681,6 +682,7 @@ function inferAntepartum(p, room) {
 function setCore(room, field, value) {
   const p = patientAt(room);
   if (!p) return;
+  if (field === "ga") value = normalizeGa(value);
   p[field] = value;
   if (field === "mode") p.modeSet = true;
   else if (field === "ga" || field === "notes" || field === "next_step" || field === "indication") inferAntepartum(p, room);
@@ -763,6 +765,7 @@ function renderCard(room, p, now, forceOpen) {
         <p>Add a patient to ${esc(u ? u.code : "")} ${esc(label)}, or dictate starting with ${esc((layout.length > 1 && u ? u.code + " " : "") + label)}.</p>
         <form class="add-patient" data-room="${esc(room)}">
           <label>Initials <input name="initials" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
+          <label>GA <input name="ga" maxlength="12" autocomplete="off" placeholder="e.g. 39w2d or 39.2" aria-label="Gestational age for room ${esc(label)}"></label>
           <label>${u && u.kind === "ld" ? "Mode" : "AP or PP"} <select name="mode" aria-label="Mode for room ${esc(label)}">${opts}</select></label>
           <button type="submit">Add to room</button>
         </form>
@@ -789,7 +792,7 @@ function renderCard(room, p, now, forceOpen) {
   let body = "";
   body += `<div class="field"><div class="flab">Provider</div>${chipGroup(room, "__provider", PROVIDERS, p.provider)}</div>`;
   body += `<div class="field core-row"><div><div class="flab">Age</div><input type="text" inputmode="numeric" placeholder="e.g. 32" aria-label="Age" data-core="age" data-room="${esc(room)}" value="${esc(p.age || "")}"></div>
-    <div><div class="flab">GA</div><input type="text" placeholder="e.g. 39w2d" aria-label="GA" data-core="ga" data-room="${esc(room)}" value="${esc(p.ga || "")}"></div></div>`;
+    <div><div class="flab">GA</div><input type="text" placeholder="e.g. 39w2d or 39.2" aria-label="GA" data-core="ga" data-room="${esc(room)}" value="${esc(p.ga || "")}"></div></div>`;
   if (modes.length > 1) body += `<div class="field"><div class="flab">${isLD ? "Mode" : "AP or PP"}</div>${chipGroup(room, "__mode", modes, mode)}</div>`;
   if (!isLD) body += apppExtras(room, p, mode, now);
   body += `<div class="field"><div class="flab">${isLD ? "Indication / risk (free text)" : "Diagnosis / reason for admission (free text)"}</div>
@@ -1014,12 +1017,28 @@ function bindDynamic(root) {
     form.addEventListener("click", ev => ev.stopPropagation());
     form.addEventListener("submit", ev => {
       ev.preventDefault(); ev.stopPropagation();
-      addPatientToRoom(form.dataset.room, form.initials.value, form.mode.value);
+      addPatientToRoom(form.dataset.room, form.initials.value, form.mode.value, form.ga && form.ga.value);
     });
   });
 }
 
-function addPatientToRoom(room, initials, mode) {
+function normalizeGa(raw) {
+  const t = String(raw || "").trim();
+  if (!t) return "";
+  let m = t.match(/^(?:E?GA\s*:?\s*)?(\d{1,2})\.(\d)$/i);
+  if (m) return (+m[1] >= 4 && +m[1] <= 44 && +m[2] <= 6) ? (m[1] + "w" + m[2] + "d") : "";
+  if (/^(?:E?GA\s*:?\s*)?\d{1,2}\.\d+/.test(t)) return "";
+  m = t.match(/^(?:E?GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\s*(\d)?\s*(?:d|day|days)?$/i);
+  if (m && +m[1] >= 4 && +m[1] <= 44) return m[1] + "w" + (m[2] != null && m[2] !== "" ? m[2] + "d" : "");
+  m = t.match(/^(?:E?GA\s*:?\s*)?(\d{1,2})w(?:(\d)d?)?$/i);
+  if (m && +m[1] >= 4 && +m[1] <= 44) return m[1] + "w" + (m[2] != null && m[2] !== "" ? m[2] + "d" : "");
+  m = t.match(/^(?:E?GA\s*:?\s*)?(\d{1,2})\s*\+\s*([0-6])$/i);
+  if (m && +m[1] >= 4 && +m[1] <= 44) return m[1] + "w" + m[2] + "d";
+  m = t.match(/^(?:E?GA\s*:?\s*)(\d{1,2})$/i);
+  if (m && +m[1] >= 4 && +m[1] <= 44) return m[1] + "w";
+  return t;
+}
+function addPatientToRoom(room, initials, mode, ga) {
   const init = String(initials || "").trim().toUpperCase();
   if (!room || !init) return;
   if (roomList().indexOf(String(room)) < 0) return;
@@ -1031,6 +1050,8 @@ function addPatientToRoom(room, initials, mode) {
     mode: unitModes[0], next_step: "", next_due: null, status: "", updated: ts, fields: {}
   };
   p.initials = init;
+  const gaN = normalizeGa(ga);
+  if (gaN) p.ga = gaN;
   p.mode = unitModes.indexOf(mode) >= 0 ? mode : defaultMode(unitOfKey(room));
   if (p.mode !== defaultMode(unitOfKey(room))) p.modeSet = true;
   inferAntepartum(p, String(room));

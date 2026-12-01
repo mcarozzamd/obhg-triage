@@ -62,4 +62,10 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
 - Root cause: “Share data file (for another device)” AirDropped a `.json` board file (`type: obhg-ld-board`) that includes the room/unit layout and the patient entries. iOS Quick Look/Files opens that file as raw code and will not hand a `.json` to the web app.
 - Default for getting the board onto another phone is now a tappable link (`board.html#board=z....`). The hash is compressed (deflate-raw) when that is shorter, never sent to a server, and is cleared from the address bar before the confirm. The other phone is asked “Import this board?” (Yes / Not now) before anything is saved. The share preview is the same readable summary as the PDF share, not JSON.
 - “Import board file” (was Load shared board) still imports a received `.json` from Files, and now asks “Import this board?” first. “Save data file” remains in the share panel for that path only.
-- Uncompressed `#board=` links from the prior release still work. Cache: `obhg-triage-v54-2026-12-01-share-link`. Branch `board-share-fix-2026-12-01`. Nothing pushed.
+- Uncompressed `#board=` links from the prior release still work. Cache: `obhg-triage-v54-2026-12-01-share-link`. Branch `board-share-fix-2026-12-01`.
+
+
+## Add-form GA and decimal EGA dictation (1 Dec 2026, staging only — not live until go)
+- The empty-room “Add to room” form (tap a room number) now has a Gestational age field next to Initials. Values such as 39w2d, 39.2, or EGA 40.1 are saved on the card in the same `NwNd` form as dictated GA. Invalid days (.7–.9) are left as typed and are not treated as a gestational age.
+- Dictation parses weeks.days EGA generally (not only 40.1/40.3): EGA40.1, EGA 40.3, ega 36.2, 39.6, 24.0, 41.0, 42.6, and any weeks 4–44 with days 0–6. Existing forms (40w4d, 39 weeks 2 days, 39+5, GA 38) are unchanged. Bare or EGA-prefixed values with days .7–.9 are rejected and stay in Notes.
+- Cache: `obhg-triage-v55-2026-12-01-ega-decimal`. Branch `board-ega-2026-12-01`. Nothing pushed.
