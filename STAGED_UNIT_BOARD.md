@@ -48,3 +48,11 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
   - text typed in Notes, Plan or Indication (39w2d, 34 weeks, 31 wks, 39+2, GA 30; weeks 4-44 only)
 - An explicit choice always wins: AP or PP in the dictation, the AP-or-PP chips, or a delivery entry (SVD/CS/VBAC/vac). It is saved as `modeSet`, so a later GA edit never flips that patient.
 - Patients with no GA still start as Postpartum. L&D units and the demo board are unchanged. Cache is v52-2026-11-30-ga-ap.
+
+
+## Unit board UX (1 Dec 2026, staging only — not live until go)
+- Search: typing a room number (e.g. 248) shows that room even if it is empty, on Occupied as well as All, so a new patient can be started from the card. Initials search is unchanged.
+- Dictation: accepts N248, N 248, North 248, S220, South 220, and lowercase, in addition to 2N 248 / 2S 220 and the existing unit codes. N maps to 2 North (L&D), S to 2 South (AP/PP). A bare room number that is unique across units is unchanged. The hint and placeholder use the short form (N248 MW 6 cm Pit Cook out epi).
+- Sticky header: a Back to rooms button sits on the Patient log / Rooms & units row and fits a 390 px iPhone width. It closes any open room detail and smooth-scrolls to the top of the board (search and room list).
+- After a manual add or a confirmed dictation, the board asks “Add to patient log?” (Yes / Not now). Yes writes a Patient log row on this device from the board fields (room/unit in Clinic, initials, age, G/P, GA, status or type as diagnosis, provider and notes in Plan, disposition from Labor / AP / PP). If the same room + initials is already in today's open shift, the prompt offers to update that row instead of adding a second one. Not now changes nothing. No new network sending.
+- Cache: `obhg-triage-v53-2026-12-01-board-ux`. Branch `board-fixes-2026-12-01`. Nothing pushed.

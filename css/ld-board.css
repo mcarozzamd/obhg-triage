@@ -200,7 +200,7 @@
   }
 
   @media print {
-    .filters, .dictate, .share, footer.foot, .confirm-mask, .board-home, .site-switch,
+    .filters, .dictate, .share, footer.foot, .confirm-mask, .board-home, .top-links, .site-switch,
     .add-patient, .banner { display: none !important; }
     header.top { position: static; box-shadow: none; color: #000; background: #fff; }
     header.top h1 { color: var(--navy); }
@@ -213,10 +213,10 @@
   }
 
   /* Unit board (30 Nov 2026): unit tabs, search, compact empty-room grid, rooms editor */
-  .top-links { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-  .board-link { display: inline-flex; align-items: center; color: #fff; font: inherit; font-weight: 700; font-size: 14px;
+  .top-links { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .board-link { display: inline-flex; align-items: center; justify-content: center; color: #fff; font: inherit; font-weight: 700; font-size: 13px;
     text-decoration: none; border: 1.5px solid rgba(255,255,255,.55); background: rgba(255,255,255,.08);
-    border-radius: 10px; padding: 6px 12px; min-height: 38px; cursor: pointer; }
+    border-radius: 10px; padding: 6px 8px; min-height: 38px; cursor: pointer; flex: 1 1 auto; white-space: nowrap; }
   .unit-tabs { display: flex; gap: 6px; padding: 10px 12px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; }
   .unit-tabs[hidden] { display: none; }
   .unit-tabs button { flex: 0 0 auto; min-height: var(--tap); padding: 8px 14px; border-radius: 22px; border: 1px solid var(--line);

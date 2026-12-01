@@ -25,6 +25,7 @@
     <div class="top-links">
       <a class="board-link" id="board-log" href="index.html#log">Patient log</a>
       <button type="button" class="board-link" id="roomsBtn">Rooms &amp; units</button>
+      <button type="button" class="board-link" id="backToRooms">Back to rooms</button>
     </div>
     <div class="meta">
       <span id="clockLine"></span>
@@ -53,10 +54,10 @@
     <label for="dictation">Dictation (confirm before saving)</label>
     <div class="row">
       <input id="dictation" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="characters"
-        placeholder="236 MW 6 cm Pit Cook out epi no">
+        placeholder="N248 MW 6 cm Pit Cook out epi">
       <button type="button" class="go" id="parseBtn">Parse</button>
     </div>
-    <p class="hint">Room first (add the unit code when room numbers repeat, e.g. LD 5 or PP 12), then tokens. Phone mic types into this box — nothing is recorded or sent. Preview appears below; nothing is saved until you confirm.</p>
+    <p class="hint">Room first (N248 or 2N 248; S220 or 2S 220 when room numbers repeat), then tokens. Phone mic types into this box — nothing is recorded or sent. Preview appears below; nothing is saved until you confirm.</p>
     <div id="preview" hidden></div>
   </section>
 
@@ -118,8 +119,21 @@
     </div>
   </div>
 
+  <div class="confirm-mask" id="logPromptMask" role="dialog" aria-labelledby="logPromptQ" aria-describedby="logPromptText">
+    <div class="confirm-box">
+      <h2 id="logPromptQ">Add to patient log?</h2>
+      <p id="logPromptText"></p>
+      <p class="hint" id="logPromptErr" hidden></p>
+      <div class="actions">
+        <button type="button" class="yes" id="logPromptYes">Yes</button>
+        <button type="button" class="no" id="logPromptNo">Not now</button>
+      </div>
+    </div>
+  </div>
+
   <div id="printView" class="print-view" aria-hidden="true"></div>
 
+<script src="js/shiftlog.js"></script>
 <script src="js/ld-board-sites.js"></script>
 <script src="js/ld-board.js"></script>
 </body>

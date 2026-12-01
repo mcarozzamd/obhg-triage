@@ -5,13 +5,14 @@ const fs=require('fs');
 const path=require('path');
 const BASE=(process.env.BASE||'http://127.0.0.1:8899/').replace(/\/?$/,'/');
 const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/ld-board/app-preview';
-const CACHE=process.env.CACHE||'v52-2026-11-30-ga-ap';
+const CACHE=process.env.CACHE||'v53-2026-12-01-board-ux';
 const DISCLAIMER='only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop';
 fs.mkdirSync(SHOTS,{recursive:true});
 
 (async()=>{
   const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
   let n=0,f=0; const ok=(c,m)=>{n++; if(!c){f++; console.log('FAIL '+m);} else console.log('PASS '+m);};
+  const dismissLog=async p=>{const no=p.locator('#logPromptMask.show #logPromptNo'); if(await no.count()){await no.click(); await p.waitForFunction(()=>!document.querySelector('#logPromptMask.show'));}};
   const exportDir=fs.mkdtempSync('/tmp/ld-board-export-');
 
   // Functional flow on a phone-sized page, then screenshots at both sizes
@@ -36,6 +37,7 @@ fs.mkdirSync(SHOTS,{recursive:true});
     await p.fill('article[data-room="ld:212"] form.add-patient input[name="initials"]','AA');
     await p.selectOption('article[data-room="ld:212"] form.add-patient select[name="mode"]','labor');
     await p.click('article[data-room="ld:212"] form.add-patient button[type="submit"]');
+    await dismissLog(p);
     await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)');
     ok(await p.locator('article[data-room="ld:212"] .ident .name').innerText().then(t=>t.includes('AA')), 'added room 212 with initials AA');
 

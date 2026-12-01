@@ -13,6 +13,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
   const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});
   let n=0,f=0; const ok=(c,m)=>{n++; if(!c){f++; console.log('FAIL '+m);} else console.log('PASS '+m);};
   const watch=p=>{const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error') errs.push(m.text());}); return errs;};
+  const dismissLog=async p=>{const no=p.locator('#logPromptMask.show #logPromptNo'); if(await no.count()){await no.click(); await p.waitForFunction(()=>!document.querySelector('#logPromptMask.show'));}};
 
   // 1) Old saved labor-board data (bare room keys, in IndexedDB and in older localStorage) migrates into the L&D unit.
   {
@@ -55,7 +56,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     const opts=await p.locator('article[data-room="appp:57"] select[name="mode"] option').allInnerTexts();
     ok(opts.join('|')==='Antepartum|Postpartum','AP/PP room offers Antepartum or Postpartum only');
     await p.selectOption('article[data-room="appp:57"] select[name="mode"]','postpartum');
-    await p.click('article[data-room="appp:57"] form.add-patient button[type="submit"]');
+    await p.click('article[data-room="appp:57"] form.add-patient button[type="submit"]'); await dismissLog(p);
     await p.waitForSelector('article.card[data-room="appp:57"]:not(.empty).open');
     ok(await p.locator('article[data-room="appp:57"] input[data-field="ppd"]').count()===1,'PP room shows PPD / POD');
     ok(await p.locator('article[data-room="appp:57"] input[data-field="labs"]').count()===1,'AP/PP room shows Pending labs');
@@ -69,15 +70,15 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     await p.fill('#dictation','12 AB 6 cm'); await p.click('#parseBtn');
     ok(await p.locator('#preview .err').innerText().then(t=>/Labor & Delivery and Antepartum/.test(t)),'room 12 on both units asks for the unit code');
     await p.click('#parseCancel');
-    await p.fill('#dictation','LD 12 AB 6 cm pit 4'); await p.click('#parseBtn'); await p.click('#parseConfirm');
+    await p.fill('#dictation','LD 12 AB 6 cm pit 4'); await p.click('#parseBtn'); await p.click('#parseConfirm'); await dismissLog(p);
     ok(await p.locator('article.card[data-room="ld:12"] .ident .name').innerText().then(t=>t.includes('AB')),'LD 12 dictation lands in L&D 12');
-    await p.fill('#dictation','AP 12 CD 31w2d'); await p.click('#parseBtn'); await p.click('#parseConfirm');
+    await p.fill('#dictation','AP 12 CD 31w2d'); await p.click('#parseBtn'); await p.click('#parseConfirm'); await dismissLog(p);
     ok(await p.locator('article.card[data-room="appp:12"].antepartum').count()===1,'AP 12 dictation lands in AP/PP 12 tagged antepartum');
     // initials with a number suffix (CS2) via dictation and the add form
-    await p.fill('#dictation','LD 7 CS2 5 cm'); await p.click('#parseBtn'); await p.click('#parseConfirm');
+    await p.fill('#dictation','LD 7 CS2 5 cm'); await p.click('#parseBtn'); await p.click('#parseConfirm'); await dismissLog(p);
     ok(await p.locator('article.card[data-room="ld:7"] .ident .name').innerText().then(t=>t.trim()==='CS2'),'dictation keeps the CS2 suffix');
     await p.click('#viewAll'); await p.click('article.card.empty[data-room="ld:8"] .card-head');
-    await p.fill('article[data-room="ld:8"] form.add-patient input[name="initials"]','cs12'); await p.click('article[data-room="ld:8"] form.add-patient button[type="submit"]');
+    await p.fill('article[data-room="ld:8"] form.add-patient input[name="initials"]','cs12'); await p.click('article[data-room="ld:8"] form.add-patient button[type="submit"]'); await dismissLog(p);
     ok(await p.locator('article.card[data-room="ld:8"] .ident .name').innerText().then(t=>t.trim()==='CS12'),'add form accepts CS12');
     await p.click('#viewOcc');
     // stale flag at 8 hours

@@ -8,6 +8,7 @@ const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});let n=0,f=0;const ok=(c,m)=>{n++;if(!c){f++;console.log('FAIL '+m);}else console.log('PASS '+m);};
  const mk=async()=>{const c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));return {c,p,errs};};
  const tabs=p=>p.$$eval('#unitTabs button',bs=>bs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
+ const dismissLog=async p=>{const no=p.locator('#logPromptMask.show #logPromptNo'); if(await no.count()){await no.click(); await p.waitForFunction(()=>!document.querySelector('#logPromptMask.show'));}};
  const lay=p=>p.evaluate(()=>layout.map(u=>({id:u.id,code:u.code,tab:u.tab,kind:u.kind,rooms:u.rooms})));
  // 1. fresh device
  {const {c,p,errs}=await mk();await p.goto(BASE+'board.html');await p.waitForSelector('#board');
@@ -25,6 +26,9 @@ const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','
   r=await parse('240 LM 5 cm');ok(r.room==='ld:240','plain 240 -> L&D');
   r=await parse('214 NP 4 cm');ok(!r.room&&/Room 214 is on 2 North and 2 South/.test(r.err)&&/2N 214 or 2S 214/.test(r.err),'plain 214 on All tab needs the wing: '+r.err);
   for(const t of ['2N 214 AA','2 North 214 AA','2North 214 AA','2n 214 AA']){r=await parse(t);ok(r.room==='ld:214'&&r.initials==='AA',t+' -> 2 North');}
+  for(const t of ['N248 MW','N 248 MW','North 248 MW','n248 MW','n 248 mw']){r=await parse(t);ok(r.room==='ld:248'&&r.initials==='MW',t+' -> 2 North');}
+  for(const t of ['S220 AB','s220 AB','South 220 AB','2S 220 AB']){r=await parse(t);ok(r.room==='2s:220'&&r.initials==='AB',t+' -> 2 South');}
+  r=await parse('2N 248 MW');ok(r.room==='ld:248'&&r.initials==='MW','2N 248 still works');
   await p.fill('#dictation','214 NP 4 cm');await p.click('#parseBtn');
   const pv=await p.locator('#preview').innerText();const cb=p.locator('#parseConfirm');
   ok(/2N 214 or 2S 214/.test(pv)&&(!(await cb.count())||await cb.isDisabled()||!(await cb.isVisible())),'preview asks for the wing and offers no save');
@@ -36,9 +40,9 @@ const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','
   r=await parse('LD 206 ST');ok(!r.room&&/not on the LD/i.test(r.err),'LD 206 rejected (not an L&D room)');
   await p.click('#unitTabs button[data-unit="2s"]');r=await parse('214 UV');ok(r.room==='2s:214','214 on the 2 South tab -> 2 South');
   await p.click('#unitTabs button[data-unit="all"]');
-  await p.fill('#dictation','2 South 206 KL 24yo 34w1d PPROM latency abx');await p.click('#parseBtn');await p.click('#parseConfirm');
+  await p.fill('#dictation','2 South 206 KL 24yo 34w1d PPROM latency abx');await p.click('#parseBtn');await p.click('#parseConfirm'); await dismissLog(p);
   await p.waitForSelector('article.card[data-room="2s:206"]:not(.empty)');
-  await p.fill('#dictation','LD 236 MW 31yo 39w2d 6 cm pit 4');await p.click('#parseBtn');await p.click('#parseConfirm');
+  await p.fill('#dictation','LD 236 MW 31yo 39w2d 6 cm pit 4');await p.click('#parseBtn');await p.click('#parseConfirm'); await dismissLog(p);
   await p.waitForSelector('article.card[data-room="ld:236"]:not(.empty)');
   ok((await tabs(p)).join('|')==='All units 2/33|2 North 1/16|2 South 1/17','dictated patients land in the right units');
   await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:path.join(SHOTS,'iphone-default-2north-2south.png')});

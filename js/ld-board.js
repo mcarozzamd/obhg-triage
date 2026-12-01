@@ -425,13 +425,9 @@ function parseDictation(text) {
   const result = { ok: false, errors: [], tokens: [], raw, room: "", initials: "", applied: {} };
   if (!raw) { result.errors.push("Type or dictate an update first."); return result; }
   let s = raw.replace(/\s+/g, " ");
-  // Optional unit code first (LD, AP, PP, AP/PP or the unit's own code), then the room.
-  // Codes may start with a digit and may be spelled out: "2S 206", "2 South 206", "2South 206".
-  let roomM = s.match(/^([A-Za-z0-9][A-Za-z0-9&\/]{0,7}(?:\s?(?:north|south|east|west)\b)?)\s+(\d{1,4}[A-Za-z]?)\b/i);
-  if (!roomM || !resolveUnitCode(roomM[1])) {
-    const plain = s.match(/^(\d{1,4}[A-Za-z]?)\b/);
-    roomM = plain ? [plain[0], "", plain[1]] : null;
-  }
+  // Optional unit code first (LD, AP, PP, AP/PP, 2N/2S, or short N248 / North 248), then the room.
+  // Codes may start with a digit and may be glued or spaced: "2S 206", "N248", "N 248", "North 248".
+  let roomM = takeUnitAndRoom(s);
   if (roomM) {
     const room = roomM[2].toUpperCase();
     s = s.slice(roomM[0].length).trim();
@@ -556,6 +552,20 @@ function parseDictation(text) {
   return result;
 }
 
+function takeUnitAndRoom(s) {
+  const patterns = [
+    /^(\d\s?(?:north|south|east|west))\s*(\d{1,4}[A-Za-z]?)\b/i,
+    /^(north|south|east|west)\s*(\d{1,4}[A-Za-z]?)\b/i,
+    /^(\d[A-Za-z][A-Za-z0-9&\/]{0,6})\s*(\d{1,4}[A-Za-z]?)\b/i,
+    /^([A-Za-z][A-Za-z&\/]{0,7})\s*(\d{1,4}[A-Za-z]?)\b/i
+  ];
+  for (let i = 0; i < patterns.length; i++) {
+    const m = s.match(patterns[i]);
+    if (m && resolveUnitCode(m[1])) return m;
+  }
+  const plain = s.match(/^(\d{1,4}[A-Za-z]?)\b/);
+  return plain ? [plain[0], "", plain[1]] : null;
+}
 function resolveUnitCode(code) {
   const compass = x => x.replace(/NORTH$/, "N").replace(/SOUTH$/, "S").replace(/EAST$/, "E").replace(/WEST$/, "W");
   const c = compass(String(code || "").toUpperCase().replace(/[&\/\s]/g, ""));
@@ -570,6 +580,8 @@ function resolveUnitCode(code) {
     if (c === "AP" && (u.kind === "ap" || u.kind === "appp")) { ok = true; mode = "antepartum"; }
     if (c === "PP" && (u.kind === "pp" || u.kind === "appp")) { ok = true; mode = "postpartum"; }
     if (c === "APPP" && u.kind === "appp") ok = true;
+    // Compass shorthand: N/North → 2 North (L&D), S/South → 2 South (AP/PP).
+    if (/^[NSEW]$/.test(c) && (own === "2" + c || tabC === "2" + c || own === c || tabC === c)) ok = true;
     if (ok) hits.push({ unit: u, mode: mode });
   }
   return hits.length ? hits : null;
@@ -591,10 +603,18 @@ function resolveRoom(code, room) {
   }
   return { key: keyOf(cands[0].unit.id, room), mode: cands[0].mode };
 }
+function dictationShortPrefix(u) {
+  if (!u) return "";
+  const compass = x => x.replace(/NORTH$/, "N").replace(/SOUTH$/, "S").replace(/EAST$/, "E").replace(/WEST$/, "W");
+  const c = compass(String(u.code || "").toUpperCase().replace(/[&\/\s]/g, ""));
+  if (/^2[NSEW]$/.test(c)) return c.slice(1);
+  return layout.length > 1 ? String(u.code || "") + " " : "";
+}
 function dictationExample() {
   const u = (activeUnit !== "all" && unitById(activeUnit)) || layout[0];
-  const r = (u && u.rooms[Math.min(5, u.rooms.length - 1)]) || "1";
-  return (layout.length > 1 ? u.code + " " : "") + r + " MW 6 cm Pit";
+  const rooms = (u && u.rooms) || [];
+  const prefer = rooms.indexOf("248") >= 0 ? "248" : (rooms.indexOf("220") >= 0 ? "220" : (rooms[Math.min(5, rooms.length - 1)] || "1"));
+  return dictationShortPrefix(u) + prefer + " MW 6 cm Pit";
 }
 
 function applyParsed(parsed) {
@@ -816,8 +836,15 @@ function boardTitle() {
 function matchesSearch(key, p) {
   const q = searchQ.trim().toUpperCase();
   if (!q) return true;
-  const room = splitKey(key).room.toUpperCase();
+  const sk = splitKey(key);
+  const room = sk.room.toUpperCase();
   if (room === q || room.indexOf(q) === 0) return true;
+  const u = unitById(sk.unit);
+  const compact = String((u && u.code) || "").toUpperCase().replace(/[&\/\s]/g, "")
+    .replace(/NORTH$/, "N").replace(/SOUTH$/, "S").replace(/EAST$/, "E").replace(/WEST$/, "W");
+  const short = /^2[NSEW]$/.test(compact) ? compact.slice(1) : compact;
+  const qCompact = q.replace(/[\s\/&]/g, "").replace(/NORTH/g, "N").replace(/SOUTH/g, "S").replace(/EAST/g, "E").replace(/WEST/g, "W");
+  if (qCompact === room || (short && qCompact === short + room) || (compact && qCompact === compact + room)) return true;
   if (p && (p.initials || "").toUpperCase().indexOf(q) >= 0) return true;
   return false;
 }
@@ -860,7 +887,7 @@ function render() {
   document.getElementById("gapCount").textContent = allPatients().filter(p => (activeUnit === "all" || !p.room || splitKey(p.room).unit === activeUnit) && gapsFor(p, now).length).length;
   document.querySelector("header.top .meta span:last-child").textContent = "Checkout " + CHECKOUT_TIMES.join(" / ");
   const dict = document.getElementById("dictation");
-  if (dict) dict.placeholder = dictationExample() + " Cook out epi no";
+  if (dict) dict.placeholder = dictationExample() + " Cook out epi";
   renderUnitTabs();
 
   document.getElementById("viewAll").setAttribute("aria-pressed", view === "all" ? "true" : "false");
@@ -878,20 +905,21 @@ function render() {
     anteW.innerHTML = "";
     board.innerHTML = renderCheckout(now);
   } else {
-    const showEmpty = view === "all";
+    const qOn = !!searchQ.trim();
+    const showEmpty = view === "all" || qOn;
     let html = "";
     let shown = 0;
     for (const u of units) {
       const ks = unitKeys(u);
       const occK = ks.filter(k => patientAt(k) && matchesSearch(k, patientAt(k)));
       const empK = showEmpty ? ks.filter(k => !patientAt(k) && matchesSearch(k, null)) : [];
-      const label = (layout.length > 1 ? u.name : (showEmpty ? "All rooms" : "Occupied rooms")) +
+      const label = (layout.length > 1 ? u.name : (view === "all" ? "All rooms" : "Occupied rooms")) +
         " · " + ks.filter(k => patientAt(k)).length + " of " + ks.length + " occupied";
       let cards = occK.map(k => renderCard(k, patientAt(k), now, keepOpen.has(k))).join("");
       shown += occK.length + empK.length;
       if (!cards && !empK.length && searchQ) continue;
       html += `<section class="unit-sec unit-${esc(u.kind)}" data-unit="${esc(u.id)}"><p class="section-label">${esc(label)}</p>`;
-      html += `<div class="list">${cards || (showEmpty ? "" : "<div class='checkout-empty quiet'>No occupied rooms.</div>")}</div>`;
+      html += `<div class="list">${cards || (empK.length || view === "all" ? "" : "<div class='checkout-empty quiet'>No occupied rooms.</div>")}</div>`;
       if (empK.length) {
         html += `<p class="section-label sub-label">Empty rooms (${empK.length}) · tap to add</p><div class="room-grid">` +
           empK.map(k => renderCard(k, null, now, keepOpen.has(k))).join("") + `</div>`;
@@ -1015,6 +1043,7 @@ function addPatientToRoom(room, initials, mode) {
   render();
   const card = document.querySelector('article.card[data-room="'+CSS.escape(String(room))+'"]');
   if (card) { openCard(card); card.scrollIntoView({ block: "nearest" }); }
+  offerLogPrompt(String(room));
 }
 
 function exportPayload() {
@@ -1087,11 +1116,13 @@ function showPreview(parsed) {
   const c = document.getElementById("parseConfirm");
   if (c) c.onclick = () => {
     if (!pendingParse || !pendingParse.ok) return;
+    const room = pendingParse.room;
     applyParsed(pendingParse);
     pendingParse = null;
     box.hidden = true;
     document.getElementById("dictation").value = "";
     render();
+    if (room) offerLogPrompt(room);
   };
 }
 
@@ -1500,6 +1531,90 @@ function fillSiteSelect() {
   };
 }
 
+
+function closeOpenCards() {
+  document.querySelectorAll("article.card.open").forEach(card => {
+    card.classList.remove("open");
+    const btn = card.querySelector(".card-head");
+    if (btn) btn.setAttribute("aria-expanded", "false");
+    const chev = card.querySelector(".chev");
+    if (chev) chev.textContent = card.classList.contains("empty") ? "+" : "▸";
+  });
+}
+function backToRooms() {
+  closeOpenCards();
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+function boardLogInfo(key, p) {
+  const sk = splitKey(key);
+  const u = unitOfKey(key);
+  const mode = p.mode || defaultMode(u);
+  const st = fget(p, "unit_status").value;
+  return {
+    room: sk.room,
+    unitCode: u ? u.code : "",
+    unitName: u ? (u.name || "") : "",
+    initials: p.initials || "",
+    age: p.age || "",
+    gp: p.gp || "",
+    ga: p.ga || "",
+    mode: mode,
+    status: st ? optionLabel("unit_status", st) : "",
+    indication: p.indication || "",
+    provider: p.provider || "",
+    notes: p.notes || ""
+  };
+}
+function offerLogPrompt(room) {
+  const SL = typeof ShiftLog !== "undefined" ? ShiftLog : (self.ShiftLog || null);
+  const mask = document.getElementById("logPromptMask");
+  if (!SL || !mask || !room) return;
+  const p = patientAt(room);
+  if (!p || !String(p.initials || "").trim()) return;
+  const incoming = SL.fromBoardPatient(boardLogInfo(room, p));
+  const errs = SL.validateEntry(incoming);
+  if (errs.length) return;
+  const store = SL.Store();
+  const sh = store.current();
+  const sk = splitKey(room);
+  const u = unitOfKey(room);
+  const match = SL.findBoardLogMatch(sh.entries, sk.room, p.initials, u && u.code);
+  const q = document.getElementById("logPromptQ");
+  const text = document.getElementById("logPromptText");
+  const errEl = document.getElementById("logPromptErr");
+  const yes = document.getElementById("logPromptYes");
+  const no = document.getElementById("logPromptNo");
+  if (errEl) { errEl.hidden = true; errEl.textContent = ""; }
+  if (match) {
+    if (q) q.textContent = "Update today's log?";
+    if (text) text.textContent = "Room " + roomLabel(room, true) + " · " + String(p.initials).toUpperCase() +
+      " is already in today's patient log. Update it with the current board information? Nothing is sent off this device.";
+    if (yes) yes.textContent = "Yes";
+  } else {
+    if (q) q.textContent = "Add to patient log?";
+    if (text) text.textContent = "Add " + String(p.initials).toUpperCase() + " in " + roomLabel(room, true) +
+      " to today's patient log? Initials, room, age, G/P, GA, status, provider and notes will be copied. Nothing is sent off this device.";
+    if (yes) yes.textContent = "Yes";
+  }
+  if (no) { no.textContent = "Not now"; no.onclick = () => mask.classList.remove("show"); }
+  if (yes) yes.onclick = () => {
+    try {
+      const latest = patientAt(room);
+      if (!latest) throw new Error("That room is no longer on the board.");
+      const next = SL.fromBoardPatient(boardLogInfo(room, latest));
+      const v = SL.validateEntry(next);
+      if (v.length) throw new Error(v.join(" "));
+      if (match) store.amend(sh.id, match.n, SL.mergeBoardLogEntry(match, next));
+      else store.add(next);
+      mask.classList.remove("show");
+    } catch (e) {
+      if (errEl) { errEl.hidden = false; errEl.textContent = (e && e.message) ? e.message : "Could not update the log."; }
+    }
+  };
+  mask.classList.add("show");
+}
+
 function updateBanner() {
   const b = document.getElementById("exampleBanner");
   if (!b) return;
@@ -1543,6 +1658,10 @@ async function init() {
   document.getElementById("roomsSave").onclick = saveRooms;
   const search = document.getElementById("boardSearch");
   if (search) search.addEventListener("input", () => { searchQ = search.value; render(); });
+  const back = document.getElementById("backToRooms");
+  if (back) back.onclick = backToRooms;
+  const logNo = document.getElementById("logPromptNo");
+  if (logNo) logNo.onclick = () => document.getElementById("logPromptMask").classList.remove("show");
   document.getElementById("shareBtn").onclick = openShareDialog;
   document.getElementById("shareCancel").onclick = closeShareDialog;
   document.getElementById("shareConfirm").onclick = doShare;

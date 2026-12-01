@@ -618,6 +618,47 @@
     const b = (typeof btoa === 'function') ? btoa(bin) : Buffer.from(bin, 'binary').toString('base64');
     return b.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   }
-  const api = { logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
+  const MODE_DISPOSITION = { labor: 'Admitted L&D', antepartum: 'Admitted antepartum', postpartum: 'Admitted postpartum' };
+  const MODE_DIAGNOSIS = { labor: 'Labor', antepartum: 'Antepartum', postpartum: 'Postpartum' };
+  // Map a unit-board patient onto a ShiftLog entry (same fields and validation as a manual log row).
+  function fromBoardPatient(info) {
+    info = info || {};
+    const initials = String(info.initials || '').trim().toUpperCase();
+    const clinic = [String(info.unitCode || '').trim(), String(info.room || '').trim()].filter(Boolean).join(' ');
+    const mode = String(info.mode || '').toLowerCase();
+    const diagnosis = String(info.indication || info.status || MODE_DIAGNOSIS[mode] || 'Unit board').trim();
+    const bits = [];
+    if (String(info.provider || '').trim()) bits.push(String(info.provider).trim());
+    if (String(info.notes || '').trim()) bits.push(String(info.notes).trim());
+    let plan = bits.join('. ');
+    if (plan.length > PLAN_LIMIT) plan = plan.slice(0, PLAN_LIMIT - 3).replace(/\s+\S*$/, '').replace(/[;,.\s]+$/, '') + '...';
+    let ga = String(info.ga || '').replace(/\s+/g, '');
+    if (ga && !/^\d{1,2}w(\d)?d?$|^\d{1,2}w\dd$|^\d{1,2}$/i.test(ga)) ga = '';
+    const age = (info.age == null || info.age === '') ? '' : String(info.age).trim();
+    return { initials, age, ga, gp: String(info.gp || '').trim(), clinic, diagnosis, disposition: MODE_DISPOSITION[mode] || 'Observation', plan, icd: '', cpt: '', charges: '', card: '' };
+  }
+  // Today's log match: same initials + clinic (unit code + room), not voided.
+  function findBoardLogMatch(entries, room, initials, unitCode) {
+    const init = String(initials || '').trim().toUpperCase();
+    const want = [String(unitCode || '').trim(), String(room || '').trim()].filter(Boolean).join(' ').toUpperCase();
+    if (!init || !want) return null;
+    return (entries || []).find(e => !e.voided && String(e.initials || '').toUpperCase() === init && String(e.clinic || '').trim().toUpperCase() === want) || null;
+  }
+  function mergeBoardLogEntry(existing, incoming) {
+    existing = existing || {}; incoming = incoming || {};
+    const out = {};
+    const preserve = { icd: 1, cpt: 1, charges: 1, card: 1 };
+    const generic = { Labor: 1, Antepartum: 1, Postpartum: 1, 'Unit board': 1 };
+    for (const c of AMEND_FIELDS) {
+      const next = incoming[c] == null ? '' : String(incoming[c]).trim();
+      const cur = existing[c] == null ? '' : String(existing[c]).trim();
+      if (preserve[c]) out[c] = next || cur;
+      else if (c === 'diagnosis' && cur && generic[next] && !generic[cur]) out[c] = cur;
+      else out[c] = next || cur;
+    }
+    return out;
+  }
+
+  const api = { logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ShiftLog = api;
 })(typeof self !== 'undefined' ? self : this);
