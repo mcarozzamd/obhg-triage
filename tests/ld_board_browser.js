@@ -5,7 +5,7 @@ const fs=require('fs');
 const path=require('path');
 const BASE=(process.env.BASE||'http://127.0.0.1:8899/').replace(/\/?$/,'/');
 const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/ld-board/app-preview';
-const CACHE=process.env.CACHE||'v53-2026-12-01-board-ux';
+const CACHE=process.env.CACHE||'v54-2026-12-01-share-link';
 const DISCLAIMER='only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop';
 fs.mkdirSync(SHOTS,{recursive:true});
 
@@ -26,7 +26,7 @@ fs.mkdirSync(SHOTS,{recursive:true});
     await p.waitForSelector('#shareDisclaimer');
     const disc=await p.locator('#shareDisclaimer').innerText();
     ok(disc===DISCLAIMER||disc.includes(DISCLAIMER), 'verbatim disclaimer on the Share section: '+JSON.stringify(disc));
-    ok(await p.locator('#loadSharedBtn').isVisible(), 'Load shared board button is visible');
+    ok(await p.locator('#loadSharedBtn').isVisible(), 'Import board file button is visible');
     ok(await p.locator('#board-home').isVisible(), '← Start is visible');
 
     // Empty board: All rooms, add a patient to 212, edit a note, persist
@@ -63,9 +63,15 @@ fs.mkdirSync(SHOTS,{recursive:true});
     ok(await p.locator('article[data-room="ld:212"] input[data-field="exam"]').inputValue().then(v=>v==='6 cm'), 'exam 6 cm persists after reload');
 
     // Export via share confirm (download fallback when Web Share is unavailable)
+    await p.click('#shareBtn'); await p.waitForSelector('#shareMask.show');
+    ok((await p.locator('#shareDlgText').innerText()).includes(DISCLAIMER),'confirm dialog repeats the disclaimer');
+    await p.click('#shareData');
+    await p.waitForSelector('#shareLinkMask.show #shareLinkPreview');
+    const preview=await p.locator('#shareLinkPreview').innerText();
+    ok(preview.startsWith('only use encrypted') && !/"type"\s*:\s*"obhg-ld-board"/.test(preview),'share preview is readable text, not raw JSON');
     const [download]=await Promise.all([
       p.waitForEvent('download',{timeout:8000}),
-      (async()=>{ await p.click('#shareBtn'); await p.waitForSelector('#shareMask.show'); ok((await p.locator('#shareDlgText').innerText()).includes(DISCLAIMER),'confirm dialog repeats the disclaimer'); await p.click('#shareData'); })()
+      p.click('#shareLinkFile')
     ]).catch(e=>{ ok(false,'export did not produce a file: '+e.message); return [null]; });
     let exported=null;
     if(download){
@@ -77,6 +83,7 @@ fs.mkdirSync(SHOTS,{recursive:true});
       ok(data.type==='obhg-ld-board' && data.patients && data.patients['ld:212'] && data.patients['ld:212'].initials==='AA', 'exported JSON has room 212 AA');
       ok(data.patients['ld:212'].fields && data.patients['ld:212'].fields.exam && data.patients['ld:212'].fields.exam.value==='6 cm', 'exported exam is 6 cm');
     }
+    if(await p.locator('#shareLinkMask.show').count()) await p.click('#shareLinkDone',{force:true});
 
     // Clear, then import
     await p.click('#clearBtn');
@@ -87,6 +94,9 @@ fs.mkdirSync(SHOTS,{recursive:true});
 
     if(exported){
       await p.setInputFiles('#loadShared', exported);
+      await p.waitForSelector('#importBoardMask.show');
+      ok(/Import this board\?/.test(await p.locator('#importBoardQ').innerText()),'import file asks first');
+      await p.click('#importBoardYes');
       await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)',{timeout:5000});
       ok(await p.locator('article[data-room="ld:212"] .ident .name').innerText().then(t=>t.includes('AA')), 'import restores initials AA');
       if(!await p.locator('article[data-room="ld:212"].open').count()) await p.click('article[data-room="ld:212"] .card-head');

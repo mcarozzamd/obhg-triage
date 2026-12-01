@@ -71,9 +71,10 @@
     <div class="actions-row">
       <button type="button" class="share-btn" id="shareBtn">Share board (PDF)</button>
       <button type="button" class="load-shared" id="printBtn">Print board</button>
-      <button type="button" class="load-shared" id="loadSharedBtn">Load shared board</button>
-      <input id="loadShared" type="file" accept="application/json,.json" hidden>
+      <button type="button" class="load-shared" id="loadSharedBtn">Import board file</button>
+      <input id="loadShared" type="file" accept="application/json,.json,text/plain" hidden>
     </div>
+    <p class="share-how" id="importHow">To put this board on another phone, use Share with another device and send the link (AirDrop or Messages). If a board file is already in Files, use Import board file and pick it there.</p>
     <p id="loadSharedStatus" role="status" hidden></p>
   </section>
 
@@ -99,11 +100,40 @@
     <div class="confirm-box">
       <h2 id="shareQ">Share board</h2>
       <p id="shareDlgText"></p>
-      <p class="share-how">Sends a readable PDF of the occupied rooms, with a plain-text summary in the message. Use the data file only to load this board on another device running the app.</p>
+      <p class="share-how">Share board (PDF) sends a readable PDF and a plain-text summary, not a data file. Share with another device sends a link that opens this app and asks “Import this board?” before anything is saved. The link stays on the phones; it is not sent to a server.</p>
       <div class="actions share-actions">
         <button type="button" class="yes share-yes" id="shareConfirm">I understand, share PDF</button>
-        <button type="button" class="no data-btn" id="shareData">Share data file (for another device)</button>
+        <button type="button" class="no data-btn" id="shareData">Share with another device</button>
         <button type="button" class="no" id="shareCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-mask sheet" id="shareLinkMask" role="dialog" aria-labelledby="shareLinkQ" aria-describedby="shareLinkHow">
+    <div class="confirm-box">
+      <h2 id="shareLinkQ">Share with another device</h2>
+      <p class="disclaimer" id="shareLinkDisclaimer"></p>
+      <p class="share-how" id="shareLinkHow">AirDrop or send the link. The other phone opens it in the app and is asked “Import this board?” before anything is saved. Save data file is only if you will use Import board file from Files.</p>
+      <pre class="share-preview" id="shareLinkPreview"></pre>
+      <p class="share-link-label">Link (stays on the device; not sent to a server)</p>
+      <p class="share-link-wrap" id="shareLinkUrlBox"></p>
+      <p class="hint" id="shareLinkStatus" hidden></p>
+      <div class="actions share-actions sticky-actions">
+        <button type="button" class="yes" id="shareLinkSend">Share link</button>
+        <button type="button" class="no" id="shareLinkCopy">Copy link</button>
+        <button type="button" class="no" id="shareLinkFile">Save data file</button>
+        <button type="button" class="no" id="shareLinkDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-mask" id="importBoardMask" role="dialog" aria-labelledby="importBoardQ" aria-describedby="importBoardText">
+    <div class="confirm-box">
+      <h2 id="importBoardQ">Import this board?</h2>
+      <p id="importBoardText"></p>
+      <div class="actions">
+        <button type="button" class="yes" id="importBoardYes">Yes</button>
+        <button type="button" class="no" id="importBoardNo">Not now</button>
       </div>
     </div>
   </div>

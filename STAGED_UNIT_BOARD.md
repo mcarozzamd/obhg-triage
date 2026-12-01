@@ -56,3 +56,10 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
 - Sticky header: a Back to rooms button sits on the Patient log / Rooms & units row and fits a 390 px iPhone width. It closes any open room detail and smooth-scrolls to the top of the board (search and room list).
 - After a manual add or a confirmed dictation, the board asks “Add to patient log?” (Yes / Not now). Yes writes a Patient log row on this device from the board fields (room/unit in Clinic, initials, age, G/P, GA, status or type as diagnosis, provider and notes in Plan, disposition from Labor / AP / PP). If the same room + initials is already in today's open shift, the prompt offers to update that row instead of adding a second one. Not now changes nothing. No new network sending.
 - Cache: `obhg-triage-v53-2026-12-01-board-ux`. Branch `board-fixes-2026-12-01`. Nothing pushed.
+
+
+## Share with another device (1 Dec 2026, staging only — not live until go)
+- Root cause: “Share data file (for another device)” AirDropped a `.json` board file (`type: obhg-ld-board`) that includes the room/unit layout and the patient entries. iOS Quick Look/Files opens that file as raw code and will not hand a `.json` to the web app.
+- Default for getting the board onto another phone is now a tappable link (`board.html#board=z....`). The hash is compressed (deflate-raw) when that is shorter, never sent to a server, and is cleared from the address bar before the confirm. The other phone is asked “Import this board?” (Yes / Not now) before anything is saved. The share preview is the same readable summary as the PDF share, not JSON.
+- “Import board file” (was Load shared board) still imports a received `.json` from Files, and now asks “Import this board?” first. “Save data file” remains in the share panel for that path only.
+- Uncompressed `#board=` links from the prior release still work. Cache: `obhg-triage-v54-2026-12-01-share-link`. Branch `board-share-fix-2026-12-01`. Nothing pushed.

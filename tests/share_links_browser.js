@@ -14,22 +14,28 @@ const PROFILE=JSON.stringify({name:'Test User',title:'MD',site:'My unit',retenti
   const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error') errs.push(m.text());});
   const dialogs=[]; let answer=true; p.on('dialog',d=>{dialogs.push(d.message()); answer?d.accept():d.dismiss();});
+  const importPrompt=async()=>{await p.waitForSelector('#importBoardMask.show'); return (await p.locator('#importBoardText').innerText())+' '+(await p.locator('#importBoardQ').innerText());};
+  const finishImport=async yes=>{const t=await importPrompt(); if(yes) await p.click('#importBoardYes'); else await p.click('#importBoardNo'); await p.waitForFunction(()=>!document.querySelector('#importBoardMask.show')); return t;};
 
   // Board link (Doc's converter output, single-unit format)
-  await p.goto(BASE+'board.html#board='+b64(docBoard)); await p.waitForSelector('article.card[data-room="ld:236"]');
-  ok(dialogs.some(m=>/Load shared board from link\? 3 patients/.test(m)),'board link asks first: '+dialogs[dialogs.length-1]);
+  await p.goto(BASE+'board.html#board='+b64(docBoard));
+  const m1=await finishImport(true);
+  await p.waitForSelector('article.card[data-room="ld:236"]');
+  ok(/Import this board\?/.test(m1) && /3 patients/.test(m1),'board link asks first: '+m1);
   ok(await p.evaluate(()=>location.hash==='' && !location.href.includes('board=')),'hash cleared from the address bar after import');
   ok(await p.locator('#board article.card:not(.empty)').count()===3,'Doc board: 3 cards loaded');
   // Declined link changes nothing
-  answer=false; const before=await p.locator('#board article.card:not(.empty)').count();
+  const before=await p.locator('#board article.card:not(.empty)').count();
   await p.goto(BASE+'board.html?site=unit#board='+b64({...docBoard,patients:{}})); await p.waitForSelector('#board');
+  const m2=await finishImport(false);
   ok(await p.locator('#board article.card:not(.empty)').count()===before && await p.locator('#loadSharedStatus').innerText().then(t=>/Nothing changed/.test(t)),'declined link leaves the board as it was');
-  answer=true;
   // Multi-unit link (new Unit board format with units)
   const multi={type:'obhg-ld-board',version:2,schema:2,savedAt:new Date().toISOString(),units:[{id:'ld',name:'Labor & Delivery',code:'LD',kind:'ld',rooms:'1-20'},{id:'appp',name:'Antepartum / Postpartum',code:'AP/PP',kind:'appp',rooms:'1-93'}],
     patients:{'ld:3':{initials:'XA',mode:'labor',updated:new Date().toISOString(),fields:{exam:{value:'4 cm',updated:new Date().toISOString()}}},'appp:61':{initials:'XB',mode:'postpartum',updated:new Date().toISOString(),fields:{ppd:{value:'PPD 1',updated:new Date().toISOString()}}}},unassigned:[]};
-  await p.goto(BASE+'board.html?unit=large#board='+b64(multi)); await p.waitForSelector('article.card[data-room="appp:61"]');
-  ok(/with the link's room layout/.test(dialogs[dialogs.length-1]),'multi-unit link says it brings its room layout');
+  await p.goto(BASE+'board.html?unit=large#board='+b64(multi));
+  const m3=await finishImport(true);
+  await p.waitForSelector('article.card[data-room="appp:61"]');
+  ok(/with the link's room layout/.test(m3),'multi-unit link says it brings its room layout');
   ok(await p.locator('#unitTabs button').count()===3 && await p.locator('article.card[data-room="ld:3"]').count()===1,'multi-unit link loads LD 3 and AP/PP 61 with tabs');
   await p.screenshot({path:path.join(SHOTS,'iphone-board-link-loaded.png')});
 
@@ -74,7 +80,9 @@ const PROFILE=JSON.stringify({name:'Test User',title:'MD',site:'My unit',retenti
   ok(/Load shared log from link\? 1 row/.test(dialogs[dialogs.length-1]) && await p.evaluate(()=>location.hash==='#log'),'#log= link asks first and is cleared to #log');
   ok(await p.locator('#log-table').innerText().then(t=>t.includes('XZ') && t.includes('ED level 3')),'#log= row loaded with Charges');
   const bundle={type:'ob-oncall-bundle',version:1,board:docBoard,log:{type:'ob-oncall-log',version:1,entries:[{initials:'XY',diagnosis:'Synthetic bundle row',disposition:'Observation',ts:'2026-11-30T16:40:00Z'}]}};
-  await p.goto(BASE+'board.html?site=unit#bundle='+b64(bundle)); await p.waitForURL(/index\.html#log/); await p.waitForSelector('#lg-load-status:not([hidden])');
+  await p.goto(BASE+'board.html?site=unit#bundle='+b64(bundle));
+  await finishImport(true);
+  await p.waitForURL(/index\.html#log/); await p.waitForSelector('#lg-load-status:not([hidden])');
   ok(await p.locator('#log-table').innerText().then(t=>t.includes('XY')),'combined board+log link loads the board, then the log');
   ok(await p.evaluate(()=>location.hash==='#log'),'combined link data cleared from the address bar');
   ok(!errs.length,'no console errors: '+errs.join(' | '));

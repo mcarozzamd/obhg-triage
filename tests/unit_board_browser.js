@@ -150,7 +150,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     await q.screenshot({path:path.join(SHOTS,'desktop-rooms-editor.png')});
     await d.close();
   }
-  // 4) Readable share and print: PDF (default share), plain-text body, print view; data file still separate.
+  // 4) Readable share and print: PDF (default share), plain-text body, print view; Save data file still in the link-share panel.
   {
     const {execFileSync}=require('child_process');
     const ctx=await b.newContext({...IPHONE, acceptDownloads:true}); const p=await ctx.newPage(); const errs=watch(p);
@@ -166,8 +166,16 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     const body=await p.evaluate(()=>boardText());
     fs.writeFileSync(path.join(SHOTS,'after-share-body.txt'),body);
     ok(body.startsWith('only use encrypted') && /AP\/PP 12 - AL - AP/.test(body) && !/[^\x09\x0a\x20-\x7e]/.test(body),'message body is a plain-text summary (ASCII, no code)');
-    const [dl2]=await Promise.all([p.waitForEvent('download'),(async()=>{await p.click('#shareBtn'); await p.click('#shareData');})()]);
-    ok(dl2.suggestedFilename().endsWith('.json'),'data file for another device is still available (separate button)');
+    await p.click('#shareBtn'); await p.click('#shareData');
+    await p.waitForSelector('#shareLinkMask.show #shareLinkPreview');
+    const prev=await p.locator('#shareLinkPreview').innerText();
+    const url=await p.locator('#shareLinkUrlBox').innerText();
+    ok(prev.startsWith('only use encrypted') && /Open the link/.test(prev) && !/"type"\s*:\s*"obhg-ld-board"/.test(prev),'Share with another device preview is readable, not raw JSON');
+    ok(/#board=/.test(url),'share panel includes a board import link');
+    ok(await p.evaluate(()=>document.getElementById('shareLinkMask')._share.url).then(u=>/#board=/.test(u)),'share pack holds the full import link');
+    const [dl2]=await Promise.all([p.waitForEvent('download'),p.click('#shareLinkFile')]);
+    ok(dl2.suggestedFilename().endsWith('.json'),'Save data file is still available in the share panel');
+    await p.click('#shareLinkDone',{force:true});
     await p.emulateMedia({media:'print'});
     await p.evaluate(()=>renderPrintView());
     ok(await p.locator('#printView table').count()===2 && await p.locator('#board').isHidden(),'print view: one clean table per unit, app chrome hidden');

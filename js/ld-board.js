@@ -1162,24 +1162,141 @@ async function doShare() {
   const file = new File([pdf], pdfFileName(), { type: "application/pdf" });
   await shareFile(file, boardTitle(), boardText(), () => downloadBlob(pdf, pdfFileName()));
 }
-/* Data file for "Load shared board" on another device (not meant to be read in mail). */
+/* Share with another device: a tappable link (board.html#board=...) plus a readable summary.
+   A .json data file opened from AirDrop/Files shows as raw code on iPhone, so the link is the default.
+   Save data file remains for Import board file. The hash never reaches a server. */
 async function doShareData() {
   closeShareDialog();
-  const blob = new Blob([JSON.stringify(exportPayload(), null, 2)], { type: "application/json" });
-  const file = new File([blob], boardFileName(), { type: "application/json" });
-  await shareFile(file, boardTitle() + " (data file)", SHARE_DISCLAIMER + "\n\nData file for Load shared board in OB OnCall. Open it from the app, not from mail.", downloadBoardFile);
+  await openShareLinkPanel();
+}
+
+function boardPageUrl() {
+  let path = location.pathname || "/board.html";
+  if (/\/index\.html$/i.test(path)) path = path.replace(/\/index\.html$/i, "/board.html");
+  else if (!/board\.html$/i.test(path)) path = path.replace(/\/?$/, "/") + "board.html";
+  return location.origin + path;
+}
+function bytesToB64url(bytes) {
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function b64urlToBytes(s) {
+  s = String(s || "").trim().replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
+  try { s = decodeURIComponent(s); } catch (e) {}
+  while (s.length % 4) s += "=";
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+async function deflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function inflateRaw(bytes) {
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+async function encodeBoardHash(obj) {
+  const json = new TextEncoder().encode(JSON.stringify(obj));
+  let token = bytesToB64url(json);
+  if (typeof CompressionStream === "function") {
+    try {
+      const zTok = "z." + bytesToB64url(await deflateRaw(json));
+      if (zTok.length < token.length) token = zTok;
+    } catch (e) {}
+  }
+  return token;
+}
+async function decodeBoardHash(s) {
+  s = String(s || "").trim();
+  if (/^z\./i.test(s)) {
+    const bytes = await inflateRaw(b64urlToBytes(s.slice(2)));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  return decodeHashJSON(s);
+}
+async function boardShareUrl() {
+  return boardPageUrl() + "#board=" + await encodeBoardHash(exportPayload());
+}
+function deviceShareText() {
+  const body = boardText().split("\n");
+  if (body[0] === SHARE_DISCLAIMER) body.shift();
+  while (body[0] === "") body.shift();
+  return SHARE_DISCLAIMER + "\n\nOpen the link on a phone that has OB OnCall to import this board. The app will ask first. The link stays on the phones; it is not sent to a server.\n\n" + body.join("\n");
+}
+function setShareLinkStatus(msg) {
+  const el = document.getElementById("shareLinkStatus");
+  if (!el) return;
+  el.hidden = !msg;
+  el.textContent = msg || "";
+}
+async function copyShareText(text) {
+  try {
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
+  } catch (e) {}
+  const ta = document.createElement("textarea");
+  ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.left = "-9999px";
+  document.body.appendChild(ta); ta.focus(); ta.select();
+  let ok = false;
+  try { ok = document.execCommand("copy"); } catch (e) {}
+  ta.remove();
+  return ok;
+}
+async function openShareLinkPanel() {
+  const mask = document.getElementById("shareLinkMask");
+  const preview = document.getElementById("shareLinkPreview");
+  const box = document.getElementById("shareLinkUrlBox");
+  const disc = document.getElementById("shareLinkDisclaimer");
+  if (disc) disc.textContent = SHARE_DISCLAIMER;
+  const text = deviceShareText();
+  const url = await boardShareUrl();
+  if (preview) preview.textContent = text;
+  if (box) {
+    const short = url.replace(/#board=.*/, "#board=…");
+    box.textContent = short + " (" + url.length + " characters, ready to share)";
+  }
+  mask._share = { text: text, url: url, title: boardTitle() };
+  setShareLinkStatus("");
+  mask.classList.add("show");
+}
+function closeShareLinkPanel() {
+  const mask = document.getElementById("shareLinkMask");
+  if (mask) mask.classList.remove("show");
+}
+async function sendBoardLink() {
+  const mask = document.getElementById("shareLinkMask");
+  const pack = (mask && mask._share) || {};
+  const url = pack.url || await boardShareUrl();
+  const text = pack.text || deviceShareText();
+  const title = pack.title || boardTitle();
+  try {
+    if (navigator.share) {
+      await navigator.share({ title: title, text: text, url: url });
+      setShareLinkStatus("Link handed to the share sheet. On the other phone, open it and confirm Import this board?");
+      return;
+    }
+  } catch (e) {
+    if (e && e.name === "AbortError") return;
+  }
+  const ok = await copyShareText(url);
+  setShareLinkStatus(ok ? "Sharing is not available here, so the link was copied. Paste it on the other phone." : "Copy the link below and send it. Do not send the raw data file if you can send the link.");
 }
 
 async function onLoadSharedFile(file) {
   const status = document.getElementById("loadSharedStatus");
+  const say = t => { if (status) { status.hidden = false; status.textContent = t; } };
   try {
     const data = JSON.parse(await file.text());
+    const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
+    if (!(await askImportBoard(importBoardMessage(board)))) { say("File not loaded. Nothing changed."); return; }
     await importPayload(data);
     view = "occupied";
     render();
-    if (status) { status.hidden = false; status.textContent = "Loaded shared board onto this device."; }
+    say("Imported the board file onto this device.");
   } catch (e) {
-    if (status) { status.hidden = false; status.textContent = "Could not load that file. " + (e && e.message ? e.message : ""); }
+    say("Could not load that file. " + (e && e.message ? e.message : ""));
   }
 }
 
@@ -1347,7 +1464,7 @@ function renderPrintView() {
 function printBoard() { renderPrintView(); window.print(); }
 window.addEventListener("beforeprint", renderPrintView);
 
-/* ---------- One-tap board link: #board=<base64 JSON> (or #bundle=) runs the same import as Load shared board.
+/* ---------- One-tap board link: #board=<base64 JSON> or #board=z.<deflate-raw> (or #bundle=).
    The hash never reaches the web server; it is cleared from the address bar before the confirm. ---------- */
 function decodeHashJSON(b64) {
   let s = String(b64 || "").trim().replace(/-/g, "+").replace(/_/g, "/").replace(/\s/g, "");
@@ -1364,6 +1481,30 @@ function encodeHashJSON(obj) {
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
+function importBoardMessage(board) {
+  const n = board && board.patients ? Object.keys(board.patients).filter(k => board.patients[k]).length : 0;
+  const un = board && Array.isArray(board.unassigned) ? board.unassigned.length : 0;
+  return n + " patient" + (n === 1 ? "" : "s") + (un ? " and " + un + " unassigned" : "") +
+    " will replace the board on this device" + (Array.isArray(board.units) && board.units.length ? ", with the link's room layout" : "") +
+    ". Data stays on this device; nothing is sent to a server.";
+}
+function askImportBoard(message) {
+  return new Promise(resolve => {
+    const mask = document.getElementById("importBoardMask");
+    const text = document.getElementById("importBoardText");
+    if (!mask) { resolve(confirm(message)); return; }
+    if (text) text.textContent = message;
+    const q = document.getElementById("importBoardQ");
+    if (q) q.textContent = "Import this board?";
+    const done = v => {
+      mask.classList.remove("show");
+      resolve(v);
+    };
+    document.getElementById("importBoardYes").onclick = () => done(true);
+    document.getElementById("importBoardNo").onclick = () => done(false);
+    mask.classList.add("show");
+  });
+}
 async function hashImport() {
   const m = location.hash.match(/^#(board|bundle)=(.+)$/);
   if (!m) return false;
@@ -1371,15 +1512,11 @@ async function hashImport() {
   const status = document.getElementById("loadSharedStatus");
   const say = t => { if (status) { status.hidden = false; status.textContent = t; } };
   let data;
-  try { data = decodeHashJSON(m[2]); } catch (e) { say("That board link could not be read."); return true; }
+  try { data = await decodeBoardHash(m[2]); } catch (e) { say("That board link could not be read."); return true; }
   const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
-  const n = board && board.patients ? Object.keys(board.patients).filter(k => board.patients[k]).length : 0;
-  const un = board && Array.isArray(board.unassigned) ? board.unassigned.length : 0;
   if (board) {
-    const msg = "Load shared board from link? " + n + " patient" + (n === 1 ? "" : "s") + (un ? " and " + un + " unassigned" : "") +
-      " will replace the board on this device" + (Array.isArray(board.units) && board.units.length ? ", with the link's room layout" : "") + ".";
-    if (confirm(msg)) {
-      try { await importPayload(board); view = "occupied"; render(); say("Loaded shared board from link onto this device."); }
+    if (await askImportBoard(importBoardMessage(board))) {
+      try { await importPayload(board); view = "occupied"; render(); say("Imported the board from the link onto this device."); }
       catch (e) { say("Could not load that link. " + (e && e.message ? e.message : "")); }
     } else say("Link not loaded. Nothing changed.");
   }
@@ -1666,6 +1803,18 @@ async function init() {
   document.getElementById("shareCancel").onclick = closeShareDialog;
   document.getElementById("shareConfirm").onclick = doShare;
   document.getElementById("shareData").onclick = doShareData;
+  const shareLinkSend = document.getElementById("shareLinkSend");
+  if (shareLinkSend) shareLinkSend.onclick = sendBoardLink;
+  const shareLinkCopy = document.getElementById("shareLinkCopy");
+  if (shareLinkCopy) shareLinkCopy.onclick = async () => {
+    const pack = (document.getElementById("shareLinkMask") || {})._share || {};
+    const url = pack.url || await boardShareUrl();
+    setShareLinkStatus((await copyShareText(url)) ? "Link copied. Paste it on the other phone and open it in the app." : "Could not copy. Select the link below and copy it.");
+  };
+  const shareLinkFile = document.getElementById("shareLinkFile");
+  if (shareLinkFile) shareLinkFile.onclick = () => { downloadBoardFile(); setShareLinkStatus("Data file saved. On the other phone use Import board file and pick it from Files. The file is raw data, not meant to be read as a document."); };
+  const shareLinkDone = document.getElementById("shareLinkDone");
+  if (shareLinkDone) shareLinkDone.onclick = closeShareLinkPanel;
   document.getElementById("printBtn").onclick = printBoard;
   const loadBtn = document.getElementById("loadSharedBtn");
   const loadInput = document.getElementById("loadShared");
