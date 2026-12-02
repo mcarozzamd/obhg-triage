@@ -161,6 +161,19 @@
     </div>
   </div>
 
+  <div class="confirm-mask" id="dischargeMask" role="dialog" aria-labelledby="dischargeQ" aria-describedby="dischargeText">
+    <div class="confirm-box">
+      <h2 id="dischargeQ">Discharge?</h2>
+      <p id="dischargeText">This removes her from the board on this device.</p>
+      <div class="actions">
+        <button type="button" class="no" id="dischargeNo">No</button>
+        <button type="button" class="yes" id="dischargeYes">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="boardToast" hidden role="status" aria-live="polite"></div>
+
   <div id="printView" class="print-view" aria-hidden="true"></div>
 
 <script src="js/shiftlog.js"></script>

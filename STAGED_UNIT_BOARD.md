@@ -69,3 +69,9 @@ Tests: `npm test` (1039 + 33 pass); browser: tests/unit_board_browser.js 39/39, 
 - The empty-room “Add to room” form (tap a room number) now has a Gestational age field next to Initials. Values such as 39w2d, 39.2, or EGA 40.1 are saved on the card in the same `NwNd` form as dictated GA. Invalid days (.7–.9) are left as typed and are not treated as a gestational age.
 - Dictation parses weeks.days EGA generally (not only 40.1/40.3): EGA40.1, EGA 40.3, ega 36.2, 39.6, 24.0, 41.0, 42.6, and any weeks 4–44 with days 0–6. Existing forms (40w4d, 39 weeks 2 days, 39+5, GA 38) are unchanged. Bare or EGA-prefixed values with days .7–.9 are rejected and stay in Notes.
 - Cache: `obhg-triage-v55-2026-12-01-ega-decimal`. Branch `board-ega-2026-12-01`. Nothing pushed.
+
+
+## Discharge button (1 Dec 2026, staging only — not live until go)
+- Each occupied (or unassigned) patient card has a Discharge button at the bottom of the open card, styled as a modest danger outline, separate from other fields. The label is exactly “Discharge”.
+- Tap asks “Discharge TT from room 2N 248?” (or “Discharge TT (no room)?” for unassigned) plus “This removes her from the board on this device.” Yes deletes only that patient from this device’s board and toasts “Discharged TT”. No leaves the board unchanged. Other patients, the 24-hour auto-purge, share/export, and the Patient log are untouched.
+- Cache: `obhg-triage-v56-2026-12-01-discharge`. Branch `board-discharge-2026-12-01`. Nothing pushed.

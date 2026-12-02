@@ -805,6 +805,7 @@ function renderCard(room, p, now, forceOpen) {
     <textarea data-core="notes" data-room="${esc(room)}">${esc(p.notes || "")}</textarea></div>`;
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
+  body += `<div class="card-actions"><button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
   const cls = ["card", mode, due ? "due" : "", stale && !due ? "stale" : "", open ? "open" : ""].filter(Boolean).join(" ");
   return `<article class="${cls}" data-room="${esc(room)}">
     <div class="card-bar"></div>
@@ -935,9 +936,9 @@ function render() {
 
     if (un && activeUnit === "all") {
       unW.innerHTML = `<p class="section-label">Unassigned (no room)</p><div class="list">` +
-        state.unassigned.map(p => {
+        state.unassigned.map((p, i) => {
           const gaps = gapsFor(Object.assign({ unassigned: true }, p), now);
-          return `<article class="card postpartum ${isStale(p.updated, now) ? "stale" : ""} open">
+          return `<article class="card postpartum ${isStale(p.updated, now) ? "stale" : ""} open" data-un-idx="${i}">
             <div class="card-bar"></div>
             <div class="card-head">
               <span class="room">—</span>
@@ -947,7 +948,8 @@ function render() {
               <span class="badges"><span class="badge mode-postpartum">${esc(p.mode || "")}</span><span class="badge gap">No room</span></span>
             </div>
             <div class="card-body">${p.next_step ? `<div class="field">${esc(p.next_step)}</div>` : ""}
-              ${gaps.length ? `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>` : ""}</div>
+              ${gaps.length ? `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>` : ""}
+              <div class="card-actions"><button type="button" class="discharge" data-discharge-un="${i}" aria-label="Discharge ${esc(p.initials || "")} (no room)">Discharge</button></div></div>
           </article>`;
         }).join("") + `</div>`;
     } else unW.innerHTML = "";
@@ -1020,6 +1022,13 @@ function bindDynamic(root) {
       addPatientToRoom(form.dataset.room, form.initials.value, form.mode.value, form.ga && form.ga.value);
     });
   });
+  root.querySelectorAll("button.discharge").forEach(btn => {
+    btn.addEventListener("click", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      if (btn.dataset.dischargeRoom) requestDischarge(btn.dataset.dischargeRoom);
+      else requestDischarge("", btn.dataset.dischargeUn);
+    });
+  });
 }
 
 function normalizeGa(raw) {
@@ -1065,6 +1074,72 @@ function addPatientToRoom(room, initials, mode, ga) {
   const card = document.querySelector('article.card[data-room="'+CSS.escape(String(room))+'"]');
   if (card) { openCard(card); card.scrollIntoView({ block: "nearest" }); }
   offerLogPrompt(String(room));
+}
+
+function dischargeCopy(initials, room) {
+  const init = String(initials || "").trim().toUpperCase() || "this patient";
+  const q = room
+    ? ("Discharge " + init + " from room " + roomLabel(room, true) + "?")
+    : ("Discharge " + init + " (no room)?");
+  return { q: q, text: "This removes her from the board on this device." };
+}
+function askDischarge(initials, room) {
+  return new Promise(resolve => {
+    const mask = document.getElementById("dischargeMask");
+    const msg = dischargeCopy(initials, room);
+    if (!mask) { resolve(confirm(msg.q + " " + msg.text)); return; }
+    const q = document.getElementById("dischargeQ");
+    const text = document.getElementById("dischargeText");
+    if (q) q.textContent = msg.q;
+    if (text) text.textContent = msg.text;
+    const done = v => { mask.classList.remove("show"); resolve(v); };
+    document.getElementById("dischargeYes").onclick = () => done(true);
+    document.getElementById("dischargeNo").onclick = () => done(false);
+    hideToast();
+    mask.classList.add("show");
+  });
+}
+function hideToast() {
+  const el = document.getElementById("boardToast");
+  if (!el) return;
+  el.classList.remove("show");
+  el.hidden = true;
+  clearTimeout(showToast._t);
+}
+function showToast(msg) {
+  const el = document.getElementById("boardToast");
+  if (!el) return;
+  el.textContent = msg;
+  el.hidden = false;
+  el.classList.add("show");
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(hideToast, 2500);
+}
+async function requestDischarge(room, unIdx) {
+  let initials = "";
+  if (room) {
+    const p = patientAt(room);
+    if (!p) return;
+    initials = p.initials || "";
+  } else {
+    const p = (state.unassigned || [])[+unIdx];
+    if (!p) return;
+    initials = p.initials || "";
+  }
+  if (!(await askDischarge(initials, room || ""))) return;
+  if (room) {
+    if (!patientAt(room)) return;
+    delete state.patients[String(room)];
+  } else {
+    const list = state.unassigned || [];
+    if (!list[+unIdx]) return;
+    state.unassigned = list.filter((_, i) => i !== +unIdx);
+  }
+  state.example = false;
+  saveState();
+  render();
+  const init = String(initials || "").trim().toUpperCase();
+  showToast(init ? ("Discharged " + init) : "Discharged");
 }
 
 function exportPayload() {

@@ -97,6 +97,14 @@
 
   .card-body { display: none; padding: 0 12px 12px; border-top: 1px solid var(--line); }
   .card.open .card-body { display: block; }
+  .card-actions { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line);
+    display: flex; justify-content: flex-start; }
+  .card-actions .discharge { min-height: var(--tap); padding: 8px 16px; border: 1px solid #e8a8a2;
+    background: #fff; color: var(--due); border-radius: 10px; font-weight: 700; font-size: 15px; }
+  #boardToast { display: none; position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    z-index: 50; background: var(--navy); color: #fff; padding: 10px 16px; border-radius: 10px;
+    font-weight: 700; font-size: 15px; box-shadow: 0 4px 16px rgba(16,24,40,.25); max-width: calc(100% - 24px); }
+  #boardToast.show { display: block; }
   .field { margin-top: 10px; }
   .field.stale-field { background: rgba(243,197,122,.25); margin-left: -8px; margin-right: -8px;
     padding: 8px; border-radius: 8px; }
@@ -201,7 +209,7 @@
 
   @media print {
     .filters, .dictate, .share, footer.foot, .confirm-mask, .board-home, .top-links, .site-switch,
-    .add-patient, .banner { display: none !important; }
+    .add-patient, .banner, .card-actions, #boardToast { display: none !important; }
     header.top { position: static; box-shadow: none; color: #000; background: #fff; }
     header.top h1 { color: var(--navy); }
     body { background: #fff; padding: 0; }
