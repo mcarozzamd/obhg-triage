@@ -34,21 +34,25 @@ test('trauma: viable gestation starts at 22 0/7 (local policy); 4 h from injury;
   assert.doesNotMatch(both(t) + both(fd), /22–24 wk/);
 });
 
-test('chronic HTN discharge checklist: at least 4 h observation, home BP numbers, delivery plan; no 1-hour observation line', () => {
+test('chronic HTN discharge checklist: at least 4 h observation, home BP numbers, delivery plan; old 1-hour observation line gone, 1 h recheck after a med change kept', () => {
   const h = get('ANT-04');
   assert.match(h.html, /No severe-range BP during observation on the oral regimen: <strong>at least 4 h; longer per clinical judgment\.<\/strong>/);
   assert.match(h.html, /≥160\/110 or any severe symptom → come to OBED now\. ≥140\/90 on 2 readings 4 h apart → call the office for titration\./);
   assert.match(h.html, /chronic HTN on medication 37\+0–39\+6 \(local policy\); unmedicated, controlled 38\+0–39\+6 \(ACOG CO 831\)/);
   assert.match(h.html, /give her a cuff and two numbers, and see her within a week/);
-  assert.doesNotMatch(h.html, /at least 1 hour before discharge|<strong>Observation:<\/strong>/);
+  assert.doesNotMatch(h.html, /at least 1 hour before discharge|observation of at least 1 hour/);
+  assert.match(h.html, /<li>☐ <strong>Observation:<\/strong> at least 1 hour after any medication change\.<\/li>/);
+  assert.match(h.text, /☐ Observation: at least 1 hour after any medication change\./);
   assert.match(get('ANT-10').html, /cHTN controlled, no meds<\/td><td>38\+0–39\+6/);
   assert.match(get('ANT-10').html, /cHTN on meds<\/td><td>37\+0–39\+6/);
 });
 
 test('cerclage: hard stop for ultrasound-indicated cerclage at or after 24 0/7', () => {
   const c = get('ANT-03');
-  assert.match(c.html, /Hard stop: no ultrasound-indicated cerclage at or after 24 0\/7 \(local policy; CPG 12 shows no benefit at or beyond 24 w\)/);
-  assert.match(c.html, /CL &lt;25 mm before 24 0\/7 → stitch/);
+  assert.match(c.html, /CL &lt;25 mm at 16 0\/7–23 6\/7 wk; no ultrasound-indicated cerclage at or after 24 0\/7\./);
+  assert.match(c.html, /watch cervical length 16 0\/7 up to 23 6\/7 and stitch/);
+  assert.doesNotMatch(c.html, /16 0\/7 up to and including 24 0\/7|16 0\/7–24 0\/7|before 24 0\/7/);
+  assert.match(c.html, /CL &lt;25 mm at 16 0\/7–23 6\/7 wk \(none at or after 24 0\/7\) → stitch/);
   assert.match(c.text, /at or after 24 0\/7/);
 });
 

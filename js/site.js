@@ -85,7 +85,7 @@
     if (!nm && !(p.provider === 'private' && p.provider_clinic)) return p.provider;
     if (p.provider === 'private') {
       const clinic = String(p.provider_clinic || '').trim();
-      return 'private (' + [clinic, nm].filter(Boolean).join(' — ') + ')';
+      return 'private (' + (nm || clinic) + ')';  // name only; the clinic stays in the data
     }
     return p.provider + ' (' + nm.replace(/,\s*CNM$/i, '') + ')';
   }

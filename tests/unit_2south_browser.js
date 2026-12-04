@@ -4,7 +4,7 @@ const {chromium}=require('playwright-core');const path=require('path');const fs=
 const BASE=(process.env.BASE||'http://127.0.0.1:8931/').replace(/\/?$/,'/');
 const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/unit-board/app-preview';fs.mkdirSync(SHOTS,{recursive:true});
 const OLD=['212','214','216','218','220','222','224','226','234','236','238','240','244','246','248','250'];
-const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','268','270','272','274','276','278'];
+const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','268','270','272','274','276','278','280'];
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});let n=0,f=0;const ok=(c,m)=>{n++;if(!c){f++;console.log('FAIL '+m);}else console.log('PASS '+m);};
  const mk=async()=>{const c=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:3});const p=await c.newPage();const errs=[];p.on('pageerror',e=>errs.push(e.message));return {c,p,errs};};
  const tabs=p=>p.$$eval('#unitTabs button',bs=>bs.map(x=>x.textContent.replace(/\s+/g,' ').trim()));
@@ -13,8 +13,8 @@ const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','
  // 1. fresh device
  {const {c,p,errs}=await mk();await p.goto(BASE+'board.html');await p.waitForSelector('#board');
   const L=await lay(p);ok(L.length===2&&L[0].id==='ld'&&L[0].code==='2N'&&L[0].tab==='2 North'&&JSON.stringify(L[0].rooms)===JSON.stringify(OLD),'fresh: 2 North (L&D) keeps its 16 rooms 212-250');
-  ok(L[1].code==='2S'&&L[1].kind==='appp'&&JSON.stringify(L[1].rooms)===JSON.stringify(SOUTH),'fresh: 2 South AP/PP with 17 even rooms 206-226, 268-278');
-  const T=await tabs(p);ok(T.join('|')==='All units 0/33|2 North 0/16|2 South 0/17','fresh: tabs '+T.join(' | '));
+  ok(L[1].code==='2S'&&L[1].kind==='appp'&&JSON.stringify(L[1].rooms)===JSON.stringify(SOUTH),'fresh: 2 South AP/PP with 18 even rooms 206-226, 268-280 (280 added 4 Dec 2026)');
+  const T=await tabs(p);ok(T.join('|')==='All units 0/34|2 North 0/16|2 South 0/18','fresh: tabs '+T.join(' | '));
   const parse=t=>p.evaluate(t=>{const r=parseDictation(t);return {room:r.room,initials:r.initials,mode:r.applied.mode||'',err:r.errors.join(' '),tok:r.tokens.join(' | ')};},t);
   let r=await parse('LD 214 MW 6 cm');ok(r.room==='ld:214'&&r.initials==='MW','LD 214 -> ld:214');
   r=await parse('2S 214 AB 31w2d');ok(r.room==='2s:214'&&r.initials==='AB','2S 214 -> 2s:214');
@@ -44,7 +44,7 @@ const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','
   await p.waitForSelector('article.card[data-room="2s:206"]:not(.empty)');
   await p.fill('#dictation','LD 236 MW 31yo 39w2d 6 cm pit 4');await p.click('#parseBtn');await p.click('#parseConfirm'); await dismissLog(p);
   await p.waitForSelector('article.card[data-room="ld:236"]:not(.empty)');
-  ok((await tabs(p)).join('|')==='All units 2/33|2 North 1/16|2 South 1/17','dictated patients land in the right units');
+  ok((await tabs(p)).join('|')==='All units 2/34|2 North 1/16|2 South 1/18','dictated patients land in the right units');
   await p.evaluate(()=>window.scrollTo(0,0));await p.screenshot({path:path.join(SHOTS,'iphone-default-2north-2south.png')});
   ok(!errs.length,'fresh: no page errors '+errs.join('|'));await c.close();}
  // 2. device on the old default with fake patients (legacy bare key + new key) -> upgraded once, patients kept
@@ -54,9 +54,9 @@ const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','
    const rec={site:'unit',schema:2,savedAt:now,patients:{'ld:212':{initials:'ZA',mode:'labor',updated:now,fields:{}},'240':{initials:'ZB',mode:'postpartum',updated:now,fields:{}}},unassigned:[]};
    await new Promise((res,rej)=>{const r=indexedDB.open('obhg-ld-board',1);r.onupgradeneeded=()=>r.result.createObjectStore('boards');r.onsuccess=()=>{const tx=r.result.transaction('boards','readwrite');tx.objectStore('boards').put(rec,'ldb.v2.unit');tx.oncomplete=()=>{r.result.close();res();};tx.onerror=()=>rej(tx.error);};});},{OLD,now});
   await p.reload();await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)');
-  const L=await lay(p);ok(L.length===2&&L[1].id==='2s'&&L[1].rooms.length===17&&JSON.stringify(L[0].rooms)===JSON.stringify(OLD),'old default layout upgraded: L&D same, 2 South added');
+  const L=await lay(p);ok(L.length===2&&L[1].id==='2s'&&L[1].rooms.length===18&&JSON.stringify(L[0].rooms)===JSON.stringify(OLD),'old default layout upgraded: L&D same, 2 South added');
   ok(await p.locator('article.card[data-room="ld:240"]:not(.empty)').count()===1,'legacy patient 240 kept in L&D');
-  ok((await tabs(p)).join('|')==='All units 2/33|2 North 2/16|2 South 0/17','upgrade: patients stay in L&D');
+  ok((await tabs(p)).join('|')==='All units 2/34|2 North 2/16|2 South 0/18','upgrade: patients stay in L&D');
   const saved=await p.evaluate(()=>JSON.parse(localStorage.getItem('ldb.layout.v1.unit')));ok(saved.units.length===2&&saved.tags.indexOf('2n-2026-11-30')>=0,'upgrade saved once with tag');
   // removing 2 South afterwards sticks (no re-add)
   await p.evaluate(()=>{const s=JSON.parse(localStorage.getItem('ldb.layout.v1.unit'));s.units=s.units.slice(0,1);localStorage.setItem('ldb.layout.v1.unit',JSON.stringify(s));});
@@ -66,7 +66,8 @@ const SOUTH=['206','208','210','212','214','216','218','220','222','224','226','
   await p.evaluate(({OLD})=>localStorage.setItem('ldb.layout.v1.unit',JSON.stringify({version:1,site:'unit',tags:['2s-2026-11-30'],units:[{id:'ld',name:'Labor & Delivery',code:'LD',tab:'L&D',kind:'ld',rooms:OLD},{id:'2s',name:'2 South (Antepartum/Postpartum)',code:'2S',tab:'2 South',kind:'appp',rooms:['206','208','210','212','214','216','218','220','222','224','226','268','270','272','274','276','278']}]})),{OLD});
   await p.reload();await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)');
   const L2=await lay(p);ok(L2.length===2&&L2[0].code==='2N'&&L2[0].tab==='2 North'&&L2[1].id==='2s'&&JSON.stringify(L2[0].rooms)===JSON.stringify(OLD),'first-release layout renamed to 2 North, rooms kept');
-  ok((await tabs(p)).join('|')==='All units 2/33|2 North 2/16|2 South 0/17','rename keeps patients in 2 North');
+  ok(JSON.stringify(L2[1].rooms.slice(-3))==='["276","278","280"]'&&L2[1].rooms.length===18,'saved 2 South without 280 gets 2S 280 once, after 278');
+  ok((await tabs(p)).join('|')==='All units 2/34|2 North 2/16|2 South 0/18','rename keeps patients in 2 North');
   // someone who removed 2 South after the first release: rename only, no re-add
   await p.evaluate(({OLD})=>localStorage.setItem('ldb.layout.v1.unit',JSON.stringify({version:1,site:'unit',tags:['2s-2026-11-30'],units:[{id:'ld',name:'Labor & Delivery',code:'LD',tab:'L&D',kind:'ld',rooms:OLD}]})),{OLD});
   await p.reload();await p.waitForSelector('#board');const L3=await lay(p);ok(L3.length===1&&L3[0].code==='2N','2 South removed earlier: renamed only, not re-added');

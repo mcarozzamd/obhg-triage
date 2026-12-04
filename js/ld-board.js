@@ -9,7 +9,7 @@ const PROVIDERS = ["hospitalist", "CNM", "private"];
 /* Site (program): which roster and which stored data this device uses (sites.js, sites-config.js). */
 const PROG = self.OBSites ? self.OBSites.current() : { id: "default", name: "", hospitalists: [], midwives: [], privateClinics: [] };
 const NS = k => (self.OBSites ? self.OBSites.ns(k) : k);
-/* Provider as shown on cards, the board PDF and the log: "hospitalist (Dr. Ledley)", "CNM (Wyatt)", "private (Genesis \u2014 Dr. Scales)". */
+/* Provider as shown on cards, the board PDF and the log: "hospitalist (Dr. Ledley)", "CNM (Wyatt)", "private (Dr. Scales)" (clinic kept in the data, not shown). */
 function provLabel(p) {
   return self.OBSites ? self.OBSites.providerLabel(p) : (p && p.provider) || "";
 }
@@ -144,6 +144,25 @@ function upgradeLayout(units, tags) {
   out[0] = Object.assign({}, ld, up.ld);
   return normLayout(out);
 }
+/* Rooms added to a preset after people saved its layout (e.g. 2S 280). Added once per tag, in number order; nothing is removed. */
+function addLaterRooms(units, tags) {
+  const adds = (SITE && SITE.roomAdds) || [];
+  let changed = false;
+  const out = units.map(u => Object.assign({}, u, { rooms: u.rooms.slice() }));
+  for (const a of adds) {
+    if (tags.indexOf(a.tag) >= 0) continue;
+    const u = out.find(x => x.id === a.unit && x.code === a.code);
+    if (!u) continue;
+    for (const r of a.rooms) {
+      if (u.rooms.indexOf(r) >= 0) continue;
+      let i = u.rooms.findIndex(x => /^\d+$/.test(x) && +x > +r);
+      if (i < 0) i = u.rooms.length;
+      u.rooms.splice(i, 0, r); changed = true;
+    }
+    tags.push(a.tag); changed = true;
+  }
+  return changed ? out : null;
+}
 function loadLayout() {
   try {
     const raw = localStorage.getItem(LAYOUT_KEY);
@@ -151,7 +170,9 @@ function loadLayout() {
       const l = JSON.parse(raw);
       if (l && Array.isArray(l.units) && l.units.length) {
         layoutTags = Array.isArray(l.tags) ? l.tags.map(String) : [];
-        const units = normLayout(l.units);
+        let units = normLayout(l.units);
+        const added = addLaterRooms(units, layoutTags);
+        if (added) { units = added; try { localStorage.setItem(LAYOUT_KEY, JSON.stringify({ version: 1, site: siteId, units: units, tags: layoutTags })); } catch (e) {} }
         const up = upgradeLayout(units, layoutTags);
         if (up) {
           layoutTags.push(SITE.layoutUpgrade.tag);
@@ -163,6 +184,7 @@ function loadLayout() {
     }
   } catch (e) { /* storage unavailable or bad JSON: use the default */ }
   if (SITE && SITE.layoutUpgrade) layoutTags = [SITE.layoutUpgrade.tag];
+  if (SITE && SITE.roomAdds) SITE.roomAdds.forEach(a => layoutTags.push(a.tag));
   return defaultLayoutFor(SITE);
 }
 function saveLayout() {
@@ -850,7 +872,7 @@ function apppExtras(room, p, mode, now) {
    Every list ends with Other\u2026, which shows text boxes for a name that is not on the list. */
 function rosterHas(p) {
   const nm = p.provider_name || "";
-  if (p.provider === "private") return PROG.privateClinics.some(c => c.clinic === (p.provider_clinic || "") && c.physicians.indexOf(nm) >= 0);
+  if (p.provider === "private") return PROG.privateClinics.some(c => (!p.provider_clinic || c.clinic === p.provider_clinic) && c.physicians.indexOf(nm) >= 0);
   return ((p.provider === "CNM" ? PROG.midwives : PROG.hospitalists) || []).indexOf(nm) >= 0;
 }
 function providerPicker(room, p) {
@@ -858,13 +880,16 @@ function providerPicker(room, p) {
   const nm = p.provider_name || "";
   const other = !!p.provider_other || (!!nm && !rosterHas(p));
   const word = type === "CNM" ? "midwife" : (type === "private" ? "private physician" : "hospitalist");
-  const cur = other ? "__other" : (type === "private" ? ((nm || "") ? (p.provider_clinic || "") + "||" + nm : "") : nm);
+  const privClinic = type === "private" && nm ? (p.provider_clinic || ((PROG.privateClinics.find(c => c.physicians.indexOf(nm) >= 0) || {}).clinic || "")) : "";
+  const cur = other ? "__other" : (type === "private" ? (nm ? privClinic + "||" + nm : "") : nm);
   let opts = `<option value="">Choose ${esc(word)}\u2026</option>`;
   if (type === "private") {
-    for (const c of PROG.privateClinics) opts += `<optgroup label="${esc(c.clinic)}">` + c.physicians.map(d => {
+    const seen = new Set();  /* names only; the value keeps the clinic for grouping and dictation */
+    for (const c of PROG.privateClinics) for (const d of c.physicians) {
+      if (seen.has(d)) continue; seen.add(d);
       const v = c.clinic + "||" + d;
-      return `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(c.clinic + " \u2014 " + d)}</option>`;
-    }).join("") + `</optgroup>`;
+      opts += `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(d)}</option>`;
+    }
   } else {
     for (const n of (type === "CNM" ? PROG.midwives : PROG.hospitalists)) opts += `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(n)}</option>`;
   }

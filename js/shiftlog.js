@@ -633,7 +633,7 @@
     const clean = t => String(t || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
     const pName = clean(info.providerName), pClinic = clean(info.providerClinic);
     if (prov) {
-      const who = /^private$/i.test(prov) ? [pClinic, pName].filter(Boolean).join(' \u2014 ') : pName.replace(/,\s*CNM$/i, '');
+      const who = /^private$/i.test(prov) ? (pName || pClinic) : pName.replace(/,\s*CNM$/i, '');
       bits.push(who ? prov + ' (' + who + ')' : prov);
     }
     if (clean(info.nurse)) bits.push('RN (' + clean(info.nurse) + ')');

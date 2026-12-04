@@ -65,20 +65,20 @@ const STANDALONE=()=>{try{Object.defineProperty(navigator,'standalone',{get:()=>
     // provider chips
     await p.click(A+'button[data-field="__provider"][data-value="hospitalist"]'); await open(p,'ld:5');
     const hosp=await p.locator(A+'select[data-prov-pick] option').allInnerTexts();
-    ok(hosp.includes('Dr. Ledley')&&hosp.includes('Dr. Carozza')&&hosp.includes('Other…')&&!hosp.some(x=>/CNM/.test(x)),'Hospitalist chip -> hospitalist pick list (+ Other…)');
+    ok(hosp.includes('Dr. Ledley')&&hosp.includes('Dr. Carozza')&&hosp.includes('Other…')&&!hosp.some(x=>/CNM|Domina|Wang|Zafar|Lopez|Green/.test(x)),'Hospitalist chip -> hospitalist pick list (+ Other…)');
     await p.selectOption(A+'select[data-prov-pick]','Dr. Ledley'); await open(p,'ld:5');
     ok(/hospitalist \(Dr\. Ledley\)|Dr\. Ledley/.test(await sub(p,'ld:5')),'chosen hospitalist shows on the card');
     await p.click(A+'button[data-field="__provider"][data-value="CNM"]'); await open(p,'ld:5');
     const mw=await p.locator(A+'select[data-prov-pick] option').allInnerTexts();
-    ok(mw.includes('Wyatt, CNM')&&mw.includes('Other…')&&!mw.includes('Dr. Ledley'),'CNM chip -> midwife pick list (Last, CNM)');
+    ok(mw.includes('Wyatt, CNM')&&mw.includes('Lopez, CNM')&&!mw.some(x=>/Green/.test(x))&&mw.includes('Other…')&&!mw.includes('Dr. Ledley'),'CNM chip -> midwife pick list (Last, CNM)');
     await p.selectOption(A+'select[data-prov-pick]','Wyatt, CNM'); await open(p,'ld:5');
     ok(/Wyatt/.test(await sub(p,'ld:5')),'chosen midwife shows on the card');
     await p.click(A+'button[data-field="__provider"][data-value="private"]'); await open(p,'ld:5');
     const pv=await p.locator(A+'select[data-prov-pick] option').allInnerTexts();
-    ok(pv.includes('Genesis — Dr. Scales')&&pv.includes("Women's Health Care — Dr. Jayaprabhu")&&pv.includes('CHRISTUS — Dr. Shuman')&&pv.includes('CHRISTUS — Dr. Leonard')&&pv.includes('Collom & Carney — Dr. Greathouse')&&pv.includes('Thomas Wilson, MD — Dr. Wilson')&&pv.includes('Other…'),'Private chip -> "Clinic — Dr. Name" list + Other…');
+    ok(pv.includes('Dr. Scales')&&pv.includes('Dr. Jayaprabhu')&&pv.includes('Dr. Shuman')&&pv.includes('Dr. Leonard')&&pv.includes('Dr. Greathouse')&&pv.includes('Dr. Wilson')&&pv.includes('Other…')&&!pv.some(x=>/—|Genesis|CHRISTUS|Collom|Women/.test(x)),'Private chip -> physician names only (no clinic labels) + Other…');
     ok(await p.locator(A+'input[data-core="provider_name"]').count()===0,'no free-text provider box until Other… is chosen');
-    await p.selectOption(A+'select[data-prov-pick]',{label:'Genesis — Dr. Scales'}); await open(p,'ld:5');
-    ok(/Genesis/.test(await sub(p,'ld:5'))&&/Scales/.test(await sub(p,'ld:5')),'private pick shows clinic and physician on the card');
+    await p.selectOption(A+'select[data-prov-pick]',{label:'Dr. Scales'}); await open(p,'ld:5');
+    ok(!/Genesis/.test(await sub(p,'ld:5'))&&/Scales/.test(await sub(p,'ld:5')),'private pick shows the physician name only on the card');
     await p.selectOption(A+'select[data-prov-pick]','__other'); await open(p,'ld:5');
     ok(await p.locator(A+'input[data-core="provider_name"]').count()===1,'Other… reveals a text field');
     await p.fill(A+'input[data-core="provider_name"]','Dr. Visiting'); await p.locator(A+'input[data-core="provider_name"]').blur(); await p.waitForTimeout(200);
@@ -108,7 +108,7 @@ const STANDALONE=()=>{try{Object.defineProperty(navigator,'standalone',{get:()=>
     await p.click(A+'button[data-field="__provider"][data-value="hospitalist"]'); await open(p,'ld:5');
     const hb=await p.locator(A+'select[data-prov-pick] option').allInnerTexts(); ok(hb.includes('Dr. Alpha')&&!hb.includes('Dr. Ledley'),'site B pick list shows only site B hospitalists');
     await p.click(A+'button[data-field="__provider"][data-value="private"]'); await open(p,'ld:5');
-    ok((await p.locator(A+'select[data-prov-pick] option').allInnerTexts()).includes('Delta Clinic — Dr. Delta'),'site B private list shows only site B clinics');
+    ok((await p.locator(A+'select[data-prov-pick] option').allInnerTexts()).includes('Dr. Delta'),'site B private list shows only site B clinics');
     const pp=await p.evaluate(()=>{const r=parseDictation('LD 6 CC Dr. Alpha');const r2=parseDictation('LD 6 CC hospitalist Ledley');return [r.applied.provider_name,r.applied.provider_other||false,r2.applied.provider_name,r2.applied.provider_other||false];});
     ok(pp[0]==='Dr. Alpha'&&!pp[1]&&pp[2]==='Dr. Ledley'&&pp[3]===true,'dictation matches the selected site only (Ledley is not on site B, so Other with the spoken name)');
     ok((await p.evaluate(()=>Object.keys(localStorage))).some(k=>/^site\.demo-b\./.test(k)),'site B data lives under its own namespace');

@@ -6,7 +6,7 @@
  *   legacy         true on the FIRST site only: it keeps the board and log data saved before sites existed
  *   hospitalists   names as shown in the pick list (last name with Dr.)
  *   midwives       names as shown in the pick list (last name, CNM)
- *   privateClinics clinics with the private physicians who refer to them (the pick list shows "Clinic — Dr. Name")
+ *   privateClinics clinics with their private physicians (the pick list shows only "Dr. Name"; the clinic is kept for dictation, e.g. "Genesis" finds Dr. Scales)
  * Last names only; no patient data in this file.
  */
 self.OB_SITES = [
@@ -15,13 +15,12 @@ self.OB_SITES = [
     name: 'CHRISTUS St. Michael (Texarkana)',
     legacy: true,
     hospitalists: [
-      'Dr. Bingham', 'Dr. Bolinjkar', 'Dr. Carozza', 'Dr. Castellanos', 'Dr. Cunningham', 'Dr. Domina',
-      'Dr. English', 'Dr. Foster-Rettig', 'Dr. Gillean', 'Dr. Godley', 'Dr. Kelley', 'Dr. Ledley',
-      'Dr. Leonard', 'Dr. Lopez', 'Dr. Mason', 'Dr. McCain', 'Dr. Ofori', 'Dr. Olsen', 'Dr. Pagette',
-      'Dr. Sehgal', 'Dr. Shuman', 'Dr. Wang', 'Dr. Zafar'
+      'Dr. Bingham', 'Dr. Bolinjkar', 'Dr. Carozza', 'Dr. Castellanos', 'Dr. Cunningham', 'Dr. English',
+      'Dr. Foster-Rettig', 'Dr. Gillean', 'Dr. Godley', 'Dr. Kelley', 'Dr. Ledley', 'Dr. Leonard', 'Dr. Mason',
+      'Dr. McCain', 'Dr. Ofori', 'Dr. Olsen', 'Dr. Pagette', 'Dr. Sehgal', 'Dr. Shuman'
     ],
     midwives: [
-      'Calaway, CNM', 'Kenny, CNM', 'Nieves, CNM', 'Reynolds, CNM', 'Seifer, CNM', 'Sharrock, CNM', 'Waters, CNM', 'Wyatt, CNM'
+      'Calaway, CNM', 'Kenny, CNM', 'Lopez, CNM', 'Nieves, CNM', 'Reynolds, CNM', 'Seifer, CNM', 'Sharrock, CNM', 'Waters, CNM', 'Wyatt, CNM'
     ],
     privateClinics: [
       { clinic: 'Genesis', physicians: ['Dr. Scales'] },
