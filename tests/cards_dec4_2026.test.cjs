@@ -54,6 +54,13 @@ test('cerclage: hard stop for ultrasound-indicated cerclage at or after 24 0/7',
   assert.doesNotMatch(c.html, /16 0\/7 up to and including 24 0\/7|16 0\/7–24 0\/7|before 24 0\/7/);
   assert.match(c.html, /CL &lt;25 mm at 16 0\/7–23 6\/7 wk \(none at or after 24 0\/7\) → stitch/);
   assert.match(c.text, /at or after 24 0\/7/);
+  assert.match(c.html, /Exam-indicated: generally up to 23 6\/7 wk; hard stop, none at or after 24 0\/7\./);
+  assert.match(c.text, /Exam-indicated: generally up to 23 6\/7 wk; hard stop, none at or after 24 0\/7\./);
+  for (const b of [c.html, c.text]) {
+    assert.match(b, /Singleton with prior spontaneous preterm birth and CL &lt;25 mm at 16 0\/7–23 6\/7 wk: recommend cerclage; vaginal progesterone may be continued per local policy\. No prior preterm birth with CL ≤20 mm: vaginal progesterone; cerclage not routinely recommended\./);
+    assert.match(b, /CPG 12 shows no benefit at or beyond 24 w/);
+    assert.doesNotMatch(b, /Offer cerclage or vaginal progesterone|up to and including 24 0\/7/);
+  }
 });
 
 test('severe BP: magnesium goes in with the first antihypertensive; bottom line carries it', () => {
