@@ -31,6 +31,7 @@
   function nameClose(word, last) {
     const w = norm(word), l = norm(last);
     if (!w || !l || w.length < 4) return w === l && w.length >= 3;
+    if (l.length >= 6 && l.indexOf(w) === 0) return true; // a clipped name: "jaya" for Jayaprabhu
     const allow = l.length >= 8 ? 2 : (l.length >= 5 ? 1 : 0);
     return lev(w, l) <= allow;
   }
@@ -53,18 +54,31 @@
       if (!best || (preferType && pick.type === preferType && best.type !== preferType)) best = Object.assign({}, pick, { words: [i] });
     }
     if (best) return best;
-    // Clinic name only (Genesis, Collom, Carney, CHRISTUS, Women's Health Care, Wilson)
+    // Clinic name only (Genesis, Collom, Carney, CHRISTUS, Women's Health Care, Wilson). Every spoken word of the clinic name is used up,
+    // and a physician of that clinic named right after it (Genesis Scales, Women's Health Care Jaya) is picked up too.
+    const lw = words.map(w => norm(w));
     for (const c of site.privateClinics || []) {
-      const toks = norm(c.clinic.replace(/,.*$/, '')).length ? c.clinic.replace(/,.*$/, '').split(/[\s&']+/).filter(t => t.length >= 4 && !/^(health|care|women)$/i.test(t)) : [];
+      const clinicWords = c.clinic.split(/[\s,]+/).map(norm).filter(Boolean);
+      const toks = c.clinic.replace(/,.*$/, '').split(/[\s&']+/).filter(t => t.length >= 4 && !/^(health|care|women)$/i.test(t));
       for (let i = 0; i < words.length; i++) {
         if (toks.some(t => nameClose(words[i], t)) || (/^women/i.test(words[i]) && /^women/i.test(c.clinic))) {
-          return { type: 'private', name: c.physicians.length === 1 ? c.physicians[0] : '', clinic: c.clinic, words: [i], clinicOnly: true };
+          const used = [i];
+          for (let k = i - 1; k >= 0 && (clinicWords.indexOf(lw[k]) >= 0 || lw[k] === 'and'); k--) used.unshift(k);
+          for (let k = i + 1; k < words.length && (clinicWords.indexOf(lw[k]) >= 0 || lw[k] === 'and'); k++) used.push(k);
+          const clipped = used.filter(k => clinicWords.indexOf(lw[k]) < 0 && lw[k] !== 'and'); // e.g. an "and" with no clinic word beside it
+          if (clipped.length) used.splice(0, used.length, ...used.filter(k => clipped.indexOf(k) < 0));
+          let doc = null;
+          for (let k = 0; k < words.length && !doc; k++) {
+            if (used.indexOf(k) >= 0) continue;
+            doc = c.physicians.find(n => nameClose(words[k].replace(/[^A-Za-z'\-]/g, ''), n.replace(/^Dr\.\s*/, ''))) ? { k: k, n: c.physicians.find(n => nameClose(words[k].replace(/[^A-Za-z'\-]/g, ''), n.replace(/^Dr\.\s*/, ''))) } : null;
+          }
+          if (doc) used.push(doc.k);
+          return { type: 'private', name: doc ? doc.n : (c.physicians.length === 1 ? c.physicians[0] : ''), clinic: c.clinic, words: used, clinicOnly: !doc };
         }
       }
     }
     return null;
   }
-  const label = p => p; // placeholder kept for symmetry
   function providerLabel(p) {
     if (!p || !p.provider) return '';
     const nm = String(p.provider_name || '').replace(/\s+/g, ' ').trim();
@@ -76,6 +90,5 @@
     return p.provider + ' (' + nm.replace(/,\s*CNM$/i, '') + ')';
   }
   const api = { LIST, KEY, byId, defaultSite, currentId, current, setCurrent, ns, entries, matchWords, nameClose, providerLabel, norm };
-  void label;
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.OBSites = api;
 })(typeof self !== 'undefined' ? self : this);

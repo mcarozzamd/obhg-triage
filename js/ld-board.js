@@ -438,7 +438,7 @@ function gapsFor(p, now) {
   return gaps;
 }
 
-const DICT_STOP = /^(?:is|the|a|an|on|in|out|at|and|with|has|will|called|named|epi|pit|cook|miso|gbs|svd|ebl|qbl|here|to|of|was|dr|doctor|rn|nurse|private|hospitalist|cnm|midwife|vac|cs|nitrous)$/i;
+const DICT_STOP = /^(?:is|the|a|an|on|in|out|at|and|with|has|will|called|named|epi|pit|cook|miso|gbs|svd|ebl|qbl|here|to|of|was|dr|doctor|rn|nurse|private|hospitalist|cnm|midwife|vac|cs|nitrous|practitioner|np|pa)$/i;
 /* Provider words in a dictation: "hospitalist Ledley", "CNM Wyatt", "midwife Wyatt", "private Scales", "Genesis Scales", "Dr. Greathouse".
    Names are matched (allowing small slips) against the selected site's roster; a name that is not on it is kept as Other with the spoken name. */
 function parseProvider(result) {
@@ -462,6 +462,15 @@ function parseProvider(result) {
     ptype = type && (hit.clinicOnly || hit.type === type) ? type : hit.type;
     name = hit.name; clinic = hit.clinic || "";
     hit.words.forEach(i => { used.add(i); if (i > 0 && /^(dr|dr\.|doctor)$/i.test(words[i - 1])) used.add(i - 1); });
+    if (hit.clinic && !hit.clinicOnly) {
+      // The clinic's own name spoken beside the physician ("Genesis Scales", "Women's Health Care Dr. Jaya") is used up too.
+      const cw = hit.clinic.split(/[\s,]+/).map(OB.norm).filter(Boolean);
+      let k = Math.min.apply(null, hit.words) - 1;
+      if (k >= 0 && /^(dr|dr\.|doctor)$/i.test(words[k])) k--;
+      for (; k >= 0 && (cw.indexOf(OB.norm(words[k])) >= 0 || OB.norm(words[k]) === "and"); k--) used.add(k);
+      k = Math.max.apply(null, hit.words) + 1;
+      for (; k < words.length && cw.indexOf(OB.norm(words[k])) >= 0; k++) used.add(k);
+    }
   } else if (typeIdx >= 0) {
     let j = typeIdx + 1, sawDr = false;
     while (j < words.length && /^(dr|dr\.|doctor|is|named)$/i.test(words[j])) { if (/^(dr|dr\.|doctor)$/i.test(words[j])) sawDr = true; used.add(j); j++; }
@@ -490,6 +499,7 @@ function parseDictation(text) {
   let s = raw.replace(/\s+/g, " ");
   // Optional unit code first (LD, AP, PP, AP/PP, 2N/2S, or short N248 / North 248), then the room.
   // Codes may start with a digit and may be glued or spaced: "2S 206", "N248", "N 248", "North 248".
+  s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
   let roomM = takeUnitAndRoom(s);
   if (roomM) {
     const room = roomM[2].toUpperCase();
@@ -943,7 +953,7 @@ function renderCard(room, p, now, forceOpen) {
   if (!isLD) body += apppExtras(room, p, mode, now);
   body += `<div class="field"><div class="flab">${isLD ? "Indication / risk (free text)" : "Diagnosis / reason for admission (free text)"}</div>
     <textarea data-core="indication" data-room="${esc(room)}">${esc(p.indication || "")}</textarea></div>`;
-  if (open) for (const item of enabledItems(mode)) if (item.id !== "ebl") body += renderItem(room, p, item, now);
+  if (open) { for (const item of enabledItems(mode)) if (item.id !== "ebl") body += renderItem(room, p, item, now); }
   else body += `<div class="lazy-fields" data-room="${esc(room)}"></div>`;
   body += `<div class="field"><div class="flab">${isLD ? "Next step / due (free text)" : "Plan (free text)"}</div>
     <textarea data-core="next_step" data-room="${esc(room)}">${esc(p.next_step || "")}</textarea></div>`;
@@ -1089,7 +1099,7 @@ function render() {
             <div class="card-head">
               <span class="room">—</span>
               <span class="ident"><span class="name">${esc(p.initials || "—")}</span>
-                <div class="sub">${esc([p.gp, p.ga, provLabel(p), p.clinic, p.indication].filter(Boolean).join(" · "))}</div>
+                <div class="sub">${esc([p.age ? p.age + "y" : "", p.gp, p.ga, provLabel(p), p.nurse ? "RN " + p.nurse : "", p.clinic, p.indication].filter(Boolean).join(" · "))}</div>
                 <div class="sub">${esc(fieldSummary(p))}</div></span>
               <span class="badges"><span class="badge mode-postpartum">${esc(p.mode || "")}</span><span class="badge gap">No room</span></span>
             </div>

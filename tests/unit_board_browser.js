@@ -118,7 +118,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     await p.click('#roomsBtn'); await p.selectOption('#presetSel','large'); await p.click('#presetApply'); await p.click('#roomsSave');
     await p.waitForFunction(()=>!document.querySelector('#roomsMask').classList.contains('show'));
     ok(/AP\/PP\s*\d\/93/.test((await p.locator('#unitTabs button').allInnerTexts())[2]),'preset restores AP/PP 1-93');
-    const txt=await p.evaluate(()=>document.body.innerText+' '+document.title);
+    const txt=await p.evaluate(()=>{const s=document.querySelector('#programSite'); /* the Site picker names the site on purpose */ return document.body.innerText.replace(s?[...s.options].map(o=>o.text).join('\n'):'','')+' '+document.title;});
     ok(!/st\.?\s*david|obhg|christus|austin|reviewed by|draft/i.test(txt),'no hospital or group branding, reviewed-by or draft text on the board');
     ok(!errs.length,'no console errors (large preset): '+errs.join(' | '));
     await ctx.close();

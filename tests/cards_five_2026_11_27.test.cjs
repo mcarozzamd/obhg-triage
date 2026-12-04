@@ -33,10 +33,10 @@ test('arrest of dilation box: >200 MVU, no card codes, guideline names', () => {
   assert.doesNotMatch(bothFields(c), banned);
 });
 
-test('delivery timing age 35+: house row, unmedicated chronic HTN stays 37+0–39+6, surveillance on the surveillance page', () => {
+test('delivery timing age 35+: house row, unmedicated chronic HTN 38+0–39+6 (CO 831, decided 4 Dec 2026), surveillance on the surveillance page', () => {
   const d = get('ANT-10');
   assert.match(d.html, /ACOG\/SMFM Obstetric Care Consensus No\. 11 recommends 39\+0–39\+6 at ≥40/);
-  assert.match(d.html, /cHTN controlled, no meds<\/td><td>37\+0–39\+6/);
+  assert.match(d.html, /cHTN controlled, no meds<\/td><td>38\+0–39\+6/);
   assert.doesNotMatch(d.html, /ANT-07/);
   assert.match(d.html, /see Placenta accreta spectrum/);
   assert.doesNotMatch(d.html, /Clinical pearl — infection/);
