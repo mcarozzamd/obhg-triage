@@ -232,7 +232,7 @@ test('algorithm images exist, display copies are precached, and index loads the 
     assert.ok(fs.existsSync(path.join(root, 'assets/display-diagrams/' + it.id + '.png')), it.id);
     assert.ok(sw.includes('./assets/display-diagrams/' + it.id + '.png'), it.id);
   }
-  assert.ok(sw.includes('v56-2026-12-01-discharge'));
+  assert.ok(sw.includes('v57-2026-12-04-sites-qr'));
   assert.ok(sw.includes('./js/flow-cues.js'));
   assert.match(html, /js\/flow-cues\.js/);
 });
@@ -243,7 +243,7 @@ test('v34 release cleanup: no personal approval names or internal review flags i
     fs.readdirSync(path.join(root, 'css')).filter(f => /\.css$/.test(f)).map(f => 'css/' + f));
   for (const f of files) {
     const s = fs.readFileSync(path.join(root, f), 'utf8').replace(/St\. Michael|ST\. MICHAEL/g, '');
-    assert.doesNotMatch(s, /Michael|Carozza/, f);
+    if (f !== 'js/sites-config.js') assert.doesNotMatch(s, /Michael|Carozza/, f); // the roster file lists clinician last names on purpose
     assert.doesNotMatch(s, /PENDING DOC REVIEW|pending Doc review|UNVERIFIED\)|re-verify against full text|before card goes live|verify citation numbers|_DRAFT_|PENDING MICHAEL/, f);
   }
 });

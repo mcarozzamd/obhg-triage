@@ -158,3 +158,17 @@ tr.amended td{background:#FFFBEA}
 .jump-target{scroll-margin-top:72px}
 .jumpnav{scroll-margin-top:72px}
 .jumptop{float:right;margin:0 0 0 8px;padding:2px 8px;border:1px solid var(--line);border-radius:6px;background:#fff;color:var(--navy);font-size:12px;font-weight:700;letter-spacing:0;text-transform:none}
+/* v57: site picker, add-patient prompt */
+.site-pick{display:flex;align-items:center;gap:8px;margin-top:6px}
+.site-pick label{font-size:12px;opacity:.9}
+.site-pick select{min-height:36px;border-radius:8px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.12);color:#fff;padding:4px 8px;font:inherit;max-width:100%}
+.site-pick select option{color:#0B3D5C}
+.modal-mask{position:fixed;inset:0;background:rgba(16,24,40,.45);z-index:40;display:flex;align-items:flex-end;justify-content:center}
+.modal-mask[hidden]{display:none}
+.modal-box{background:#fff;width:100%;max-width:480px;border-radius:16px 16px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+.modal-box h2{margin:0 0 8px;font-size:18px;color:var(--navy)}
+.modal-box p{margin:0 0 10px}
+.modal-actions{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.modal-actions button{min-height:48px;padding:10px 16px;font-size:16px;border-radius:10px;border:1.5px solid var(--navy);background:#fff;color:var(--navy);font-weight:700}
+.modal-actions .primary{background:var(--navy);color:#fff}
+#hpi-form .btns{flex-wrap:wrap}

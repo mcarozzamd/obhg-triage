@@ -1,0 +1,6 @@
+Vendored third-party code (copied locally, no CDN at runtime; both work offline through the service worker cache).
+
+qrcode-generator 2.0.4 (qrcode-generator.min.js) - Kazuhiko Arase - MIT license - https://github.com/kazuhikoarase/qrcode-generator
+  Draws the QR code when sharing a board.
+jsQR 1.4.0 (jsqr.min.js) - Cosmo Wolfe - Apache-2.0 license - https://github.com/cozmo/jsQR
+  Reads a QR code from the camera when BarcodeDetector is not available (iPhone).

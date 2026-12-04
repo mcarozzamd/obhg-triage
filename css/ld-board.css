@@ -329,3 +329,22 @@
     letter-spacing: .04em; text-transform: uppercase; }
   .share-link-wrap { margin: 0 0 8px; font-size: 12px; line-height: 1.35; word-break: break-all; color: var(--navy); }
   #importHow { margin: 8px 12px 0; }
+
+  /* v57: browser-tab banner, QR share and scan, paste import, place-on-board sheet, provider pick lists */
+  .tab-banner { background: #fff4d6; color: #5a3d00; border-bottom: 2px solid #e0b040; padding: 12px 14px; }
+  .tab-banner p { margin: 0 0 8px; font-size: 16px; font-weight: 700; }
+  .tab-banner .hint { font-weight: 400; font-size: 14px; }
+  .tab-banner-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .tab-banner button { min-height: var(--tap); padding: 8px 16px; border-radius: 10px; border: 0; background: var(--navy); color: #fff; font-weight: 800; }
+  .tab-banner button.alt { background: #fff; color: var(--navy); border: 1px solid var(--navy); }
+  .tab-banner[hidden] { display: none !important; }
+  .qr-canvas { display: block; margin: 8px auto 4px; background: #fff; border: 1px solid var(--line); border-radius: 8px; max-width: 100%; }
+  .qr-count { text-align: center; font-size: 14px; color: var(--muted); margin: 4px 0 8px; }
+  .scan-video { width: 100%; max-height: 52vh; background: #000; border-radius: 12px; object-fit: cover; }
+  #pasteInput { width: 100%; box-sizing: border-box; font: 14px/1.35 ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
+  .confirm-box .actions button[hidden], .share-actions button[hidden] { display: none !important; }
+  .confirm-box .yes.merge { background: var(--navy); }
+  .place-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+  .provider-pick select, .provider-pick input { width: 100%; min-height: var(--tap); box-sizing: border-box; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; }
+  .field.core-row > div { min-width: 0; }
+  .add-patient label[hidden] { display: none; }

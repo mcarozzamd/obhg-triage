@@ -128,7 +128,7 @@
     return h;
   }
 
-  let current = null;
+  let current = null, lastRun = { text: '', title: '' };
   function run() {
     const text = $('hpi').value.trim();
     const warns = E.privacyCheck(text);
@@ -136,6 +136,7 @@
     $('privacy-warn').innerHTML = warns.length ? '<b>Check for identifiers:</b> ' + warns.map(esc).join(' ') + ' Remove them before continuing.' : '';
     if (!text) { $('result').hidden = true; return; }
     const r = E.triage(text, C, T, V); current = r;
+    lastRun = { text: text, title: r.top ? label(r.top.diagram || r.top.card) : '' };
     $('result').hidden = false;
     if (!r.top) {
       $('flags').innerHTML = ''; $('top').innerHTML = '<div class="th"><div class="t">No confident match</div></div><div class="cardtext"><p>Try adding GA or postpartum status, vitals, or a key symptom. Or use Browse all.</p></div>';
@@ -241,7 +242,7 @@
       (i === 0 ? '<span class="amtag">#' + r.n + '</span>' + (r.amendedTs ? '<span class="amtag" title="' + esc(amendTitle(r)) + '">amended ' + esc(new Date(r.amendedTs).toLocaleString()) + '</span>' : '') : '') +
       (i === 10 ? notesHTML(r) : '') +
       (i === 7 && (r.icd || r.cpt) ? '<span class="amtag">suggested; provider verifies before billing</span>' : '') + '</td>').join('') +
-      (editable ? '<td>' + (r.voided ? '<span class="alt-tag">voided</span>' : '<button type="button" class="small" data-amend="' + r.n + '">Amend</button> <button type="button" class="small" data-void="' + r.n + '">Void</button>') + '</td>' : '') + '</tr>').join('') : '<tr><td colspan="' + (SL.COLS.length + (editable ? 1 : 0)) + '" class="alt-tag">No entries.</td></tr>');
+      (editable ? '<td>' + (r.voided ? '<span class="alt-tag">voided</span>' : '<button type="button" class="small" data-amend="' + r.n + '">Amend</button> <button type="button" class="small" data-void="' + r.n + '">Void</button> <button type="button" class="small" data-toboard="' + r.n + '">To board</button>') + '</td>' : '') + '</tr>').join('') : '<tr><td colspan="' + (SL.COLS.length + (editable ? 1 : 0)) + '" class="alt-tag">No entries.</td></tr>');
   function notesHTML(r) {
     return (r.carriedFrom ? '<span class="amtag">Carried over from prior shift #' + r.carriedFrom.n + '; verify status.</span>' : '') +
       ((r.updates || []).length ? '<div class="row-notes">' + r.updates.map(u => esc(SL.updateText(u))).join('\n') + '</div>' : '');
@@ -521,6 +522,35 @@
     } catch (err) { $('lg-err').hidden = false; $('lg-err').textContent = err.message; return; }
     clearForm(); renderLog(); // HPI + A&P are cleared, never persisted
   };
+  // ---------- Add a patient to the Unit board and/or Patient log (clinician screen) and Patient log -> Unit board ----------
+  // The board is another page, so the carried fields wait in this site's storage for 30 minutes and the board asks where to put them.
+  function handToBoard(info, alsoLog, from) {
+    try { localStorage.setItem(self.OBSites ? self.OBSites.ns('obonc.handoff.v1') : 'obonc.handoff.v1', JSON.stringify({ from: from, alsoLog: !!alsoLog, info: info, ts: Date.now() })); } catch (err) { toast('Could not carry the patient over'); return; }
+    location.href = 'board.html';
+  }
+  function clinicianPatient() {
+    const text = $('hpi').value.trim(), ps = SL.parseSummary(text, E);
+    return { text: text, ps: ps, info: SL.toBoardPatient({ initials: ps.initials, age: ps.age, gp: ps.gp, ga: ps.ga, diagnosis: lastRun.text === text ? lastRun.title : '', disposition: ps.disposition }) };
+  }
+  $('add-patient').onclick = () => {
+    const c = clinicianPatient(), i = c.info;
+    $('addpt-text').textContent = [i.initials, i.age && i.age + 'y', i.gp, i.ga, i.indication].filter(Boolean).join(' · ') || 'No details found in the HPI yet. You can fill them in on the next screen.';
+    $('addpt-mask').hidden = false;
+  };
+  $('addpt-cancel').onclick = () => { $('addpt-mask').hidden = true; };
+  $('addpt-board').onclick = () => { $('addpt-mask').hidden = true; handToBoard(clinicianPatient().info, false, 'clinician'); };
+  $('addpt-both').onclick = () => { $('addpt-mask').hidden = true; handToBoard(clinicianPatient().info, true, 'clinician'); };
+  $('addpt-log').onclick = () => {
+    const c = clinicianPatient(); $('addpt-mask').hidden = true;
+    go('log'); if (!store.getProfile()) return;
+    clearForm(); $('lg-hpi').value = c.text; runTriage(true); $('lg-hpi').value = '';
+    $('log-form').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  (function sitePicker() {
+    const sel = $('programSite'); if (!sel || !self.OBSites) return;
+    sel.innerHTML = self.OBSites.LIST.map(s => '<option value="' + esc(s.id) + '"' + (s.id === self.OBSites.currentId() ? ' selected' : '') + '>' + esc(s.name) + '</option>').join('');
+    sel.addEventListener('change', () => { self.OBSites.setCurrent(sel.value); location.reload(); });
+  })();
   $('log-table').addEventListener('click', ev => {
     const am = ev.target.closest('[data-amend]');
     if (am) {
@@ -530,6 +560,8 @@
       $('lg-amend-note').hidden = false; $('lg-amend-note').textContent = 'Amending entry #' + r.n + ' (logged ' + new Date(r.ts).toLocaleString() + '). Changes are saved in place with an amended timestamp and an audit trail of prior values.';
       $('log-form').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
     }
+    const tb = ev.target.closest('[data-toboard]');
+    if (tb) { const r = store.current().entries.find(x => x.n === +tb.dataset.toboard); if (r && !r.voided) handToBoard(SL.toBoardPatient(r), false, 'log'); return; }
     const b = ev.target.closest('[data-void]'); if (!b) return;
     if (confirm('Void entry #' + b.dataset.void + '? It will remain visible with a strikethrough.')) { store.void(store.current().id, +b.dataset.void); renderLog(); }
   });

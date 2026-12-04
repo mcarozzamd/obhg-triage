@@ -17,6 +17,14 @@
 </head>
 <body>
   <div class="banner" id="exampleBanner" hidden>EXAMPLE DATA</div>
+  <div class="tab-banner" id="tabBanner" role="status" hidden>
+    <p id="tabBannerText">Copy this link, then open your OB OnCall app and tap Import</p>
+    <div class="tab-banner-actions">
+      <button type="button" id="tabBannerCopy">Copy link</button>
+      <button type="button" id="tabBannerHere" class="alt">Import here anyway</button>
+    </div>
+    <p class="hint" id="tabBannerStatus" hidden></p>
+  </div>
   <header class="top">
     <div class="top-row">
       <h1 id="siteName">Unit board</h1>
@@ -31,6 +39,10 @@
       <span id="clockLine"></span>
       <span id="occLine"></span>
       <span>Checkout 21:00 / 02:00</span>
+    </div>
+    <div class="site-switch program-site">
+      <label for="programSite">Site</label>
+      <select id="programSite" aria-label="Site"></select>
     </div>
     <div class="site-switch">
       <label for="siteSelect">Board</label>
@@ -69,7 +81,9 @@
     <h2>Share</h2>
     <p class="disclaimer" id="shareDisclaimer">only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop</p>
     <div class="actions-row">
-      <button type="button" class="share-btn" id="shareBtn">Share board (PDF)</button>
+      <button type="button" class="share-btn" id="shareBtn">Share board</button>
+      <button type="button" class="load-shared" id="scanBtn">Scan board</button>
+      <button type="button" class="load-shared" id="importPasteBtn">Import board</button>
       <button type="button" class="load-shared" id="printBtn">Print board</button>
       <button type="button" class="load-shared" id="loadSharedBtn">Import board file</button>
       <input id="loadShared" type="file" accept="application/json,.json,text/plain" hidden>
@@ -102,7 +116,8 @@
       <p id="shareDlgText"></p>
       <p class="share-how">Share board (PDF) sends a readable PDF and a plain-text summary, not a data file. Share with another device sends a link that opens this app and asks “Import this board?” before anything is saved. The link stays on the phones; it is not sent to a server.</p>
       <div class="actions share-actions">
-        <button type="button" class="yes share-yes" id="shareConfirm">I understand, share PDF</button>
+        <button type="button" class="yes share-yes" id="shareQr">Show QR code (best for another phone)</button>
+        <button type="button" class="no data-btn" id="shareConfirm">I understand, share PDF</button>
         <button type="button" class="no data-btn" id="shareData">Share with another device</button>
         <button type="button" class="no" id="shareCancel">Cancel</button>
       </div>
@@ -133,7 +148,67 @@
       <p id="importBoardText"></p>
       <div class="actions">
         <button type="button" class="yes" id="importBoardYes">Yes</button>
+        <button type="button" class="yes merge" id="importBoardMerge" hidden>Merge into this board</button>
         <button type="button" class="no" id="importBoardNo">Not now</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-mask sheet" id="qrMask" role="dialog" aria-labelledby="qrQ">
+    <div class="confirm-box">
+      <h2 id="qrQ">Share board by QR code</h2>
+      <p class="disclaimer" id="qrDisclaimer"></p>
+      <canvas id="qrCanvas" class="qr-canvas" width="300" height="300" role="img" aria-label="QR code of this board"></canvas>
+      <p class="qr-count" id="qrCount" role="status"></p>
+      <p class="share-how" id="qrHow">On the other phone open OB OnCall, go to Unit board, tap Scan board and point the camera at this screen. The code stays on the phones; nothing is sent to a server.</p>
+      <div class="actions share-actions sticky-actions">
+        <button type="button" class="no" id="qrPrev">Back</button>
+        <button type="button" class="no" id="qrPause">Pause</button>
+        <button type="button" class="no" id="qrNext">Next</button>
+        <button type="button" class="yes" id="qrDone">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-mask sheet" id="scanMask" role="dialog" aria-labelledby="scanQ">
+    <div class="confirm-box">
+      <h2 id="scanQ">Scan board</h2>
+      <video id="scanVideo" class="scan-video" playsinline muted></video>
+      <canvas id="scanWork" hidden></canvas>
+      <p class="qr-count" id="scanStatus" role="status">Point the camera at the QR code on the other phone.</p>
+      <div class="actions share-actions sticky-actions">
+        <button type="button" class="no" id="scanCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-mask" id="pasteMask" role="dialog" aria-labelledby="pasteQ">
+    <div class="confirm-box">
+      <h2 id="pasteQ">Import board</h2>
+      <p class="share-how">Paste a board link or code. You will be asked before anything on this device changes.</p>
+      <textarea id="pasteInput" rows="4" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Board link or code" placeholder="Paste board link or code"></textarea>
+      <p class="hint" id="pasteErr" hidden></p>
+      <div class="actions">
+        <button type="button" class="no" id="pasteCancel">Cancel</button>
+        <button type="button" class="yes" id="pasteGo">Import</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-mask sheet" id="placeMask" role="dialog" aria-labelledby="placeQ">
+    <div class="confirm-box">
+      <h2 id="placeQ">Add to Unit board</h2>
+      <p id="placeSummary"></p>
+      <div class="add-patient place-form">
+        <label>Initials <input id="placeInitials" maxlength="5" autocomplete="off" autocapitalize="characters" aria-label="Initials"></label>
+        <label>Unit <select id="placeUnit" aria-label="Unit"></select></label>
+        <label>Room <select id="placeRoom" aria-label="Room"></select></label>
+        <label>AP or PP / mode <select id="placeMode" aria-label="Mode"></select></label>
+      </div>
+      <p class="hint" id="placeNote" hidden></p>
+      <div class="actions sticky-actions">
+        <button type="button" class="no" id="placeCancel">Not now</button>
+        <button type="button" class="yes" id="placeGo">Add to board</button>
       </div>
     </div>
   </div>
@@ -176,7 +251,12 @@
 
   <div id="printView" class="print-view" aria-hidden="true"></div>
 
+<script src="js/sites-config.js"></script>
+<script src="js/site.js"></script>
 <script src="js/shiftlog.js"></script>
+<script src="js/vendor/qrcode-generator.min.js"></script>
+<script src="js/vendor/jsqr.min.js"></script>
+<script src="js/qr-share.js"></script>
 <script src="js/ld-board-sites.js"></script>
 <script src="js/ld-board.js"></script>
 </body>

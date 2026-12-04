@@ -6,6 +6,22 @@ const CHECKOUT_TIMES = ["21:00", "02:00"];
 const STALE_H = 8; // 30 Nov 2026: stale after 8 hours (was 3)
 const PURGE_H = 24;
 const PROVIDERS = ["hospitalist", "CNM", "private"];
+/* Site (program): which roster and which stored data this device uses (sites.js, sites-config.js). */
+const PROG = self.OBSites ? self.OBSites.current() : { id: "default", name: "", hospitalists: [], midwives: [], privateClinics: [] };
+const NS = k => (self.OBSites ? self.OBSites.ns(k) : k);
+/* Provider as shown on cards, the board PDF and the log: "hospitalist (Dr. Ledley)", "CNM (Wyatt)", "private (Genesis \u2014 Dr. Scales)". */
+function provLabel(p) {
+  return self.OBSites ? self.OBSites.providerLabel(p) : (p && p.provider) || "";
+}
+/* G/P as the card shows it: 2/1. Accepts 2/1, 2-1, 2 1, G2P1 and G2. */
+function normalizeGp(raw) {
+  const t = String(raw == null ? "" : raw).trim();
+  if (!t) return "";
+  let m = t.match(/^(\d{1,2})\s*[\/\-\s]\s*(\d{1,2})$/);
+  if (m) return (+m[1]) + "/" + (+m[2]);
+  const SLg = self.ShiftLog;
+  return SLg && SLg.normalizeGP ? SLg.normalizeGP(t) : "";
+}
 const TZ = "America/Chicago";
 const SHARE_DISCLAIMER = "only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop";
 const DB_NAME = "obhg-ld-board";
@@ -18,7 +34,7 @@ const reqSite = String(params.get("unit") || params.get("site") || "unit").toLow
 const siteId = SITES[PRESET_ALIASES[reqSite] || reqSite] ? (PRESET_ALIASES[reqSite] || reqSite) : "unit";
 const SITE = SITES[siteId];
 const EXAMPLE = EXAMPLES[siteId] || EXAMPLES.unit || {};
-const STORAGE_KEY = "ldb.v2." + siteId;
+const STORAGE_KEY = NS("ldb.v2." + siteId);
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -46,7 +62,7 @@ function idbSet(key, value) { return idbOp("readwrite", store => store.put(value
 function idbDel(key) { return idbOp("readwrite", store => store.delete(key)); }
 
 /* ---------- Units and rooms (layout saved per device in localStorage; no patient data in it) ---------- */
-const LAYOUT_KEY = "ldb.layout.v1." + siteId;
+const LAYOUT_KEY = NS("ldb.layout.v1." + siteId);
 const KIND_LABEL = { ld: "Labor & Delivery", ap: "Antepartum", pp: "Postpartum", appp: "Antepartum / Postpartum (combined)" };
 const KIND_CODE = { ld: "LD", ap: "AP", pp: "PP", appp: "AP/PP" };
 const KIND_MODES = { ld: ["labor", "postpartum", "antepartum"], ap: ["antepartum"], pp: ["postpartum"], appp: ["antepartum", "postpartum"] };
@@ -292,11 +308,13 @@ function fieldSummary(p) {
   const route = fget(p, "delivery_route").value;
   const time = fget(p, "delivery_time").value;
   const who = fget(p, "who_delivered").value;
+  const eblN = String(fget(p, "ebl").value || "").replace(/\D/g, "");
   if (exam) bits.push(exam);
   if (oxy) bits.push(oxy === "on" ? "oxytocin" : ("oxytocin " + oxy));
   if (cook) bits.push("Cook " + cook);
   if (epi) bits.push("epi " + epi);
   if (route) bits.push([route, time, who].filter(Boolean).join(" · "));
+  if (eblN) bits.push("EBL " + eblN);
   const st = fget(p, "unit_status").value;
   const ppd = fget(p, "ppd").value;
   const issues = fget(p, "issues").value;
@@ -420,6 +438,51 @@ function gapsFor(p, now) {
   return gaps;
 }
 
+const DICT_STOP = /^(?:is|the|a|an|on|in|out|at|and|with|has|will|called|named|epi|pit|cook|miso|gbs|svd|ebl|qbl|here|to|of|was|dr|doctor|rn|nurse|private|hospitalist|cnm|midwife|vac|cs|nitrous)$/i;
+/* Provider words in a dictation: "hospitalist Ledley", "CNM Wyatt", "midwife Wyatt", "private Scales", "Genesis Scales", "Dr. Greathouse".
+   Names are matched (allowing small slips) against the selected site's roster; a name that is not on it is kept as Other with the spoken name. */
+function parseProvider(result) {
+  const OB = self.OBSites;
+  const words = String(result._s || "").split(" ").filter(Boolean);
+  if (!words.length) return;
+  const clean = w => String(w).replace(/[^A-Za-z]/g, "").toLowerCase();
+  let typeIdx = -1, type = "";
+  for (let i = 0; i < words.length && typeIdx < 0; i++) {
+    const t = clean(words[i]);
+    if (/^(hospitalist|obhg|doc|cnm|midwife|midwives|private|pvt|community)$/.test(t)) {
+      typeIdx = i;
+      type = (t === "cnm" || t.indexOf("midwi") === 0) ? "CNM" : ((t === "private" || t === "pvt" || t === "community") ? "private" : "hospitalist");
+    }
+  }
+  const used = new Set();
+  let hit = OB ? OB.matchWords(words.map((w, i) => (i === typeIdx ? "" : w)), PROG, type || undefined) : null;
+  if (hit && type && !hit.clinicOnly && hit.type !== type && !OB.matchWords([words[hit.words[0]]], PROG, type)) type = hit.type;
+  let name = "", clinic = "", other = false, ptype = type;
+  if (hit) {
+    ptype = type && (hit.clinicOnly || hit.type === type) ? type : hit.type;
+    name = hit.name; clinic = hit.clinic || "";
+    hit.words.forEach(i => { used.add(i); if (i > 0 && /^(dr|dr\.|doctor)$/i.test(words[i - 1])) used.add(i - 1); });
+  } else if (typeIdx >= 0) {
+    let j = typeIdx + 1, sawDr = false;
+    while (j < words.length && /^(dr|dr\.|doctor|is|named)$/i.test(words[j])) { if (/^(dr|dr\.|doctor)$/i.test(words[j])) sawDr = true; used.add(j); j++; }
+    const w = words[j] || "";
+    if (/^[A-Za-z][A-Za-z'\-]{2,24}$/.test(w) && !DICT_STOP.test(w) && (sawDr || /^[A-Z]/.test(w))) {
+      const nm = w.charAt(0).toUpperCase() + w.slice(1);
+      name = type === "CNM" ? nm + ", CNM" : "Dr. " + nm;
+      other = true; used.add(j);
+    } else for (let k = typeIdx + 1; k < j; k++) used.delete(k);
+  }
+  if (typeIdx < 0 && !hit) return;
+  if (typeIdx >= 0) used.add(typeIdx);
+  result._s = words.filter((_, i) => !used.has(i)).join(" ");
+  result.applied.provider = ptype || "hospitalist";
+  if (name) result.applied.provider_name = name;
+  if (clinic) result.applied.provider_clinic = clinic;
+  if (other) result.applied.provider_other = true;
+  const who = [clinic, name].filter(Boolean).join(" \u2014 ");
+  result.tokens.push("Provider " + result.applied.provider + (who ? " \u00b7 " + who : "") + (other ? " (Other)" : ""));
+}
+
 function parseDictation(text) {
   const raw = (text || "").trim();
   const result = { ok: false, errors: [], tokens: [], raw, room: "", initials: "", applied: {} };
@@ -502,17 +565,34 @@ function parseDictation(text) {
     result.applied.modeExplicit = true;
     result.tokens.push("Delivery " + route);
   });
-  take(/\bebl\s*(\d+)\b/i, m => {
-    result.applied.ebl = m[1] + " mL";
-    result.tokens.push("EBL " + m[1] + " mL");
+  // Nurse: "nurse Kim", "RN Kim", "RN is Kim".
+  take(/\b(?:nurse|rn)\s+(?:is\s+|named\s+)?([A-Za-z][A-Za-z'\-]{1,24})\b/i, m => {
+    if (DICT_STOP.test(m[1])) return false;
+    const nm = m[1].charAt(0).toUpperCase() + m[1].slice(1);
+    result.applied.nurse = nm;
+    result.tokens.push("Nurse " + nm);
   });
-  take(/\b(hospitalist|obhg|cnm|private)\b/i, m => {
-    const tok = m[1].toLowerCase();
-    result.applied.provider = (tok === "cnm") ? "CNM" : (tok === "private" ? "private" : "hospitalist");
-    result.tokens.push("Provider " + result.applied.provider);
-  });
-  take(/\b(g(\d+)p(\d+)|(\d+)\s*\/\s*(\d+))\b/i, m => {
-    result.applied.gp = m[2] != null ? (m[2] + "/" + m[3]) : (m[4] + "/" + m[5]);
+  // EBL / QBL / blood loss, in mL: "EBL 450", "EBL of 450 cc", "QBL 450", "blood loss 450", "450 mL EBL". Stored as a number.
+  const eblSet = n => {
+    if (+n < 1 || +n > 20000) return false;
+    result.applied.ebl = String(+n);
+    result.tokens.push("EBL " + (+n) + " mL");
+  };
+  take(/\b(?:ebl|qbl|(?:estimated\s+|quantitative\s+)?blood\s+loss)\s*(?:is|of|was|at|:|=)?\s*(\d{1,5})\s*(?:ml|mls|cc|ccs|milliliters?)?(?![\d.])/i, m => eblSet(m[1]))
+    || take(/\b(\d{2,5})\s*(?:ml|mls|cc|ccs)?\s*(?:ebl|qbl|blood\s+loss)\b/i, m => eblSet(m[1]));
+  // Provider: a type word (hospitalist, CNM or midwife, private) and/or a name matched to the selected site's roster.
+  result._s = s;
+  parseProvider(result);
+  s = result._s;
+  delete result._s;
+  // G/P: G2P1, G2 P1, gravida 2 para 1, G2P1011 (TPAL), 2/1.
+  take(/\bg(?:ravida)?\s*(\d{1,2})\s*,?\s*p(?:ara)?\s*(?:(\d)(\d)\d\d(?!\d)|(\d{1,2})(?!\d))(?:\s*a(?:b)?\s*\d{1,2}(?!\d))?/i, m => {
+    const para = m[4] != null ? m[4] : String(+m[2] + +m[3]);
+    result.applied.gp = (+m[1]) + "/" + (+para);
+    result.tokens.push("G/P " + result.applied.gp);
+  }) || take(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b(?!\s*\/)/, m => {
+    if (+m[1] > 20 || +m[2] > 20) return false;
+    result.applied.gp = (+m[1]) + "/" + (+m[2]);
     result.tokens.push("G/P " + result.applied.gp);
   });
   // Gestational age: 39w2d, 39 wks 2 days, 39 weeks, 39+2, GA 39, and weeks.days (EGA 40.1, 36.2). Days must be 0-6.
@@ -636,7 +716,12 @@ function applyParsed(parsed) {
     const cur = String(p.notes || "").trim();
     if (cur.split("; ").indexOf(a.notes) < 0) p.notes = cur ? cur + "; " + a.notes : a.notes;
   }
-  if (a.provider) p.provider = a.provider;
+  if (a.provider) {
+    if (p.provider !== a.provider) { p.provider = a.provider; p.provider_name = ""; p.provider_clinic = ""; p.provider_other = false; }
+    if (a.provider_name) { p.provider_name = a.provider_name; p.provider_clinic = a.provider_clinic || ""; p.provider_other = !!a.provider_other; }
+    else if (a.provider_clinic) { p.provider_clinic = a.provider_clinic; p.provider_name = ""; p.provider_other = false; }
+  }
+  if (a.nurse) p.nurse = a.nurse;
   if (a.mode) p.mode = a.mode;
   if (a.modeExplicit) p.modeSet = true;
   ["exam", "oxytocin", "misoprostol", "cook", "epidural", "gbs", "delivery_route", "ebl", "nitrous"].forEach(id => {
@@ -683,6 +768,8 @@ function setCore(room, field, value) {
   const p = patientAt(room);
   if (!p) return;
   if (field === "ga") value = normalizeGa(value);
+  else if (field === "gp") value = normalizeGp(value) || String(value || "").trim().slice(0, 12);
+  else if (field === "nurse" || field === "provider_name" || field === "provider_clinic") value = String(value || "").replace(/\s+/g, " ").trim().slice(0, 60);
   p[field] = value;
   if (field === "mode") p.modeSet = true;
   else if (field === "ga" || field === "notes" || field === "next_step" || field === "indication") inferAntepartum(p, room);
@@ -696,6 +783,7 @@ function setField(room, id, value) {
   if (!p) return;
   const ts = iso(clock());
   p.fields = p.fields || {};
+  if (id === "ebl") value = String(value == null ? "" : value).replace(/\D/g, "").slice(0, 5);
   p.fields[id] = { value: value, updated: ts };
   if (id === "delivery_route" && value) { p.mode = "postpartum"; p.modeSet = true; }
   p.updated = ts;
@@ -748,6 +836,57 @@ function apppExtras(room, p, mode, now) {
   return h;
 }
 
+/* Provider pick lists (the selected site's roster). Hospitalist and CNM show one list; private shows clinics with their physicians.
+   Every list ends with Other\u2026, which shows text boxes for a name that is not on the list. */
+function rosterHas(p) {
+  const nm = p.provider_name || "";
+  if (p.provider === "private") return PROG.privateClinics.some(c => c.clinic === (p.provider_clinic || "") && c.physicians.indexOf(nm) >= 0);
+  return ((p.provider === "CNM" ? PROG.midwives : PROG.hospitalists) || []).indexOf(nm) >= 0;
+}
+function providerPicker(room, p) {
+  const type = p.provider || "hospitalist";
+  const nm = p.provider_name || "";
+  const other = !!p.provider_other || (!!nm && !rosterHas(p));
+  const word = type === "CNM" ? "midwife" : (type === "private" ? "private physician" : "hospitalist");
+  const cur = other ? "__other" : (type === "private" ? ((nm || "") ? (p.provider_clinic || "") + "||" + nm : "") : nm);
+  let opts = `<option value="">Choose ${esc(word)}\u2026</option>`;
+  if (type === "private") {
+    for (const c of PROG.privateClinics) opts += `<optgroup label="${esc(c.clinic)}">` + c.physicians.map(d => {
+      const v = c.clinic + "||" + d;
+      return `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(c.clinic + " \u2014 " + d)}</option>`;
+    }).join("") + `</optgroup>`;
+  } else {
+    for (const n of (type === "CNM" ? PROG.midwives : PROG.hospitalists)) opts += `<option value="${esc(n)}"${n === cur ? " selected" : ""}>${esc(n)}</option>`;
+  }
+  opts += `<option value="__other"${cur === "__other" ? " selected" : ""}>Other\u2026</option>`;
+  let h = `<div class="field provider-pick"><div class="flab">${type === "CNM" ? "Midwife" : (type === "private" ? "Private clinic and physician" : "Hospitalist")}</div>
+    <select data-prov-pick data-room="${esc(room)}" aria-label="${esc(word)}">${opts}</select>`;
+  if (other) {
+    if (type === "private") h += `<input type="text" maxlength="60" autocomplete="off" placeholder="Clinic" aria-label="Private clinic" data-core="provider_clinic" data-room="${esc(room)}" value="${esc(p.provider_clinic || "")}">`;
+    h += `<input type="text" maxlength="60" autocomplete="off" placeholder="${type === "private" ? "Physician name" : "Name"}" aria-label="Provider name" data-core="provider_name" data-room="${esc(room)}" value="${esc(nm)}">`;
+  }
+  return h + `</div>`;
+}
+function setProviderType(room, value) {
+  const p = patientAt(room);
+  if (!p) return;
+  if (p.provider !== value) { p.provider = value; p.provider_name = ""; p.provider_clinic = ""; p.provider_other = false; }
+  p.updated = iso(clock());
+  saveState();
+  render();
+}
+function pickProvider(room, v) {
+  const p = patientAt(room);
+  if (!p) return;
+  if (v === "__other") { p.provider_other = true; if (rosterHas(p)) { p.provider_name = ""; p.provider_clinic = ""; } }
+  else if (!v) { p.provider_name = ""; p.provider_clinic = ""; p.provider_other = false; }
+  else if (p.provider === "private") { const i = v.indexOf("||"); p.provider_clinic = v.slice(0, i); p.provider_name = v.slice(i + 2); p.provider_other = false; }
+  else { p.provider_name = v; p.provider_clinic = ""; p.provider_other = false; }
+  p.updated = iso(clock());
+  saveState();
+  render();
+}
+
 function renderCard(room, p, now, forceOpen) {
   const u = unitOfKey(room);
   const modes = modesFor(u);
@@ -765,8 +904,11 @@ function renderCard(room, p, now, forceOpen) {
         <p>Add a patient to ${esc(u ? u.code : "")} ${esc(label)}, or dictate starting with ${esc((layout.length > 1 && u ? u.code + " " : "") + label)}.</p>
         <form class="add-patient" data-room="${esc(room)}">
           <label>Initials <input name="initials" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
+          <label>G/P <input name="gp" maxlength="8" inputmode="text" autocomplete="off" placeholder="e.g. 2/1" aria-label="Gravida and para for room ${esc(label)}"></label>
           <label>GA <input name="ga" maxlength="12" autocomplete="off" placeholder="e.g. 39w2d or 39.2" aria-label="Gestational age for room ${esc(label)}"></label>
           <label>${u && u.kind === "ld" ? "Mode" : "AP or PP"} <select name="mode" aria-label="Mode for room ${esc(label)}">${opts}</select></label>
+          <label>Nurse <input name="nurse" maxlength="40" autocomplete="off" placeholder="Nurse name" aria-label="Nurse for room ${esc(label)}"></label>
+          <label class="ebl-field"${defaultMode(u) === "postpartum" ? "" : " hidden"}>EBL (mL) <input name="ebl" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="e.g. 450" aria-label="EBL in mL for room ${esc(label)}"></label>
           <button type="submit">Add to room</button>
         </form>
       </div></div>
@@ -788,16 +930,20 @@ function renderCard(room, p, now, forceOpen) {
     stale ? `<span class="badge stale">Stale</span>` : "",
     gapN ? `<span class="badge gap">${gapN} gap${gapN > 1 ? "s" : ""}</span>` : ""
   ].join("");
-  const sub = [p.age ? p.age + "y" : "", p.gp, p.ga, p.provider, p.clinic].filter(Boolean).join(" · ");
+  const sub = [p.age ? p.age + "y" : "", p.gp, p.ga, provLabel(p), p.nurse ? "RN " + p.nurse : "", p.clinic].filter(Boolean).join(" · ");
   let body = "";
   body += `<div class="field"><div class="flab">Provider</div>${chipGroup(room, "__provider", PROVIDERS, p.provider)}</div>`;
+  body += providerPicker(room, p);
+  body += `<div class="field"><div class="flab">Nurse</div><input type="text" maxlength="40" autocomplete="off" placeholder="Nurse name" aria-label="Nurse" data-core="nurse" data-room="${esc(room)}" value="${esc(p.nurse || "")}"></div>`;
   body += `<div class="field core-row"><div><div class="flab">Age</div><input type="text" inputmode="numeric" placeholder="e.g. 32" aria-label="Age" data-core="age" data-room="${esc(room)}" value="${esc(p.age || "")}"></div>
+    <div><div class="flab">G/P</div><input type="text" placeholder="e.g. 2/1" aria-label="Gravida and para" data-core="gp" data-room="${esc(room)}" value="${esc(p.gp || "")}"></div>
     <div><div class="flab">GA</div><input type="text" placeholder="e.g. 39w2d or 39.2" aria-label="GA" data-core="ga" data-room="${esc(room)}" value="${esc(p.ga || "")}"></div></div>`;
   if (modes.length > 1) body += `<div class="field"><div class="flab">${isLD ? "Mode" : "AP or PP"}</div>${chipGroup(room, "__mode", modes, mode)}</div>`;
+  if (mode === "postpartum" || fget(p, "ebl").value) body += `<div class="field"><div class="flab">EBL (mL)</div><input type="text" inputmode="numeric" maxlength="5" placeholder="e.g. 450" aria-label="EBL in mL" data-field="ebl" data-room="${esc(room)}" value="${esc(String(fget(p, "ebl").value || "").replace(/\D/g, ""))}"></div>`;
   if (!isLD) body += apppExtras(room, p, mode, now);
   body += `<div class="field"><div class="flab">${isLD ? "Indication / risk (free text)" : "Diagnosis / reason for admission (free text)"}</div>
     <textarea data-core="indication" data-room="${esc(room)}">${esc(p.indication || "")}</textarea></div>`;
-  if (open) for (const item of enabledItems(mode)) body += renderItem(room, p, item, now);
+  if (open) for (const item of enabledItems(mode)) if (item.id !== "ebl") body += renderItem(room, p, item, now);
   else body += `<div class="lazy-fields" data-room="${esc(room)}"></div>`;
   body += `<div class="field"><div class="flab">${isLD ? "Next step / due (free text)" : "Plan (free text)"}</div>
     <textarea data-core="next_step" data-room="${esc(room)}">${esc(p.next_step || "")}</textarea></div>`;
@@ -828,7 +974,7 @@ function renderCheckout(now) {
     const loc = p.room ? ("Rm " + roomLabel(p.room, true)) : "No room";
     return `<article class="checkout-item">
       <h3>${esc(loc)} · ${esc(p.initials || "—")} · ${esc(p.mode || "")}</h3>
-      <div class="sub" style="color:var(--muted);font-size:13px;margin-bottom:6px">${esc([p.gp, p.ga, p.provider, p.indication].filter(Boolean).join(" · "))}</div>
+      <div class="sub" style="color:var(--muted);font-size:13px;margin-bottom:6px">${esc([p.gp, p.ga, provLabel(p), p.indication].filter(Boolean).join(" · "))}</div>
       <ul>${gaps.map(g => `<li><span class="tag ${esc(g.kind)}">${esc(g.kind)}</span> — ${esc(g.text)}</li>`).join("")}</ul>
     </article>`;
   }).join("") + `</div>`;
@@ -943,7 +1089,7 @@ function render() {
             <div class="card-head">
               <span class="room">—</span>
               <span class="ident"><span class="name">${esc(p.initials || "—")}</span>
-                <div class="sub">${esc([p.gp, p.ga, p.provider, p.clinic, p.indication].filter(Boolean).join(" · "))}</div>
+                <div class="sub">${esc([p.gp, p.ga, provLabel(p), p.clinic, p.indication].filter(Boolean).join(" · "))}</div>
                 <div class="sub">${esc(fieldSummary(p))}</div></span>
               <span class="badges"><span class="badge mode-postpartum">${esc(p.mode || "")}</span><span class="badge gap">No room</span></span>
             </div>
@@ -972,7 +1118,7 @@ function fillLazy(card) {
   const now = clock();
   const wrap = document.createElement("div");
   wrap.className = "lazy-done";
-  wrap.innerHTML = enabledItems(p.mode || defaultMode(unitOfKey(key))).map(it => renderItem(key, p, it, now)).join("");
+  wrap.innerHTML = enabledItems(p.mode || defaultMode(unitOfKey(key))).filter(it => it.id !== "ebl").map(it => renderItem(key, p, it, now)).join("");
   lazy.replaceWith(wrap);
   bindDynamic(wrap);
 }
@@ -1002,10 +1148,14 @@ function bindDynamic(root) {
     btn.addEventListener("click", ev => {
       ev.preventDefault(); ev.stopPropagation();
       const f = btn.dataset.field;
-      if (f === "__provider") setCore(btn.dataset.room, "provider", btn.dataset.value);
+      if (f === "__provider") setProviderType(btn.dataset.room, btn.dataset.value);
       else if (f === "__mode") setCore(btn.dataset.room, "mode", btn.dataset.value);
       else setField(btn.dataset.room, f, btn.dataset.value);
     });
+  });
+  root.querySelectorAll("select[data-prov-pick]").forEach(el => {
+    el.addEventListener("click", ev => ev.stopPropagation());
+    el.addEventListener("change", () => pickProvider(el.dataset.room, el.value));
   });
   root.querySelectorAll("textarea[data-core], input[data-core]").forEach(el => {
     el.addEventListener("change", () => setCore(el.dataset.room, el.dataset.core, el.value));
@@ -1019,8 +1169,11 @@ function bindDynamic(root) {
     form.addEventListener("click", ev => ev.stopPropagation());
     form.addEventListener("submit", ev => {
       ev.preventDefault(); ev.stopPropagation();
-      addPatientToRoom(form.dataset.room, form.initials.value, form.mode.value, form.ga && form.ga.value);
+      addPatientToRoom(form.dataset.room, form.initials.value, form.mode.value, form.ga && form.ga.value, form.gp && form.gp.value,
+        { nurse: form.nurse && form.nurse.value, ebl: form.ebl && form.ebl.value });
     });
+    const modeSel = form.querySelector("select[name=mode]"), eblWrap = form.querySelector(".ebl-field");
+    if (modeSel && eblWrap) modeSel.addEventListener("change", () => { eblWrap.hidden = modeSel.value !== "postpartum"; });
   });
   root.querySelectorAll("button.discharge").forEach(btn => {
     btn.addEventListener("click", ev => {
@@ -1047,7 +1200,7 @@ function normalizeGa(raw) {
   if (m && +m[1] >= 4 && +m[1] <= 44) return m[1] + "w";
   return t;
 }
-function addPatientToRoom(room, initials, mode, ga) {
+function addPatientToRoom(room, initials, mode, ga, gp, extra) {
   const init = String(initials || "").trim().toUpperCase();
   if (!room || !init) return;
   if (roomList().indexOf(String(room)) < 0) return;
@@ -1061,11 +1214,18 @@ function addPatientToRoom(room, initials, mode, ga) {
   p.initials = init;
   const gaN = normalizeGa(ga);
   if (gaN) p.ga = gaN;
+  const gpN = normalizeGp(gp);
+  if (gpN) p.gp = gpN;
+  extra = extra || {};
+  const nurseN = String(extra.nurse || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  if (nurseN) p.nurse = nurseN;
   p.mode = unitModes.indexOf(mode) >= 0 ? mode : defaultMode(unitOfKey(room));
   if (p.mode !== defaultMode(unitOfKey(room))) p.modeSet = true;
   inferAntepartum(p, String(room));
   p.updated = ts;
   p.fields = p.fields || {};
+  const eblN = String(extra.ebl || "").replace(/\D/g, "").slice(0, 5);
+  if (eblN && p.mode === "postpartum") p.fields.ebl = { value: eblN, updated: ts };
   state.patients[String(room)] = p;
   state.unassigned = (state.unassigned || []).filter(u => (u.initials || "").toUpperCase() !== init);
   state.example = false;
@@ -1148,6 +1308,7 @@ function exportPayload() {
     version: 2,
     schema: 2,
     site: siteId,
+    programSite: PROG.id,
     siteName: SITE.siteName || siteId,
     units: layout,
     savedAt: state.savedAt,
@@ -1185,6 +1346,16 @@ function importPayload(data) {
 }
 
 
+/* Fields the dictation would change on a patient who already has a value there, so nothing is overwritten unseen. */
+function overwriteNotes(parsed, ex) {
+  if (!ex || !parsed) return [];
+  const a = parsed.applied || {}, out = [];
+  const chk = (label, cur, nxt) => { if (nxt && cur && String(cur) !== String(nxt)) out.push(label + " changes from " + cur + " to " + nxt); };
+  chk("G/P", ex.gp, a.gp); chk("GA", ex.ga, a.ga); chk("Age", ex.age, a.age); chk("Nurse", ex.nurse, a.nurse);
+  chk("EBL", fget(ex, "ebl").value && String(fget(ex, "ebl").value).replace(/\D/g, ""), a.ebl);
+  if (a.provider_name && ex.provider_name) chk("Provider", provLabel(ex), provLabel({ provider: a.provider, provider_name: a.provider_name, provider_clinic: a.provider_clinic }));
+  return out;
+}
 function showPreview(parsed) {
   const box = document.getElementById("preview");
   pendingParse = parsed;
@@ -1204,6 +1375,7 @@ function showPreview(parsed) {
     ${parsed.errors.length ? `<p class="err">${parsed.errors.map(esc).join(" ")}</p>` : ""}
     ${warn}
     <ul>${items.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+    ${overwriteNotes(parsed, existing).length ? `<p class="err">Replaces what is on the card: ${overwriteNotes(parsed, existing).map(esc).join("; ")}.</p>` : ""}
     <div class="actions">
       <button type="button" class="cancel" id="parseCancel">Cancel</button>
       <button type="button" class="ok" id="parseConfirm" ${parsed.ok ? "" : "disabled"}>Confirm and save</button>
@@ -1381,18 +1553,11 @@ async function sendBoardLink() {
 }
 
 async function onLoadSharedFile(file) {
-  const status = document.getElementById("loadSharedStatus");
-  const say = t => { if (status) { status.hidden = false; status.textContent = t; } };
   try {
     const data = JSON.parse(await file.text());
-    const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
-    if (!(await askImportBoard(importBoardMessage(board)))) { say("File not loaded. Nothing changed."); return; }
-    await importPayload(data);
-    view = "occupied";
-    render();
-    say("Imported the board file onto this device.");
+    await importDecoded(data, importStatusSay, "file");
   } catch (e) {
-    say("Could not load that file. " + (e && e.message ? e.message : ""));
+    importStatusSay("Could not load that file. " + (e && e.message ? e.message : ""));
   }
 }
 
@@ -1400,7 +1565,7 @@ async function onLoadSharedFile(file) {
    Share used to send only the JSON data file (for "Load shared board"); mail apps show that as raw code.
    Now the readable PDF is the default share, the email body carries a plain-text summary, and Print uses
    a clean table. The JSON data file is still available for loading the board on another device. */
-const SUMMARY_IDS = { exam: 1, oxytocin: 1, cook: 1, epidural: 1, delivery_route: 1, delivery_time: 1, who_delivered: 1, unit_status: 1, ppd: 1, issues: 1, labs: 1 };
+const SUMMARY_IDS = { ebl: 1, exam: 1, oxytocin: 1, cook: 1, epidural: 1, delivery_route: 1, delivery_time: 1, who_delivered: 1, unit_status: 1, ppd: 1, issues: 1, labs: 1 };
 function plain(s) {
   return String(s == null ? "" : s)
     .replace(/[\u2212\u2013\u2014]/g, "-").replace(/\u00b7/g, ";").replace(/\u2265/g, ">=").replace(/\u2264/g, "<=")
@@ -1422,14 +1587,14 @@ function rowFor(key, p, now) {
     const lab = it.label || it.id;
     extra.push(String(shown).toUpperCase().indexOf(lab.toUpperCase()) === 0 ? shown : (lab + ": " + shown));
   }
-  const details = [p.indication, fieldSummary(p), extra.join("; "), p.status, p.notes ? "Notes: " + p.notes : ""].filter(Boolean).join(" | ");
+  const details = [p.nurse ? "RN: " + p.nurse : "", p.indication, fieldSummary(p), extra.join("; "), p.status, p.notes ? "Notes: " + p.notes : ""].filter(Boolean).join(" | ");
   const gaps = gapsFor(Object.assign({ room: key || "", unassigned: !key }, p), now).map(g => g.text);
   return {
     room: key ? roomLabel(key, false) : "-",
     initials: p.initials || "-",
     type: type,
     gpga: [p.age ? p.age + "y" : "", p.gp, p.ga].filter(Boolean).join(", "),
-    provider: p.provider || "",
+    provider: provLabel(p),
     details: details,
     plan: p.next_step || "",
     gaps: gaps.join("; ")
@@ -1582,21 +1747,27 @@ function importBoardMessage(board) {
   const un = board && Array.isArray(board.unassigned) ? board.unassigned.length : 0;
   return n + " patient" + (n === 1 ? "" : "s") + (un ? " and " + un + " unassigned" : "") +
     " will replace the board on this device" + (Array.isArray(board.units) && board.units.length ? ", with the link's room layout" : "") +
-    ". Data stays on this device; nothing is sent to a server.";
+    ". Data stays on this device; nothing is sent to a server." + importSiteNote(board);
 }
 function askImportBoard(message) {
   return new Promise(resolve => {
     const mask = document.getElementById("importBoardMask");
     const text = document.getElementById("importBoardText");
-    if (!mask) { resolve(confirm(message)); return; }
-    if (text) text.textContent = message;
+    const has = boardHasPatients();
+    if (!mask) { resolve(confirm(message) ? "replace" : false); return; }
+    if (text) text.textContent = message + (has ? " This device already has " + boardPatientCount() + " patient" + (boardPatientCount() === 1 ? "" : "s") +
+      " on the board. Replace removes them. Merge keeps them and adds the incoming patients to empty rooms." : "");
     const q = document.getElementById("importBoardQ");
     if (q) q.textContent = "Import this board?";
+    const yes = document.getElementById("importBoardYes"), merge = document.getElementById("importBoardMerge");
+    if (yes) yes.textContent = has ? "Replace this board" : "Yes";
+    if (merge) merge.hidden = !has;
     const done = v => {
       mask.classList.remove("show");
       resolve(v);
     };
-    document.getElementById("importBoardYes").onclick = () => done(true);
+    yes.onclick = () => done("replace");
+    if (merge) merge.onclick = () => done("merge");
     document.getElementById("importBoardNo").onclick = () => done(false);
     mask.classList.add("show");
   });
@@ -1604,21 +1775,12 @@ function askImportBoard(message) {
 async function hashImport() {
   const m = location.hash.match(/^#(board|bundle)=(.+)$/);
   if (!m) return false;
+  // In a browser tab (not the installed app) the board would land in that tab's own storage. Offer to copy the link instead.
+  if (!isStandalone()) { showTabBanner(location.href); return true; }
   history.replaceState(null, "", location.pathname + location.search);
-  const status = document.getElementById("loadSharedStatus");
-  const say = t => { if (status) { status.hidden = false; status.textContent = t; } };
   let data;
-  try { data = await decodeBoardHash(m[2]); } catch (e) { say("That board link could not be read."); return true; }
-  const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
-  if (board) {
-    if (await askImportBoard(importBoardMessage(board))) {
-      try { await importPayload(board); view = "occupied"; render(); say("Imported the board from the link onto this device."); }
-      catch (e) { say("Could not load that link. " + (e && e.message ? e.message : "")); }
-    } else say("Link not loaded. Nothing changed.");
-  }
-  if (data && data.type === "ob-oncall-bundle" && data.log && confirm("This link also has a patient log. Open the patient log to load it?")) {
-    location.href = "index.html#log=" + encodeHashJSON(data.log);
-  }
+  try { data = await decodeBoardHash(m[2]); } catch (e) { importStatusSay("That board link could not be read."); return true; }
+  await importDecoded(data, importStatusSay, "link");
   return true;
 }
 
@@ -1796,6 +1958,10 @@ function boardLogInfo(key, p) {
     status: st ? optionLabel("unit_status", st) : "",
     indication: p.indication || "",
     provider: p.provider || "",
+    providerName: p.provider_name || "",
+    providerClinic: p.provider === "private" ? (p.provider_clinic || "") : "",
+    nurse: p.nurse || "",
+    ebl: fget(p, "ebl").value,
     notes: p.notes || ""
   };
 }
@@ -1846,6 +2012,408 @@ function offerLogPrompt(room) {
     }
   };
   mask.classList.add("show");
+}
+
+/* ---------- Site, import (replace or merge), QR share and scan, hand-offs from the clinician screen and patient log ---------- */
+function isStandalone() {
+  try {
+    if (navigator.standalone === true) return true;
+    return !!(window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || matchMedia("(display-mode: minimal-ui)").matches));
+  } catch (e) { return false; }
+}
+function boardPatientCount() {
+  return Object.keys(state.patients || {}).filter(k => state.patients[k]).length + (state.unassigned || []).length;
+}
+function boardHasPatients() { return !state.example && boardPatientCount() > 0; }
+function importSiteNote(board) {
+  const sid = board && board.programSite;
+  if (!sid || sid === PROG.id) return "";
+  const other = self.OBSites && self.OBSites.byId(sid);
+  return " Different site: this board is from " + (other ? other.name : "another site (" + sid + ")") + ", but this device is set to " + PROG.name +
+    ". It would go into " + PROG.name + "'s board. If that is wrong, tap Not now and change the Site at the top first.";
+}
+/* Merge keeps what is on this board: incoming patients go into empty rooms; a patient with the same initials is updated only if the
+   incoming copy is newer; anyone already on the board in another room, or a room held by someone else, is left alone. */
+async function mergePayload(data) {
+  if (data && data.type === "ob-oncall-bundle") data = data.board;
+  if (!data || (data.type !== "obhg-ld-board" && data.type !== "ob-oncall-board")) throw new Error("This is not a shared unit board.");
+  let layoutChanged = false;
+  if (Array.isArray(data.units) && data.units.length) {
+    for (const iu of normLayout(data.units)) {
+      const mine = unitById(iu.id);
+      if (!mine) { layout.push(iu); layoutChanged = true; }
+      else for (const r of iu.rooms) if (mine.rooms.indexOf(r) < 0) { mine.rooms.push(r); layoutChanged = true; }
+    }
+  }
+  const incoming = migratePatients(data.patients || {});
+  const initOf = p => String((p && p.initials) || "").trim().toUpperCase();
+  const have = new Set();
+  Object.keys(state.patients).forEach(k => { const i = initOf(state.patients[k]); if (i) have.add(i); });
+  (state.unassigned || []).forEach(u => { const i = initOf(u); if (i) have.add(i); });
+  let added = 0, updated = 0, skipped = 0;
+  for (const k of Object.keys(incoming)) {
+    const inc = incoming[k];
+    if (!inc) continue;
+    const sk = splitKey(k), u = unitById(sk.unit);
+    if (!u) { skipped++; continue; }
+    const cur = state.patients[k], init = initOf(inc);
+    if (sk.room && u.rooms.indexOf(sk.room) < 0) { u.rooms.push(sk.room); layoutChanged = true; }
+    if (!cur) {
+      if (init && have.has(init)) { skipped++; continue; }
+      state.patients[k] = inc; if (init) have.add(init); added++;
+    } else if (initOf(cur) === init) {
+      if (String(inc.updated || "") >= String(cur.updated || "")) { state.patients[k] = inc; updated++; } else skipped++;
+    } else skipped++;
+  }
+  for (const up of data.unassigned || []) {
+    const i = initOf(up);
+    if (i && have.has(i)) { skipped++; continue; }
+    state.unassigned = (state.unassigned || []).concat([up]); if (i) have.add(i); added++;
+  }
+  if (layoutChanged) saveLayout();
+  state.example = false;
+  await saveState();
+  return { added: added, updated: updated, skipped: skipped };
+}
+/* Shared by links, pasted codes, board files and QR scans. Asks first; never changes the board without a yes. */
+async function importDecoded(data, say, label) {
+  const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
+  if (!board) { say("That " + label + " has no board in it."); return false; }
+  const choice = await askImportBoard(importBoardMessage(board));
+  if (!choice) { say(label.charAt(0).toUpperCase() + label.slice(1) + " not loaded. Nothing changed."); return false; }
+  try {
+    if (choice === "merge") {
+      const r = await mergePayload(board);
+      view = "occupied"; render();
+      say("Merged the board from the " + label + ": " + r.added + " added, " + r.updated + " updated, " + r.skipped + " left as they were.");
+    } else {
+      await importPayload(board); view = "occupied"; render();
+      say("Imported the board from the " + label + " onto this device.");
+    }
+  } catch (e) { say("Could not load that " + label + ". " + (e && e.message ? e.message : "")); return false; }
+  if (data && data.type === "ob-oncall-bundle" && data.log && confirm("This " + label + " also has a patient log. Open the patient log to load it?")) {
+    location.href = "index.html#log=" + encodeHashJSON(data.log);
+  }
+  return true;
+}
+function importStatusSay(t) { const status = document.getElementById("loadSharedStatus"); if (status) { status.hidden = false; status.textContent = t; } }
+async function importFromText(text, say) {
+  const QS = self.QRShare;
+  const ex = QS && QS.extractToken(text);
+  if (!ex) { say("That is not a board link or code."); return false; }
+  if (ex.kind === "part") { say("That is one part of a QR set. Use Scan board and point the camera at the other phone."); return false; }
+  let data;
+  try { data = await decodeBoardHash(ex.token); } catch (e) { say("That board link could not be read."); return false; }
+  return importDecoded(data, say, "link");
+}
+
+/* Browser-tab banner: a share link opened in Safari or a browser tab lands in that tab's own storage, not in the installed app. */
+let tabLink = "";
+function showTabBanner(link) {
+  tabLink = link;
+  const b = document.getElementById("tabBanner");
+  if (b) b.hidden = false;
+}
+function bindTabBanner() {
+  const copy = document.getElementById("tabBannerCopy"), here = document.getElementById("tabBannerHere"), st = document.getElementById("tabBannerStatus");
+  const say = t => { if (st) { st.hidden = !t; st.textContent = t || ""; } };
+  if (copy) copy.onclick = async () => say((await copyShareText(tabLink || location.href)) ? "Link copied. Open your OB OnCall app, tap Import board, and paste it." : "Could not copy. Press and hold the address bar to copy the link.");
+  if (here) here.onclick = async () => {
+    const link = tabLink || location.href;
+    const b = document.getElementById("tabBanner");
+    if (await importFromText(link, importStatusSay)) { if (b) b.hidden = true; history.replaceState(null, "", location.pathname + location.search); }
+  };
+}
+
+/* Import board (paste a link or code) */
+function openPaste() {
+  const m = document.getElementById("pasteMask"), i = document.getElementById("pasteInput"), e = document.getElementById("pasteErr");
+  if (i) i.value = "";
+  if (e) { e.hidden = true; e.textContent = ""; }
+  m.classList.add("show");
+  if (i) i.focus();
+}
+function bindPaste() {
+  const m = document.getElementById("pasteMask");
+  document.getElementById("importPasteBtn").onclick = openPaste;
+  document.getElementById("pasteCancel").onclick = () => m.classList.remove("show");
+  document.getElementById("pasteGo").onclick = async () => {
+    const txt = document.getElementById("pasteInput").value, err = document.getElementById("pasteErr");
+    const ex = self.QRShare && self.QRShare.extractToken(txt);
+    if (!ex || ex.kind === "part") {
+      err.hidden = false;
+      err.textContent = ex ? "That is one part of a QR set. Use Scan board instead." : "That is not a board link or code. Paste the whole link.";
+      return;
+    }
+    m.classList.remove("show");
+    await importFromText(txt, importStatusSay);
+  };
+}
+
+/* QR share: the same compressed token as the share link, cut into numbered codes that the scanner puts back together. */
+let qrTimer = null, qrParts = [], qrIdx = 0, qrPaused = false;
+function drawQR(canvas, text) {
+  const q = self.qrcode(0, "M");
+  q.addData(text, "Byte");
+  q.make();
+  const n = q.getModuleCount(), quiet = 4, dpr = Math.max(1, Math.min(3, window.devicePixelRatio || 1));
+  const cssMax = Math.max(220, Math.min(420, window.innerWidth - 56));
+  const scale = Math.max(3, Math.floor(cssMax * dpr / (n + quiet * 2)));
+  const size = (n + quiet * 2) * scale;
+  canvas.width = size; canvas.height = size;
+  canvas.style.width = Math.round(size / dpr) + "px"; canvas.style.height = Math.round(size / dpr) + "px";
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = "#000";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) ctx.fillRect((c + quiet) * scale, (r + quiet) * scale, scale, scale);
+}
+function showQrPart(i) {
+  qrIdx = (i + qrParts.length) % qrParts.length;
+  drawQR(document.getElementById("qrCanvas"), qrParts[qrIdx]);
+  document.getElementById("qrCount").textContent = qrParts.length > 1
+    ? "Code " + (qrIdx + 1) + " of " + qrParts.length + (qrPaused ? " (paused)" : "") + ". Keep this screen up until the other phone says it has all " + qrParts.length + "."
+    : "One code. Hold it steady in front of the other phone's camera.";
+}
+function stopQr() { clearInterval(qrTimer); qrTimer = null; }
+async function openQrShare() {
+  closeShareDialog();
+  const mask = document.getElementById("qrMask"), how = document.getElementById("qrHow");
+  document.getElementById("qrDisclaimer").textContent = SHARE_DISCLAIMER;
+  try {
+    const token = await encodeBoardHash(exportPayload());
+    qrParts = self.QRShare.splitToken(token);
+  } catch (e) {
+    qrParts = [];
+    document.getElementById("qrCount").textContent = (e && e.message) || "Could not make a QR code.";
+    mask.classList.add("show");
+    return;
+  }
+  qrPaused = false; stopQr();
+  const multi = qrParts.length > 1;
+  ["qrPrev", "qrPause", "qrNext"].forEach(id => { document.getElementById(id).hidden = !multi; });
+  document.getElementById("qrPause").textContent = "Pause";
+  if (how) how.textContent = "On the other phone open OB OnCall, go to Unit board, tap Scan board and point the camera at this screen. " +
+    (multi ? "This board needs " + qrParts.length + " codes; they change by themselves. " : "") + "Nothing is sent to a server.";
+  showQrPart(0);
+  mask.classList.add("show");
+  if (multi) qrTimer = setInterval(() => { if (!qrPaused) showQrPart(qrIdx + 1); }, 2200);
+}
+function bindQrShare() {
+  const mask = document.getElementById("qrMask");
+  document.getElementById("shareQr").onclick = openQrShare;
+  document.getElementById("qrDone").onclick = () => { stopQr(); mask.classList.remove("show"); };
+  document.getElementById("qrPrev").onclick = () => { qrPaused = true; document.getElementById("qrPause").textContent = "Resume"; showQrPart(qrIdx - 1); };
+  document.getElementById("qrNext").onclick = () => { qrPaused = true; document.getElementById("qrPause").textContent = "Resume"; showQrPart(qrIdx + 1); };
+  document.getElementById("qrPause").onclick = () => { qrPaused = !qrPaused; document.getElementById("qrPause").textContent = qrPaused ? "Resume" : "Pause"; showQrPart(qrIdx); };
+}
+
+/* QR scan: camera inside the app. BarcodeDetector where the browser has it, jsQR (bundled, works offline) everywhere else. */
+let scanStream = null, scanTimer = null;
+function stopScan() {
+  clearInterval(scanTimer); scanTimer = null;
+  if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  const v = document.getElementById("scanVideo");
+  if (v) { try { v.pause(); } catch (e) {} v.srcObject = null; }
+}
+async function openScan() {
+  const mask = document.getElementById("scanMask"), status = document.getElementById("scanStatus"), video = document.getElementById("scanVideo");
+  const work = document.getElementById("scanWork");
+  const say = t => { status.textContent = t; };
+  mask.classList.add("show");
+  say("Starting the camera\u2026");
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say("The camera is not available here. Use Import board to paste a link or code instead."); return; }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+    video.srcObject = scanStream;
+    await video.play();
+  } catch (e) { stopScan(); say("Could not open the camera. Allow camera access for OB OnCall in Settings, or use Import board to paste a link or code."); return; }
+  let detector = null;
+  try { if ("BarcodeDetector" in self) detector = new self.BarcodeDetector({ formats: ["qr_code"] }); } catch (e) { detector = null; }
+  const asm = self.QRShare.createAssembler();
+  let busy = false, done = false;
+  say("Point the camera at the QR code on the other phone.");
+  const onText = async text => {
+    if (done) return;
+    let st = asm.add(text), token = "";
+    if (!st.ok) {
+      const ex = self.QRShare.extractToken(text);
+      if (ex && ex.kind === "token") token = ex.token; else { say(st.error); return; }
+    } else if (!st.complete) { say("Got " + st.count + " of " + st.total + " codes. Keep pointing at the other phone."); return; }
+    else token = st.token;
+    done = true; stopScan(); mask.classList.remove("show");
+    let data;
+    try { data = await decodeBoardHash(token); } catch (e) { importStatusSay("That QR code could not be read."); return; }
+    await importDecoded(data, importStatusSay, "QR code");
+  };
+  scanTimer = setInterval(async () => {
+    if (busy || done || video.readyState < 2 || !video.videoWidth) return;
+    busy = true;
+    try {
+      let text = "";
+      if (detector) { const r = await detector.detect(video); if (r && r[0]) text = r[0].rawValue; }
+      else {
+        const scale = Math.min(1, 720 / Math.max(video.videoWidth, video.videoHeight));
+        work.width = Math.round(video.videoWidth * scale); work.height = Math.round(video.videoHeight * scale);
+        const ctx = work.getContext("2d", { willReadFrequently: true });
+        ctx.drawImage(video, 0, 0, work.width, work.height);
+        const img = ctx.getImageData(0, 0, work.width, work.height);
+        const code = self.jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" });
+        if (code) text = code.data;
+      }
+      if (text) await onText(text);
+    } catch (e) { /* keep scanning */ }
+    busy = false;
+  }, 160);
+}
+function bindScan() {
+  document.getElementById("scanBtn").onclick = openScan;
+  document.getElementById("scanCancel").onclick = () => { stopScan(); document.getElementById("scanMask").classList.remove("show"); };
+}
+
+/* ---------- Site picker ---------- */
+function bindSitePicker() {
+  const sel = document.getElementById("programSite");
+  if (!sel || !self.OBSites) return;
+  sel.innerHTML = self.OBSites.LIST.map(s => `<option value="${esc(s.id)}"${s.id === PROG.id ? " selected" : ""}>${esc(s.name)}</option>`).join("");
+  sel.addEventListener("change", () => { self.OBSites.setCurrent(sel.value); location.href = location.pathname; });
+}
+
+/* ---------- Add a patient from the clinician screen or the patient log (hand-off), then place on the board ---------- */
+const HANDOFF_KEY = () => NS("obonc.handoff.v1");
+let placeCtx = null;
+function readHandoff() {
+  let raw = null;
+  try { raw = localStorage.getItem(HANDOFF_KEY()); localStorage.removeItem(HANDOFF_KEY()); } catch (e) { return null; }
+  if (!raw) return null;
+  try {
+    const h = JSON.parse(raw);
+    if (!h || !h.info || Date.now() - (h.ts || 0) > 30 * 60 * 1000) return null;
+    return h;
+  } catch (e) { return null; }
+}
+function findOnBoard(initials) {
+  const init = String(initials || "").trim().toUpperCase();
+  if (!init) return null;
+  for (const k of Object.keys(state.patients || {})) { const p = state.patients[k]; if (p && String(p.initials || "").toUpperCase() === init) return k; }
+  return null;
+}
+function resolveClinic(clinic) {
+  const want = String(clinic || "").trim().toUpperCase();
+  if (!want) return null;
+  for (const u of layout) for (const r of u.rooms) {
+    if (want === (u.code + " " + r).toUpperCase() || want === (u.code + r).toUpperCase()) return keyOf(u.id, r);
+  }
+  return null;
+}
+function placeRoomOptions(unitId, keepKey) {
+  const u = unitById(unitId);
+  if (!u) return `<option value="">No room yet</option>`;
+  const opts = u.rooms.filter(r => { const k = keyOf(u.id, r); return k === keepKey || !patientAt(k); })
+    .map(r => `<option value="${esc(keyOf(u.id, r))}"${keyOf(u.id, r) === keepKey ? " selected" : ""}>${esc(r)}</option>`);
+  return (keepKey ? "" : `<option value="">No room yet (unassigned)</option>`) + opts.join("");
+}
+function openPlaceSheet(h) {
+  const info = h.info || {};
+  const existingKey = findOnBoard(info.initials);
+  const hint = existingKey || resolveClinic(info.clinic);
+  placeCtx = { handoff: h, existingKey: existingKey };
+  const mask = document.getElementById("placeMask");
+  const bits = [info.initials, info.age ? info.age + "y" : "", info.gp, info.ga,
+    provLabel({ provider: info.provider, provider_name: info.providerName, provider_clinic: info.providerClinic }),
+    info.nurse ? "RN " + info.nurse : "", String(info.ebl || "").replace(/\D/g, "") ? "EBL " + String(info.ebl).replace(/\D/g, "") : "", info.indication].filter(Boolean);
+  document.getElementById("placeQ").textContent = h.alsoLog ? "Add to Unit board and Patient log" : "Add to Unit board";
+  document.getElementById("placeSummary").textContent = bits.join(" \u00b7 ") || "No details carried over.";
+  document.getElementById("placeInitials").value = String(info.initials || "").toUpperCase();
+  const uSel = document.getElementById("placeUnit"), rSel = document.getElementById("placeRoom"), mSel = document.getElementById("placeMode");
+  uSel.innerHTML = layout.map(u => `<option value="${esc(u.id)}">${esc(u.name)}</option>`).join("");
+  const hintUnit = hint ? splitKey(hint).unit : (activeUnit !== "all" && unitById(activeUnit) ? activeUnit : (layout[0] || {}).id);
+  uSel.value = hintUnit;
+  const refill = () => {
+    const keep = existingKey && splitKey(existingKey).unit === uSel.value ? existingKey : "";
+    rSel.innerHTML = placeRoomOptions(uSel.value, keep);
+    if (!keep && hint && !existingKey && splitKey(hint).unit === uSel.value && !patientAt(hint)) rSel.value = hint;
+    const u = unitById(uSel.value), modes = modesFor(u);
+    mSel.innerHTML = modes.map(m => `<option value="${m}">${esc(optionLabel("__mode", m))}</option>`).join("");
+    mSel.value = modes.indexOf(info.mode) >= 0 ? info.mode : defaultMode(u);
+  };
+  uSel.onchange = refill;
+  if (existingKey) uSel.disabled = true; else uSel.disabled = false;
+  refill();
+  const note = document.getElementById("placeNote");
+  note.hidden = !existingKey;
+  note.textContent = existingKey ? info.initials + " is already on the board in room " + roomLabel(existingKey, true) + ". Adding updates that card, so there is no second copy." : "";
+  document.getElementById("placeCancel").onclick = () => { mask.classList.remove("show"); placeCtx = null; };
+  document.getElementById("placeGo").onclick = () => {
+    const init = document.getElementById("placeInitials").value.trim().toUpperCase();
+    if (!/^[A-Z]{2,3}\d{0,2}$/.test(init)) { note.hidden = false; note.textContent = "Enter the patient's initials (2-3 letters, with an optional number like CS2). No names."; return; }
+    const key = rSel.value;
+    const res = placeIncoming(Object.assign({}, info, { initials: init }), key, mSel.value);
+    mask.classList.remove("show");
+    let msg = "Added " + init + " to the Unit board";
+    if (h.alsoLog && key) {
+      const r = commitBoardToLog(key);
+      msg += r.ok ? " and the Patient log" : ". The log was not updated: " + r.err;
+    }
+    placeCtx = null;
+    render();
+    if (key) { const card = document.querySelector('article.card[data-room="' + CSS.escape(String(key)) + '"]'); if (card) { openCard(card); card.scrollIntoView({ block: "nearest" }); } }
+    showToast(msg);
+    void res;
+  };
+  mask.classList.add("show");
+}
+/* Put carried-over fields on the board. Existing cards are updated in place (blank fields stay as they were). */
+function placeIncoming(info, key, mode) {
+  const ts = iso(clock()), init = String(info.initials || "").toUpperCase();
+  const fresh = () => ({ initials: init, gp: "", ga: "", provider: "hospitalist", clinic: "", indication: "", mode: mode, next_step: "", next_due: null, status: "", updated: ts, fields: {} });
+  const existing = key ? patientAt(key) : null;
+  const p = existing ? JSON.parse(JSON.stringify(existing)) : fresh();
+  p.fields = p.fields || {};
+  p.initials = init;
+  if (info.age) p.age = String(info.age).replace(/\D/g, "").slice(0, 3);
+  const gpN = normalizeGp(info.gp); if (gpN) p.gp = gpN;
+  const gaN = normalizeGa(info.ga); if (gaN) p.ga = gaN;
+  if (info.provider) {
+    if (p.provider !== info.provider) { p.provider = info.provider; p.provider_name = ""; p.provider_clinic = ""; p.provider_other = false; }
+    if (info.providerName) { p.provider_name = info.providerName; p.provider_clinic = info.providerClinic || ""; p.provider_other = !rosterHas(p); }
+    else if (info.providerClinic) p.provider_clinic = info.providerClinic;
+  }
+  if (info.nurse) p.nurse = String(info.nurse).slice(0, 40);
+  const generic = { labor: 1, antepartum: 1, postpartum: 1, "unit board": 1 };
+  if (info.indication && (!p.indication || generic[String(p.indication).toLowerCase()])) p.indication = info.indication;
+  if (info.notes) { const cur = String(p.notes || "").trim(); if (cur.split("; ").indexOf(info.notes) < 0) p.notes = cur ? cur + "; " + info.notes : info.notes; }
+  const eblN = String(info.ebl == null ? "" : info.ebl).replace(/\D/g, "").slice(0, 5);
+  if (eblN) p.fields.ebl = { value: eblN, updated: ts };
+  if (key) {
+    p.mode = mode || p.mode;
+    if (p.mode !== defaultMode(unitOfKey(key))) p.modeSet = true;
+    inferAntepartum(p, key);
+  } else p.mode = mode || p.mode || "postpartum";
+  p.updated = ts;
+  if (key) {
+    state.patients[key] = p;
+    state.unassigned = (state.unassigned || []).filter(u => String(u.initials || "").toUpperCase() !== init);
+  } else {
+    state.unassigned = (state.unassigned || []).filter(u => String(u.initials || "").toUpperCase() !== init).concat([p]);
+  }
+  state.example = false;
+  saveState();
+  return p;
+}
+/* Board -> log without asking again (used when the person already chose "both"). Updates today's matching row instead of adding a second. */
+function commitBoardToLog(room) {
+  const SL = self.ShiftLog;
+  try {
+    const p = patientAt(room);
+    if (!SL || !p) return { ok: false, err: "That room is no longer on the board." };
+    const next = SL.fromBoardPatient(boardLogInfo(room, p));
+    const v = SL.validateEntry(next);
+    if (v.length) return { ok: false, err: v.join(" ") };
+    const store = SL.Store(), sh = store.current(), sk = splitKey(room), u = unitOfKey(room);
+    const match = SL.findBoardLogMatch(sh.entries, sk.room, p.initials, u && u.code);
+    if (match) store.amend(sh.id, match.n, SL.mergeBoardLogEntry(match, next)); else store.add(next);
+    return { ok: true, updated: !!match };
+  } catch (e) { return { ok: false, err: (e && e.message) || "Could not update the log." }; }
 }
 
 function updateBanner() {
@@ -1912,6 +2480,7 @@ async function init() {
   const shareLinkDone = document.getElementById("shareLinkDone");
   if (shareLinkDone) shareLinkDone.onclick = closeShareLinkPanel;
   document.getElementById("printBtn").onclick = printBoard;
+  bindSitePicker(); bindTabBanner(); bindPaste(); bindQrShare(); bindScan();
   const loadBtn = document.getElementById("loadSharedBtn");
   const loadInput = document.getElementById("loadShared");
   if (loadBtn && loadInput) {
@@ -1927,5 +2496,7 @@ async function init() {
   if (params.get("dialog") === "rooms") openRooms();
   await hashImport();
   window.addEventListener("hashchange", () => { hashImport(); });
+  const handoff = readHandoff();
+  if (handoff) openPlaceSheet(handoff);
 }
 init();

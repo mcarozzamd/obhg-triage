@@ -2,7 +2,8 @@
  * Storage is device-local (localStorage, keys prefixed 'shiftlog_'). External lookups are explicit, reviewed actions; no automatic transmission. */
 (function (root) {
   'use strict';
-  const PREFIX = 'shiftlog_';
+  // Per-site storage prefix (sites.js); the first site keeps the original 'shiftlog_' keys so nothing saved earlier moves.
+  const PREFIX = root.OBSites ? root.OBSites.ns('shiftlog_') : 'shiftlog_';
   const FLOW_TEXT = typeof module !== 'undefined' && module.exports ? require('./flowplans.js') : root.FlowPlanText || {};
   const K_PROFILE = PREFIX + 'profile', K_LOGS = PREFIX + 'logs';
   const RETAIN_DEFAULT = 30;
@@ -628,7 +629,16 @@
     const mode = String(info.mode || '').toLowerCase();
     const diagnosis = String(info.indication || info.status || MODE_DIAGNOSIS[mode] || 'Unit board').trim();
     const bits = [];
-    if (String(info.provider || '').trim()) bits.push(String(info.provider).trim());
+    const prov = String(info.provider || '').trim();
+    const clean = t => String(t || '').replace(/[()]/g, ' ').replace(/\s+/g, ' ').trim();
+    const pName = clean(info.providerName), pClinic = clean(info.providerClinic);
+    if (prov) {
+      const who = /^private$/i.test(prov) ? [pClinic, pName].filter(Boolean).join(' \u2014 ') : pName.replace(/,\s*CNM$/i, '');
+      bits.push(who ? prov + ' (' + who + ')' : prov);
+    }
+    if (clean(info.nurse)) bits.push('RN (' + clean(info.nurse) + ')');
+    const eblN = String(info.ebl == null ? '' : info.ebl).replace(/\D/g, '');
+    if (eblN) bits.push('EBL ' + eblN);
     if (String(info.notes || '').trim()) bits.push(String(info.notes).trim());
     let plan = bits.join('. ');
     if (plan.length > PLAN_LIMIT) plan = plan.slice(0, PLAN_LIMIT - 3).replace(/\s+\S*$/, '').replace(/[;,.\s]+$/, '') + '...';
@@ -636,6 +646,43 @@
     if (ga && !/^\d{1,2}w(\d)?d?$|^\d{1,2}w\dd$|^\d{1,2}$/i.test(ga)) ga = '';
     const age = (info.age == null || info.age === '') ? '' : String(info.age).trim();
     return { initials, age, ga, gp: String(info.gp || '').trim(), clinic, diagnosis, disposition: MODE_DISPOSITION[mode] || 'Observation', plan, icd: '', cpt: '', charges: '', card: '' };
+  }
+  // Inverse of fromBoardPatient: map a log entry onto unit-board patient fields (provider and private physician come back out of the Plan text).
+  const GENERIC_DX = { labor: 1, antepartum: 1, postpartum: 1, 'unit board': 1 };
+  const DISPOSITION_MODE = { 'Admitted L&D': 'labor', 'Admitted antepartum': 'antepartum', 'Admitted postpartum': 'postpartum' };
+  // The Plan text starts with: provider (who). RN (name). EBL n. then notes. Reads those back out.
+  function providerFromPlan(plan) {
+    let t = String(plan || '').trim();
+    const out = { provider: '', providerName: '', providerClinic: '', nurse: '', ebl: '', rest: '' };
+    const m = t.match(/^(hospitalist|CNM|private)(?:\s*\(([^)]*)\))?(?:\.\s*|\s*$)/i);
+    if (m) {
+      const key = m[1].toLowerCase(); out.provider = key === 'cnm' ? 'CNM' : key;
+      const who = String(m[2] || '').trim();
+      if (key === 'private') { const parts = who.split(/\s+\u2014\s+/); if (parts.length > 1) { out.providerClinic = parts[0].trim(); out.providerName = parts.slice(1).join(' \u2014 ').trim(); } else out.providerName = who; }
+      else out.providerName = key === 'cnm' && who && !/,\s*CNM$/i.test(who) ? who + ', CNM' : who;
+      t = t.slice(m[0].length).trim();
+    }
+    const rn = t.match(/^RN\s*\(([^)]*)\)(?:\.\s*|\s*$)/);
+    if (rn) { out.nurse = rn[1].trim(); t = t.slice(rn[0].length).trim(); }
+    const eb = t.match(/^EBL\s+(\d{1,5})(?:\.\s*|\s*$)/);
+    if (eb) { out.ebl = eb[1]; t = t.slice(eb[0].length).trim(); }
+    out.rest = t; return out;
+  }
+  function toBoardPatient(entry) {
+    entry = entry || {};
+    const pv = providerFromPlan(entry.plan);
+    const dx = String(entry.diagnosis || '').trim();
+    return {
+      initials: String(entry.initials || '').trim().toUpperCase(),
+      age: entry.age == null ? '' : String(entry.age).trim(),
+      gp: normalizeGP(entry.gp),
+      ga: String(entry.ga || '').replace(/\s+/g, ''),
+      mode: DISPOSITION_MODE[String(entry.disposition || '')] || '',
+      indication: GENERIC_DX[dx.toLowerCase()] ? '' : dx,
+      provider: pv.provider, providerName: pv.providerName, providerClinic: pv.providerClinic, nurse: pv.nurse, ebl: pv.ebl,
+      notes: pv.rest.replace(/\.\.\.$/, '').trim(),
+      clinic: String(entry.clinic || '').trim()
+    };
   }
   // Today's log match: same initials + clinic (unit code + room), not voided.
   function findBoardLogMatch(entries, room, initials, unitCode) {
@@ -659,6 +706,6 @@
     return out;
   }
 
-  const api = { logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
+  const api = { toBoardPatient, providerFromPlan, logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ShiftLog = api;
 })(typeof self !== 'undefined' ? self : this);
