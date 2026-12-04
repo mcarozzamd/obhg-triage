@@ -12,3 +12,8 @@ Cards (content only, in `js/content.js`): 03 post-cesarean nausea (FORMULARY), 0
 
 Tests: `npm test` (node), `tests/dea29_browser.js` (new), and the older `*_browser.js` files run with
 `NODE_OPTIONS="--require ./tests/_standalone_preload.cjs"` (they run as the installed app).
+
+## Follow-ups (not done in this build)
+- Trauma flow PDF/PNG (`build/build_ANT_TRAUMA_FLOW_2026-11-13.py`, `build/ANT-TRAUMA_FLOW_*`): on its next rebuild, apply the same 22 0/7 change
+  (viability cutoff "22 0/7 wk (local policy)"; viable ≥22 0/7, previable <22 0/7). Not rebuilt now.
+- Waiting on Michael: cerclage wording at exactly 24 0/7 (ANT-03), and removal of the 1-hour observation line (ANT-04 checklist).

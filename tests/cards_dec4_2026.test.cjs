@@ -28,6 +28,10 @@ test('trauma: viable gestation starts at 22 0/7 (local policy); 4 h from injury;
   assert.match(t.html, /fibrinogen &lt;200 mg\/dL/);
   assert.match(t.text, /≥22 0\/7 wk, local policy/);
   assert.doesNotMatch(both(t), /\bat least 4–6 h\b/);
+  assert.match(t.html, /Previable \(&lt;22 0\/7 wk, local policy\)/);
+  const fd = get('FD-ANT-TRAUMA');
+  assert.equal((fd.html.match(/Viability cutoff: 22 0\/7 wk \(local policy\)\./g) || []).length, 2);
+  assert.doesNotMatch(both(t) + both(fd), /22–24 wk/);
 });
 
 test('chronic HTN discharge checklist: at least 4 h observation, home BP numbers, delivery plan; no 1-hour observation line', () => {
@@ -53,6 +57,8 @@ test('severe BP: magnesium goes in with the first antihypertensive; bottom line 
   assert.match(h.html, /<strong>Do not delay magnesium\.<\/strong> Once severe-range BP is confirmed \(≥160 systolic or ≥110 diastolic on recheck within 15 min\)/);
   assert.match(h.html, /does <strong>not<\/strong> cancel the magnesium decision/);
   assert.match(h.html, /nifedipine IR: 10 → 20 → 20 mg q20 min, then labetalol 20 mg IV \+ emergency consult/);
+  assert.match(h.html, /Start magnesium sulfate with the first antihypertensive once severe-range BP is confirmed in preeclampsia; BP improvement does not cancel it\./);
+  assert.doesNotMatch(both(h), /Magnesium for seizure prophylaxis when severe features are present/);
   assert.match(h.html, /Severe BP \+ preeclampsia: antihypertensive and magnesium go in together, not in sequence\./);
   // formulary ladder the new line points to is unchanged
   assert.match(get('FORMULARY').html, /Nifedipine IR PO<\/strong> \(Box 1\): 10 mg → recheck 20 min → 20 mg → 20 min → 20 mg/);

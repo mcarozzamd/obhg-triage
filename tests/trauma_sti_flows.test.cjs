@@ -75,7 +75,7 @@ test('trauma flow includes every Doc node, viability per local policy, and a cue
   assert.match(t, /Gestational age/i);
   assert.match(t, /Under 20 weeks/i);
   assert.match(t, /Doppler FHT/i);
-  assert.match(t, /per local policy/i);
+  assert.match(t, /22 0\/7 wk \(local policy\)/i); // viability cutoff set 4 Dec 2026
   assert.match(t, /20 weeks to under the local viability cutoff/i);
   assert.match(t, /EFM and toco for at least 4 hours/i);
   assert.match(t, /extended-monitoring criterion/i);
