@@ -5,7 +5,7 @@ const fs=require('fs');
 const path=require('path');
 const BASE=(process.env.BASE||'http://127.0.0.1:8899/').replace(/\/?$/,'/');
 const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/ld-board/app-preview';
-const CACHE=process.env.CACHE||'v57-2026-12-04-sites-qr';
+const CACHE=process.env.CACHE||'v58-2026-12-05-miso';
 const DISCLAIMER='only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop';
 fs.mkdirSync(SHOTS,{recursive:true});
 

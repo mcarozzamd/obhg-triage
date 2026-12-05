@@ -86,6 +86,21 @@ test('unplaceable or failed Cook balloon: next ripening step, 4 h after last mis
   assert.match(r.html, /Balloon won't go\? Ripen another way: misoprostol, or oxytocin 4 h after the last dose\./);
 });
 
+test('LND-03 misoprostol: oral and vaginal regimens, buccal as local practice, sublingual not recommended, scar contraindication, 4 h to oxytocin any route (CPG 9, 5 Dec 2026)', () => {
+  const r = get('LND-03');
+  assert.match(r.html, /Misoprostol: oral or vaginal route is recommended\. Contraindicated after cesarean or major uterine surgery\./);
+  assert.match(r.html, /<strong>Vaginal:<\/strong> 25 mcg every 3–6 hours\./);
+  assert.match(r.html, /<strong>Oral:<\/strong> 20–25 mcg every 2 hours, or 50–100 mcg every 4 hours; give a fixed dose, do not titrate\. Higher oral doses were associated with more tachysystole\./);
+  assert.match(r.html, /<strong>Buccal \(local practice, not ACOG Clinical Practice Guideline No\. 9\):<\/strong> 25 mcg every 3–6 hours\./);
+  assert.match(r.html, /<strong>Sublingual is not recommended<\/strong> \(tachysystole\)\. Do not start with 50 mcg on a grand-multiparous uterus\./);
+  assert.match(r.html, /Start oxytocin no sooner than 4 hours after the last misoprostol dose, any route \(house practice, carried over from ACOG Practice Bulletin No\. 107\)\./);
+  assert.doesNotMatch(r.html, /Misoprostol typical vaginal dose|scarred or grand-multiparous/);
+  assert.match(r.text, /Buccal \(local practice, not ACOG Clinical Practice Guideline No\. 9\): 25 mcg every 3–6 hours/);
+  // item 12 failed-balloon lines are merged, not overwritten
+  assert.match(r.html, /Balloon can't be placed or falls out early/);
+  assert.ok(r.html.indexOf('Start oxytocin no sooner than 4 hours') < r.html.indexOf("Balloon can't be placed"));
+});
+
 test('no names, branding, draft stamps or site codes on the edited cards', () => {
   for (const id of ['ANT-03', 'ANT-04', 'ANT-TRAUMA', 'LND-03', 'ANT-10']) assert.doesNotMatch(both(get(id)), banned, id);
   assert.doesNotMatch(both(get('FORMULARY')), /\b(Dean|Doc|Mike|Michael|reviewed by|DRAFT|OBHG)\b/);
