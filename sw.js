@@ -1,3 +1,4 @@
+// v60 (6 Dec 2026, staging, local only): Service worker navigation cache keys board.html separately, the same way nurse.html already was, so opening the Unit board no longer overwrites the cached start page. Offline fallback to index.html stays the start page. No clinical content changed.
 // v59 (6 Dec 2026, staging, local only): Import board gains "Fill empty rooms only" (default) with a preview of fills, kept rooms and conflicts; Replace whole board and Cancel kept; a 24-hour on-device discharge list so a discharged patient is not restored by an import. Applies to QR scan, pasted link or code, board file and one-tap link. QR encoding unchanged; no clinical content changed.
 // v58 (5 Dec 2026): LND-03 cervical ripening misoprostol update per ACOG Clinical Practice Guideline No. 9 (oral and vaginal regimens, buccal as local practice, sublingual not recommended, scar contraindication, 4 h to oxytocin any route).
 // OB OnCall service worker. v57 (4 Dec 2026): add patients to the Unit board and/or Patient log from the clinician screen; Patient log to Unit board; sites with per-site rosters and separate data; provider pick lists; nurse, G/P and EBL fields; fuller dictation; QR share and scan, Import board, and a browser-tab banner. Previous: v56 (1 Dec 2026): Discharge button on each unit-board patient card (confirm, then remove that patient only). Previous: v55 (1 Dec 2026): unit-board add form gains a GA field; dictation parses weeks.days EGA (EGA 40.1, 36.2; days 0-6). Previous: v54 (1 Dec 2026): share a board as a tappable import link (not a raw JSON file). Previous: v53 (1 Dec 2026): unit board UX — empty-room search, N248/S220 dictation, Back to rooms, Add to patient log prompt. Previous: v48 (30 Nov 2026): live — the L&D board becomes a Unit board: L&D, antepartum and postpartum units with unit tabs, room search, compact empty rooms, a Rooms & units editor (ranges or single rooms, saved on this device), presets (Demo 101-110; Large unit L&D 1-20 plus AP/PP 1-93) and ?unit=<preset> links; old board data migrates into the L&D unit; readable PDF share and print; #board= / #log= / #bundle= links; Load shared log; Charges column; stale flag 8 h; initials may carry a 1-2 digit suffix (CS2). Previous: v47 (27 Nov 2026): live — five guideline-card updates: discordant syphilis serology and confirmatory treponemal testing; arrest-of-dilation checklist (guideline names in place of card codes); delivery timing and surveillance for maternal age 35 and up; late-preterm antenatal corticosteroids (pregestational diabetes is shared decision only); UTI consensus wording and sources. Previous: v46 (27 Nov 2026): live — GLP-1 medicines in pregnancy and lactation (ACOG Practice Advisory, October 2026); cerclage additions from ACOG Clinical Practice Guideline 12; cesarean antibiotic prophylaxis (ACOG Practice Bulletin 199, C/SOAP, and Freret JAMA 2026); syphilis at delivery (ACOG Practice Advisory 2024, reaffirmed October 2025); substance use screening at delivery (SMFM Special Statement 2026). Previous: v45 (20 Nov 2026): live — postpartum VTE prophylaxis tree (BMI ≥35, postpartum prophylactic UFH 5,000 units SC q12h) plus the queued L&D board and OB OnCall rebrand. Previous: v43 (19 Nov 2026): de-branded (institution names removed). Previous: v42 (19 Nov 2026): adds the on-device L&D labor board (board.html; site-configured rooms and checklist; IndexedDB; Share and Load shared board). Previous: v41 (19 Nov 2026): local staging of guideline queue (late-preterm ACS limits, arrest-of-dilation box, cerclage additions, chronic HTN discharge checklist, post-cesarean antiemetic ladder, syphilis discordant serology, UTI CC4 re-verify, trauma ≥4 h monitoring). (originally staged only.) Previous: v40 (16 Nov 2026): substance use in pregnancy card and algorithm: stimulant toxicity now lorazepam first-line, nifedipine or hydralazine for severe-range BP, no beta-blockers including labetalol. Previous: v39 (15 Nov 2026): section jump boxes on the substance use and UTI cards (instant jump, ↑ Sections back link); UTI and substance use algorithm titles shortened.
@@ -18,7 +19,7 @@
 // v24 (11 Nov 2026): precaches the plain-name diagram images the app shows; original diagram files are cached on first use.
 // Only deletes caches with its own prefix. Cache-first assets, network-first navigation. No network calls carry user input.
 const PREFIX = 'obhg-triage-';
-const CACHE = PREFIX + 'v59-2026-12-06-fillempty';
+const CACHE = PREFIX + 'v60-2026-12-06-swnav';
 const ASSETS = [
   './',
   './index.html',
@@ -92,8 +93,12 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   // HTML navigations: network-first so a new deploy is seen; falls back to cache offline.
   if (e.request.mode === 'navigate') {
-    // The nurse page is cached under its own key so it never replaces the cached physician index.html.
-    const page = new URL(e.request.url).pathname.endsWith('/nurse.html') ? './nurse.html' : './index.html';
+    // Each HTML page is cached under its own key so a visit to the Unit board or Nurse
+    // section never overwrites the cached start page (used for offline fallback).
+    const path = new URL(e.request.url).pathname;
+    const page = path.endsWith('/nurse.html') ? './nurse.html'
+      : path.endsWith('/board.html') ? './board.html'
+      : './index.html';
     e.respondWith(fetch(e.request).then(resp => { const copy = resp.clone(); caches.open(CACHE).then(c => c.put(page, copy)); return resp; })
       .catch(() => caches.open(CACHE).then(c => c.match(page))));
     return;
