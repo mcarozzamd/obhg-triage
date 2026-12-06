@@ -146,10 +146,11 @@
     <div class="confirm-box">
       <h2 id="importBoardQ">Import this board?</h2>
       <p id="importBoardText"></p>
-      <div class="actions">
-        <button type="button" class="yes" id="importBoardYes">Yes</button>
-        <button type="button" class="yes merge" id="importBoardMerge" hidden>Merge into this board</button>
-        <button type="button" class="no" id="importBoardNo">Not now</button>
+      <div id="importBoardPreview" class="imp-preview" aria-live="polite"></div>
+      <div class="actions share-actions">
+        <button type="button" class="yes fill" id="importBoardFill">Fill empty rooms only</button>
+        <button type="button" class="no replace" id="importBoardYes">Replace whole board</button>
+        <button type="button" class="no" id="importBoardNo">Cancel</button>
       </div>
     </div>
   </div>
@@ -257,6 +258,7 @@
 <script src="js/vendor/qrcode-generator.min.js"></script>
 <script src="js/vendor/jsqr.min.js"></script>
 <script src="js/qr-share.js"></script>
+<script src="js/fill-empty.js"></script>
 <script src="js/ld-board-sites.js"></script>
 <script src="js/ld-board.js"></script>
 </body>

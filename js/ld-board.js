@@ -1,6 +1,7 @@
 /* Unit board (L&D, antepartum, postpartum): patient data in local IndexedDB only; room layout in localStorage; share is user-initiated. */
 
 const SITES = self.LD_BOARD_SITES;
+const FE = self.FillEmpty; // js/fill-empty.js: Fill empty rooms only planner and the 24-hour discharge list
 const EXAMPLES = self.LD_BOARD_EXAMPLES;
 const CHECKOUT_TIMES = ["21:00", "02:00"];
 const STALE_H = 8; // 30 Nov 2026: stale after 8 hours (was 3)
@@ -220,7 +221,7 @@ let activeUnit = (function () {
 })();
 
 function emptyState() {
-  return { site: siteId, schema: 2, savedAt: null, example: false, asOf: null, patients: {}, unassigned: [] };
+  return { site: siteId, schema: 2, savedAt: null, example: false, asOf: null, patients: {}, unassigned: [], discharged: [] };
 }
 function realNow() { return new Date(); }
 function clock() { return (state.example && state.asOf) ? new Date(state.asOf) : realNow(); }
@@ -359,6 +360,7 @@ function applyLoaded(s) {
   state.patients = migratePatients(state.patients || {});
   state.schema = 2;
   state.unassigned = state.unassigned || [];
+  state.discharged = FE ? FE.pruneDischarged(state.discharged, iso(realNow())) : [];
   sweepOrphans();
   return "loaded";
 }
@@ -766,6 +768,7 @@ function applyParsed(parsed) {
   }
   inferAntepartum(p, room);
   p.updated = ts;
+  forgetDischarge(p.initials);
   state.patients[room] = p;
   if (p.initials) {
     state.unassigned = (state.unassigned || []).filter(u => (u.initials || "").toUpperCase() !== p.initials.toUpperCase());
@@ -1261,6 +1264,7 @@ function addPatientToRoom(room, initials, mode, ga, gp, extra) {
   p.fields = p.fields || {};
   const eblN = String(extra.ebl || "").replace(/\D/g, "").slice(0, 5);
   if (eblN && p.mode === "postpartum") p.fields.ebl = { value: eblN, updated: ts };
+  forgetDischarge(init);
   state.patients[String(room)] = p;
   state.unassigned = (state.unassigned || []).filter(u => (u.initials || "").toUpperCase() !== init);
   state.example = false;
@@ -1310,6 +1314,14 @@ function showToast(msg) {
   clearTimeout(showToast._t);
   showToast._t = setTimeout(hideToast, 2500);
 }
+/* 24-hour on-device discharge list (never shared): a later "Fill empty rooms only" import does not bring a discharged patient back. */
+function rememberDischarge(key, initials) {
+  if (!FE) return;
+  state.discharged = FE.recordDischarge(state.discharged, key, initials, iso(realNow()));
+}
+function forgetDischarge(initials) {
+  if (FE && state.discharged && state.discharged.length) state.discharged = FE.clearDischargedFor(state.discharged, initials);
+}
 async function requestDischarge(room, unIdx) {
   let initials = "";
   if (room) {
@@ -1322,6 +1334,7 @@ async function requestDischarge(room, unIdx) {
     initials = p.initials || "";
   }
   if (!(await askDischarge(initials, room || ""))) return;
+  rememberDischarge(room || "", initials);
   if (room) {
     if (!patientAt(room)) return;
     delete state.patients[String(room)];
@@ -1356,18 +1369,28 @@ function exportPayload() {
 function boardFileName() {
   return "unit-board-" + siteId + "-" + (new Date().toISOString().slice(0,10)) + ".json";
 }
+/* Replace whole board: the discharge list stays, except for patients the incoming board puts back on purpose. */
+function keptDischarged(list, board) {
+  if (!FE) return [];
+  const back = new Set();
+  Object.keys((board && board.patients) || {}).forEach(k => { const i = FE.initOf(board.patients[k]); if (i) back.add(i); });
+  ((board && board.unassigned) || []).forEach(u => { const i = FE.initOf(u); if (i) back.add(i); });
+  return FE.pruneDischarged(list, iso(realNow())).filter(d => !back.has(d.initials));
+}
 function importPayload(data) {
   if (data && data.type === "ob-oncall-bundle") data = data.board;
   if (!data || (data.type !== "obhg-ld-board" && data.type !== "ob-oncall-board")) throw new Error("This file is not a shared unit board.");
   // A shared file from a newer board carries its room layout; older files (bare room numbers) go into L&D.
   if (Array.isArray(data.units) && data.units.length) { layout = normLayout(data.units); saveLayout(); }
+  const prevDischarged = state.discharged || [];
   state = Object.assign(emptyState(), {
     site: siteId,
     savedAt: data.savedAt || iso(realNow()),
     example: !!data.example,
     asOf: data.asOf || null,
     patients: migratePatients(data.patients || {}),
-    unassigned: data.unassigned || []
+    unassigned: data.unassigned || [],
+    discharged: keptDischarged(prevDischarged, data)
   });
   // A keyed room ("ld:236") whose unit exists here but whose room is not on this layout is added, not dropped.
   let added = false;
@@ -1777,32 +1800,60 @@ function encodeHashJSON(obj) {
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-function importBoardMessage(board) {
-  const n = board && board.patients ? Object.keys(board.patients).filter(k => board.patients[k]).length : 0;
-  const un = board && Array.isArray(board.unassigned) ? board.unassigned.length : 0;
-  return n + " patient" + (n === 1 ? "" : "s") + (un ? " and " + un + " unassigned" : "") +
-    " will replace the board on this device" + (Array.isArray(board.units) && board.units.length ? ", with the link's room layout" : "") +
-    ". Data stays on this device; nothing is sent to a server." + importSiteNote(board);
+/* Import prompt (QR scan, pasted link or code, board file, one-tap link). Default: Fill empty rooms only. */
+function importBoardMessage(board, plan) {
+  const sitePart = importSiteNote(board);
+  return plan.summary + "." + sitePart + " Data stays on this device; nothing is sent to a server.";
 }
-function askImportBoard(message) {
+function importPreviewRows(title, items, cls) {
+  const wrap = document.createElement("div");
+  wrap.className = "imp-sec " + cls;
+  const h = document.createElement("h3");
+  h.textContent = title + " (" + items.length + ")";
+  wrap.appendChild(h);
+  const ul = document.createElement("ul");
+  items.forEach(t => { const li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+  wrap.appendChild(ul);
+  return wrap;
+}
+function askImportBoard(board, plan) {
   return new Promise(resolve => {
     const mask = document.getElementById("importBoardMask");
     const text = document.getElementById("importBoardText");
+    const box = document.getElementById("importBoardPreview");
+    const nIn = board && board.patients ? Object.keys(board.patients).filter(k => board.patients[k]).length : 0;
+    const unIn = board && Array.isArray(board.unassigned) ? board.unassigned.length : 0;
     const has = boardHasPatients();
-    if (!mask) { resolve(confirm(message) ? "replace" : false); return; }
-    if (text) text.textContent = message + (has ? " This device already has " + boardPatientCount() + " patient" + (boardPatientCount() === 1 ? "" : "s") +
-      " on the board. Replace removes them. Merge keeps them and adds the incoming patients to empty rooms." : "");
+    const nothing = plan.fill.length === 0 && plan.unassignedAdded.length === 0;
+    if (!mask || !box) { resolve(confirm(plan.summary + ". Replace the whole board instead? Cancel keeps this board as it is.") ? "replace" : false); return; }
+    if (text) text.textContent = importBoardMessage(board, plan);
+    box.textContent = "";
+    if (plan.fill.length) box.appendChild(importPreviewRows("Will fill", plan.fill.map(f => f.room + " \u00b7 " + (f.initials || "patient")), "fills"));
+    if (plan.keep.length) box.appendChild(importPreviewRows("Kept as they are", plan.keep.map(k => k.room + " \u00b7 " + (k.initials || "patient")), "keeps"));
+    if (plan.conflicts.length) box.appendChild(importPreviewRows("Conflicts (not copied; fix by hand if needed)", plan.conflicts.map(c => c.text), "conflicts"));
+    if (plan.unassignedAdded.length) {
+      const n = plan.unassignedAdded.length;
+      const p = document.createElement("p"); p.className = "imp-note";
+      p.textContent = n + " patient" + (n === 1 ? "" : "s") + " without a room will also be added.";
+      box.appendChild(p);
+    }
+    if (nothing) {
+      const p = document.createElement("p"); p.className = "imp-note";
+      p.textContent = "Nothing new to fill: every incoming room is already filled here, or is a conflict.";
+      box.appendChild(p);
+    }
+    const rn = document.createElement("p"); rn.className = "imp-note";
+    rn.textContent = "Replace whole board loads all " + nIn + " patient" + (nIn === 1 ? "" : "s") + (unIn ? " and " + unIn + " unassigned" : "") +
+      " from the incoming board with its room layout" + (has ? " and removes the " + boardPatientCount() + " on this device" : "") + ".";
+    box.appendChild(rn);
     const q = document.getElementById("importBoardQ");
     if (q) q.textContent = "Import this board?";
-    const yes = document.getElementById("importBoardYes"), merge = document.getElementById("importBoardMerge");
-    if (yes) yes.textContent = has ? "Replace this board" : "Yes";
-    if (merge) merge.hidden = !has;
-    const done = v => {
-      mask.classList.remove("show");
-      resolve(v);
-    };
-    yes.onclick = () => done("replace");
-    if (merge) merge.onclick = () => done("merge");
+    const fill = document.getElementById("importBoardFill"), rep = document.getElementById("importBoardYes");
+    fill.textContent = "Fill empty rooms only";
+    rep.textContent = "Replace whole board";
+    const done = v => { mask.classList.remove("show"); resolve(v); };
+    fill.onclick = () => done("fill");
+    rep.onclick = () => done("replace");
     document.getElementById("importBoardNo").onclick = () => done(false);
     mask.classList.add("show");
   });
@@ -2065,65 +2116,68 @@ function importSiteNote(board) {
   if (!sid || sid === PROG.id) return "";
   const other = self.OBSites && self.OBSites.byId(sid);
   return " Different site: this board is from " + (other ? other.name : "another site (" + sid + ")") + ", but this device is set to " + PROG.name +
-    ". It would go into " + PROG.name + "'s board. If that is wrong, tap Not now and change the Site at the top first.";
+    ". It would go into " + PROG.name + "'s board. If that is wrong, tap Cancel and change the Site at the top first.";
 }
-/* Merge keeps what is on this board: incoming patients go into empty rooms; a patient with the same initials is updated only if the
-   incoming copy is newer; anyone already on the board in another room, or a room held by someone else, is left alone. */
-async function mergePayload(data) {
-  if (data && data.type === "ob-oncall-bundle") data = data.board;
-  if (!data || (data.type !== "obhg-ld-board" && data.type !== "ob-oncall-board")) throw new Error("This is not a shared unit board.");
+/* Fill empty rooms only: the plan comes from js/fill-empty.js. A room that already holds a patient is never touched
+   (same initials or not); a patient already on this board in another room, or discharged here in the last 24 hours, is not copied. */
+function importRoomLabel(board, key) {
+  const sk = splitKey(key), u = unitById(sk.unit);
+  if (u) return roomLabel(key, true);
+  const iu = (Array.isArray(board && board.units) ? normLayout(board.units) : []).find(x => x.id === sk.unit);
+  return (iu && iu.code ? iu.code + " " : (sk.unit ? sk.unit.toUpperCase() + " " : "")) + sk.room;
+}
+function planImport(board) {
+  const sample = !!state.example; // demo patients are not real placements
+  const incoming = { patients: migratePatients((board && board.patients) || {}, true), unassigned: (board && board.unassigned) || [] };
+  const incUnits = Array.isArray(board && board.units) ? normLayout(board.units) : [];
+  const local = { patients: sample ? {} : state.patients, unassigned: sample ? [] : (state.unassigned || []),
+    discharged: FE.pruneDischarged(state.discharged, iso(realNow())) };
+  return FE.planFillEmpty(local, incoming, {
+    label: k => importRoomLabel(board, k),
+    canPlace: k => { const id = splitKey(k).unit; return !!unitById(id) || incUnits.some(x => x.id === id); }
+  });
+}
+async function fillEmptyPayload(board, plan) {
+  const incUnits = Array.isArray(board && board.units) ? normLayout(board.units) : [];
   let layoutChanged = false;
-  if (Array.isArray(data.units) && data.units.length) {
-    for (const iu of normLayout(data.units)) {
-      const mine = unitById(iu.id);
-      if (!mine) { layout.push(iu); layoutChanged = true; }
-      else for (const r of iu.rooms) if (mine.rooms.indexOf(r) < 0) { mine.rooms.push(r); layoutChanged = true; }
-    }
-  }
-  const incoming = migratePatients(data.patients || {});
-  const initOf = p => String((p && p.initials) || "").trim().toUpperCase();
-  const have = new Set();
-  Object.keys(state.patients).forEach(k => { const i = initOf(state.patients[k]); if (i) have.add(i); });
-  (state.unassigned || []).forEach(u => { const i = initOf(u); if (i) have.add(i); });
-  let added = 0, updated = 0, skipped = 0;
-  for (const k of Object.keys(incoming)) {
-    const inc = incoming[k];
-    if (!inc) continue;
-    const sk = splitKey(k), u = unitById(sk.unit);
-    if (!u) { skipped++; continue; }
-    const cur = state.patients[k], init = initOf(inc);
+  if (state.example) { state.patients = {}; state.unassigned = []; }
+  for (const f of plan.fill) {
+    const sk = splitKey(f.key);
+    let u = unitById(sk.unit);
+    if (!u) { const iu = incUnits.find(x => x.id === sk.unit); if (!iu) continue; layout.push(iu); u = iu; layoutChanged = true; }
     if (sk.room && u.rooms.indexOf(sk.room) < 0) { u.rooms.push(sk.room); layoutChanged = true; }
-    if (!cur) {
-      if (init && have.has(init)) { skipped++; continue; }
-      state.patients[k] = inc; if (init) have.add(init); added++;
-    } else if (initOf(cur) === init) {
-      if (String(inc.updated || "") >= String(cur.updated || "")) { state.patients[k] = inc; updated++; } else skipped++;
-    } else skipped++;
+    forgetDischarge(f.initials);
   }
-  for (const up of data.unassigned || []) {
-    const i = initOf(up);
-    if (i && have.has(i)) { skipped++; continue; }
-    state.unassigned = (state.unassigned || []).concat([up]); if (i) have.add(i); added++;
-  }
-  if (layoutChanged) saveLayout();
+  plan.unassignedAdded.forEach(u => forgetDischarge(FE.initOf(u)));
+  const next = FE.applyFillEmpty(state, plan);
+  state.patients = next.patients;
+  state.unassigned = next.unassigned;
+  state.discharged = FE.pruneDischarged(state.discharged, iso(realNow()));
   state.example = false;
+  if (layoutChanged) saveLayout();
   await saveState();
-  return { added: added, updated: updated, skipped: skipped };
+  return { filled: plan.fill.length + plan.unassignedAdded.length };
 }
 /* Shared by links, pasted codes, board files and QR scans. Asks first; never changes the board without a yes. */
 async function importDecoded(data, say, label) {
   const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
   if (!board) { say("That " + label + " has no board in it."); return false; }
-  const choice = await askImportBoard(importBoardMessage(board));
+  if (board.type !== "obhg-ld-board" && board.type !== "ob-oncall-board") { say("Could not load that " + label + ". This " + label + " is not a shared unit board."); return false; }
+  const plan = planImport(board);
+  const choice = await askImportBoard(board, plan);
   if (!choice) { say(label.charAt(0).toUpperCase() + label.slice(1) + " not loaded. Nothing changed."); return false; }
   try {
-    if (choice === "merge") {
-      const r = await mergePayload(board);
+    if (choice === "fill" && plan.fill.length === 0 && plan.unassignedAdded.length === 0) {
+      say("Nothing new to fill from the " + label + ". Nothing changed." + (plan.conflicts.length ? " " + plan.conflicts.length + " conflict" + (plan.conflicts.length === 1 ? "" : "s") + " not copied." : ""));
+    } else if (choice === "fill") {
+      const r = await fillEmptyPayload(board, plan);
       view = "occupied"; render();
-      say("Merged the board from the " + label + ": " + r.added + " added, " + r.updated + " updated, " + r.skipped + " left as they were.");
+      const cx = plan.conflicts.length;
+      say("Filled " + r.filled + " empty room" + (r.filled === 1 ? "" : "s") + " from the " + label + "; kept " + plan.keep.length + " filled room" + (plan.keep.length === 1 ? "" : "s") + " as they were" +
+        (cx ? "; " + cx + " conflict" + (cx === 1 ? "" : "s") + " not copied (" + plan.conflicts.slice(0, 4).map(c => c.room).join(", ") + (cx > 4 ? ", \u2026" : "") + ")." : "."));
     } else {
       await importPayload(board); view = "occupied"; render();
-      say("Imported the board from the " + label + " onto this device.");
+      say("Replaced the whole board with the board from the " + label + ".");
     }
   } catch (e) { say("Could not load that " + label + ". " + (e && e.message ? e.message : "")); return false; }
   if (data && data.type === "ob-oncall-bundle" && data.log && confirm("This " + label + " also has a patient log. Open the patient log to load it?")) {
@@ -2425,6 +2479,7 @@ function placeIncoming(info, key, mode) {
     inferAntepartum(p, key);
   } else p.mode = mode || p.mode || "postpartum";
   p.updated = ts;
+  forgetDischarge(init);
   if (key) {
     state.patients[key] = p;
     state.unassigned = (state.unassigned || []).filter(u => String(u.initials || "").toUpperCase() !== init);

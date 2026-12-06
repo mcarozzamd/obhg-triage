@@ -5,7 +5,7 @@ const fs=require('fs');
 const path=require('path');
 const BASE=(process.env.BASE||'http://127.0.0.1:8899/').replace(/\/?$/,'/');
 const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/ld-board/app-preview';
-const CACHE=process.env.CACHE||'v58-2026-12-05-miso';
+const CACHE=process.env.CACHE||'v59-2026-12-06-fillempty';
 const DISCLAIMER='only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop';
 fs.mkdirSync(SHOTS,{recursive:true});
 
@@ -96,7 +96,7 @@ fs.mkdirSync(SHOTS,{recursive:true});
       await p.setInputFiles('#loadShared', exported);
       await p.waitForSelector('#importBoardMask.show');
       ok(/Import this board\?/.test(await p.locator('#importBoardQ').innerText()),'import file asks first');
-      await p.click('#importBoardYes');
+      await p.click('#importBoardFill');
       await p.waitForSelector('article.card[data-room="ld:212"]:not(.empty)',{timeout:5000});
       ok(await p.locator('article[data-room="ld:212"] .ident .name').innerText().then(t=>t.includes('AA')), 'import restores initials AA');
       if(!await p.locator('article[data-room="ld:212"].open').count()) await p.click('article[data-room="ld:212"] .card-head');

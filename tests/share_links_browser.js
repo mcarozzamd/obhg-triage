@@ -14,8 +14,8 @@ const PROFILE=JSON.stringify({name:'Test User',title:'MD',site:'My unit',retenti
   const ctx=await b.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});
   const p=await ctx.newPage(); const errs=[]; p.on('pageerror',e=>errs.push(e.message)); p.on('console',m=>{if(m.type()==='error') errs.push(m.text());});
   const dialogs=[]; let answer=true; p.on('dialog',d=>{dialogs.push(d.message()); answer?d.accept():d.dismiss();});
-  const importPrompt=async()=>{await p.waitForSelector('#importBoardMask.show'); return (await p.locator('#importBoardText').innerText())+' '+(await p.locator('#importBoardQ').innerText());};
-  const finishImport=async yes=>{const t=await importPrompt(); if(yes) await p.click('#importBoardYes'); else await p.click('#importBoardNo'); await p.waitForFunction(()=>!document.querySelector('#importBoardMask.show')); return t;};
+  const importPrompt=async()=>{await p.waitForSelector('#importBoardMask.show'); return (await p.locator('#importBoardText').innerText())+' '+(await p.locator('#importBoardPreview').innerText())+' '+(await p.locator('#importBoardQ').innerText());};
+  const finishImport=async yes=>{const t=await importPrompt(); if(yes) await p.click('#importBoardFill'); else await p.click('#importBoardNo'); await p.waitForFunction(()=>!document.querySelector('#importBoardMask.show')); return t;};
 
   // Board link (Doc's converter output, single-unit format)
   await p.goto(BASE+'board.html#board='+b64(docBoard));
@@ -35,7 +35,7 @@ const PROFILE=JSON.stringify({name:'Test User',title:'MD',site:'My unit',retenti
   await p.goto(BASE+'board.html?unit=large#board='+b64(multi));
   const m3=await finishImport(true);
   await p.waitForSelector('article.card[data-room="appp:61"]');
-  ok(/with the link's room layout/.test(m3),'multi-unit link says it brings its room layout');
+  ok(/2 empty rooms will be filled/.test(m3)&&/XA/.test(m3)&&/XB/.test(m3)&&/room layout/.test(m3),'multi-unit link previews the two rooms it fills, and Replace mentions the room layout: '+m3.replace(/\n/g,' | '));
   ok(await p.locator('#unitTabs button').count()===3 && await p.locator('article.card[data-room="ld:3"]').count()===1,'multi-unit link loads LD 3 and AP/PP 61 with tabs');
   await p.screenshot({path:path.join(SHOTS,'iphone-board-link-loaded.png')});
 

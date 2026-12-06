@@ -133,7 +133,7 @@ const STANDALONE=()=>{try{Object.defineProperty(navigator,'standalone',{get:()=>
     ok(await p.evaluate(()=>!!ShiftLog.Store().getProfile()),'switching back shows the site A log again');
     ok(errs.length===0,'log isolation page: no console errors '+errs.join('|')); await ctx.close(); }
 
-  // ---------- Import: browser-tab banner vs installed app, replace/merge, paste ----------
+  // ---------- Import: browser-tab banner vs installed app, fill-empty (default), replace, paste ----------
   { const board={type:'obhg-ld-board',version:2,schema:2,site:'large',programSite:'christus-stmichael',patients:{'ld:7':{initials:'ZZ',mode:'labor',provider:'hospitalist',gp:'1/0',ga:'38w',updated:new Date().toISOString(),fields:{}}}};
     const link=BASE+'board.html?unit=large#board='+b64(board);
     const tab=await mk({},false); await tab.p.goto(link); await tab.p.waitForSelector('#tabBanner:not([hidden])');
@@ -146,12 +146,12 @@ const STANDALONE=()=>{try{Object.defineProperty(navigator,'standalone',{get:()=>
     const app=await mk({}); await app.p.goto(BASE+'board.html?unit=large'); await app.p.waitForSelector('#board'); await app.p.click('#viewAll');
     await addRoom(app.p,'ld:5','AA','labor');
     await app.p.goto(link); await app.p.waitForSelector('#importBoardMask.show');
-    ok(await app.p.locator('#importBoardMerge').isVisible()&&/Replace/.test(await app.p.locator('#importBoardYes').innerText()),'installed app with patients: offers Replace and Merge, asks first');
+    ok(/Fill empty rooms only/.test(await app.p.locator('#importBoardFill').innerText())&&/Replace whole board/.test(await app.p.locator('#importBoardYes').innerText())&&/Cancel/.test(await app.p.locator('#importBoardNo').innerText()),'installed app with patients: offers Fill empty rooms only (default), Replace whole board and Cancel, asks first');
     await app.p.click('#importBoardNo'); await app.p.waitForFunction(()=>!document.querySelector('#importBoardMask.show'));
     ok(/AA/.test(await sub(app.p,'ld:5'))&&await app.p.locator('article.card:not(.empty)').count()===1,'declined import changes nothing');
-    await app.p.evaluate(()=>{location.hash=''}); await app.p.goto(link); await app.p.waitForSelector('#importBoardMask.show'); await app.p.click('#importBoardMerge'); await app.p.waitForFunction(()=>!document.querySelector('#importBoardMask.show'));
+    await app.p.evaluate(()=>{location.hash=''}); await app.p.goto(link); await app.p.waitForSelector('#importBoardMask.show'); await app.p.click('#importBoardFill'); await app.p.waitForFunction(()=>!document.querySelector('#importBoardMask.show'));
     await app.p.click('#viewAll').catch(()=>{}); await app.p.waitForSelector('article.card[data-room="ld:7"]:not(.empty)');
-    ok(/AA/.test(await sub(app.p,'ld:5'))&&/ZZ/.test(await sub(app.p,'ld:7')),'Merge keeps existing AA and adds ZZ');
+    ok(/AA/.test(await sub(app.p,'ld:5'))&&/ZZ/.test(await sub(app.p,'ld:7')),'Fill empty rooms only keeps existing AA and adds ZZ');
     // paste import
     await app.p.click('#importPasteBtn'); await app.p.waitForSelector('#pasteMask.show');
     await app.p.fill('#pasteInput','junk'); await app.p.click('#pasteGo'); ok(/not a board link|could not/i.test(await app.p.locator('#pasteErr').innerText()),'paste of junk is refused with a message');
@@ -185,8 +185,8 @@ const STANDALONE=()=>{try{Object.defineProperty(navigator,'standalone',{get:()=>
       if(done) break; }
     if(!done) await r.p.waitForSelector('#importBoardMask.show',{timeout:8000}).catch(()=>{});
     ok(await r.p.locator('#importBoardMask.show').count()>0,'scanning all parts (out of order, with a repeat) ends at the confirm prompt; status: '+(await r.p.locator('#scanStatus').innerText().catch(()=>'')).slice(0,80));
-    const txt=await r.p.locator('#importBoardText').innerText().catch(()=>''); ok(/Import this board\?/.test(await r.p.locator('#importBoardQ').innerText())&&/8 patients/.test(txt),'scan shows confirm-before-replace with the patient count: '+txt.slice(0,90));
-    await r.p.click('#importBoardYes'); await r.p.waitForFunction(()=>!document.querySelector('#importBoardMask.show')); await r.p.click('#viewAll').catch(()=>{});
+    const txt=await r.p.locator('#importBoardText').innerText().catch(()=>''); ok(/Import this board\?/.test(await r.p.locator('#importBoardQ').innerText())&&/8 empty rooms will be filled/.test(txt),'scan shows the fill-empty preview with the room count: '+txt.slice(0,90));
+    await r.p.click('#importBoardFill'); await r.p.waitForFunction(()=>!document.querySelector('#importBoardMask.show')); await r.p.click('#viewAll').catch(()=>{});
     ok(await r.p.locator('article.card:not(.empty)').count()===8,'scan round trip: 8 patients arrive on the receiving board');
     const got=await r.p.evaluate(()=>exportPayload()); const strip=o=>JSON.stringify(Object.keys(o.patients).sort().map(k=>[k,o.patients[k].initials,o.patients[k].nurse,o.patients[k].indication]));
     ok(strip(got)===strip(sent),'received board matches the sent board (initials, nurse, indication)');

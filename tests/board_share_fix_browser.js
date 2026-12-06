@@ -65,11 +65,11 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
   const errsB=[]; q.on('pageerror',e=>errsB.push(e.message));
   await q.goto(packed.url);
   await q.waitForSelector('#importBoardMask.show');
-  const prompt=(await q.locator('#importBoardQ').innerText())+' '+(await q.locator('#importBoardText').innerText());
+  const prompt=(await q.locator('#importBoardQ').innerText())+' '+(await q.locator('#importBoardText').innerText())+' '+(await q.locator('#importBoardPreview').innerText());
   ok(/Import this board\?/.test(prompt) && /2 patients/.test(prompt),'second device is asked Import this board? ('+prompt+')');
-  ok(/will replace the board/.test(prompt) && /nothing is sent to a server/.test(prompt),'prompt warns that the board is replaced and stays on-device');
+  ok(/2 empty rooms will be filled/.test(prompt) && /Replace whole board/.test(await q.locator('#importBoardYes').innerText()) && /nothing is sent to a server/.test(prompt),'prompt offers Fill empty rooms only (default) and Replace whole board, and stays on-device');
   await q.screenshot({path:path.join(SHOTS,'03-import-prompt.png')});
-  await q.click('#importBoardYes');
+  await q.click('#importBoardFill');
   await q.waitForSelector('article.card[data-room="ld:248"]:not(.empty)');
   ok(await q.locator('article.card[data-room="ld:248"] .ident .name').innerText().then(t=>t.includes('MW')),'second device imported MW in 248');
   ok(await q.locator('article.card[data-room="2s:270"] .ident .name').innerText().then(t=>t.includes('KL')),'second device imported KL in 2 South 270');
@@ -82,7 +82,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
   const r=await cctx.newPage();
   await r.goto(BASE+'board.html#board='+plainTok);
   await r.waitForSelector('#importBoardMask.show');
-  await r.click('#importBoardYes');
+  await r.click('#importBoardFill');
   await r.waitForSelector('article.card[data-room="ld:248"]:not(.empty)');
   ok(await r.locator('article.card[data-room="ld:248"] .ident .name').innerText().then(t=>t.includes('MW')),'uncompressed #board= link still imports');
   await cctx.close();
@@ -110,7 +110,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
   await e.setInputFiles('#loadShared', dest);
   await e.waitForSelector('#importBoardMask.show');
   await e.screenshot({path:path.join(SHOTS,'05-import-file-prompt.png')});
-  await e.click('#importBoardYes');
+  await e.click('#importBoardFill');
   await e.waitForSelector('article.card[data-room="2s:270"]:not(.empty)');
   ok(await e.locator('article.card[data-room="2s:270"] .ident .name').innerText().then(t=>t.includes('KL')),'Import board file loads the AirDropped JSON onto a second device');
   await e.screenshot({path:path.join(SHOTS,'06-import-file-result.png')});

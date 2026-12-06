@@ -344,6 +344,14 @@
   #pasteInput { width: 100%; box-sizing: border-box; font: 14px/1.35 ui-monospace, Menlo, monospace; border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 8px; }
   .confirm-box .actions button[hidden], .share-actions button[hidden] { display: none !important; }
   .confirm-box .yes.merge { background: var(--navy); }
+  /* 6 Dec 2026: Import board preview (Fill empty rooms only is the default; Replace whole board is the quieter button) */
+  .imp-preview { max-height: 38vh; overflow-y: auto; margin: 0 0 10px; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+  .imp-preview:empty { display: none; }
+  .imp-sec h3 { margin: 8px 0 2px; font-size: 14px; color: var(--navy); }
+  .imp-sec.conflicts h3 { color: #8a4b00; }
+  .imp-sec ul { margin: 0 0 6px; padding-left: 18px; font-size: 14px; line-height: 1.35; }
+  .imp-note { margin: 6px 0 !important; font-size: 13px !important; color: var(--muted); }
+  .confirm-box .actions .replace { border: 1px solid var(--line); }
   .place-form { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
   .provider-pick select, .provider-pick input { width: 100%; min-height: var(--tap); box-sizing: border-box; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; }
   .field.core-row > div { min-width: 0; }
