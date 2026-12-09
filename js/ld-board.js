@@ -1296,7 +1296,7 @@ function roomMovesHtml(p) {
   const list = (p && Array.isArray(p.roomMoves)) ? p.roomMoves : [];
   if (!list.length) return "";
   return '<div class="room-moves"><div class="flab">Room moves</div>' + list.map(m =>
-    '<div>' + esc((m.fromLabel || "") + " \u2192 " + (m.toLabel || "") + (m.at && fmtTime(m.at) ? " \u00b7 " + fmtTime(m.at) : "")) + '</div>').join("") + '</div>';
+    '<div>' + esc((m.fromLabel || "") + " \u2192 " + (m.toLabel || "") + (m.at && fmtTime(m.at) ? " \u00b7 " + fmtTime(m.at) : "") + (m.toPostpartum ? " \u00b7 switched to Postpartum" : "")) + '</div>').join("") + '</div>';
 }
 /* Units in the move sheet: other units first (2 South first for a 2 North patient), the patient's own unit last. */
 function moveUnitOrder(fromKey) {
@@ -1306,6 +1306,42 @@ function moveUnitOrder(fromKey) {
   const src = unitById(fromU);
   if (src && src.kind === "ld") others.sort((a, b) => ((b.id === "2s" || b.kind === "appp") ? 1 : 0) - ((a.id === "2s" || a.kind === "appp") ? 1 : 0));
   return others.concat(own);
+}
+/* Switch to Postpartum option (Labor-mode patients only): default ON for 2 North -> 2 South, off otherwise, until the user changes it. */
+function movePatientMode(key) {
+  const p = patientAt(key);
+  return p ? (p.mode || defaultMode(unitOfKey(key))) : "";
+}
+function moveDefaultPostpartum(fromKey, toKey) {
+  if (!toKey) return false;
+  const a = unitOfKey(fromKey), b = unitOfKey(toKey);
+  return !!(a && b && a.kind === "ld" && b.kind === "appp");
+}
+function updateMovePpToggle() {
+  const wrap = document.getElementById("movePpWrap");
+  const box = document.getElementById("movePp");
+  if (!wrap || !box || !moveCtx) return;
+  wrap.hidden = !moveCtx.labor;
+  if (!moveCtx.labor) { box.checked = false; return; }
+  if (!moveCtx.ppTouched) moveCtx.pp = moveDefaultPostpartum(moveCtx.from, moveCtx.to);
+  box.checked = !!moveCtx.pp;
+  box.onchange = () => { moveCtx.ppTouched = true; moveCtx.pp = box.checked; };
+}
+/* Patient log: update the room (Clinic column) on today's matching entry, using the board's own board-to-log match.
+   No match, no log, or any error: do nothing. */
+function updateLogRoomOnMove(fromKey, toKey, initials) {
+  try {
+    const SL = typeof ShiftLog !== "undefined" ? ShiftLog : (self.ShiftLog || null);
+    if (!SL || !SL.Store || !SL.findBoardLogMatch) return false;
+    const store = SL.Store();
+    const sh = store.current();
+    if (!sh || sh.end) return false;
+    const sk = splitKey(fromKey), u = unitOfKey(fromKey);
+    const match = SL.findBoardLogMatch(sh.entries, sk.room, initials, u && u.code);
+    if (!match) return false;
+    store.amend(sh.id, match.n, { clinic: roomLabelFull(toKey) });
+    return true;
+  } catch (e) { return false; }
 }
 function renderMoveBody() {
   const body = document.getElementById("moveBody");
@@ -1338,13 +1374,13 @@ function renderMoveBody() {
   note.hidden = false;
   note.textContent = moveCtx.to
     ? (roomLabelFull(moveCtx.from) + " will be empty. All of her details stay with her.")
-    : "Tap an empty room. Occupied rooms (grey) cannot be picked.";
+    : "Tap an empty room. Occupied rooms (grey) cannot be picked.";  updateMovePpToggle();
 }
 function openMoveSheet(fromKey) {
   const p = patientAt(fromKey);
   const mask = document.getElementById("moveMask");
   if (!p || !mask) return;
-  moveCtx = { from: String(fromKey), to: "" };
+  moveCtx = { from: String(fromKey), to: "", labor: movePatientMode(fromKey) === "labor", pp: false, ppTouched: false };
   const init = String(p.initials || "").trim().toUpperCase() || "This patient";
   document.getElementById("moveFrom").textContent = "Move " + init + " from " + roomLabelFull(fromKey) + " to:";
   renderMoveBody();
@@ -1372,11 +1408,15 @@ function commitMove() {
   const moved = JSON.parse(JSON.stringify(p));
   const ts = iso(clock());
   moved.roomMoves = Array.isArray(moved.roomMoves) ? moved.roomMoves : [];
-  moved.roomMoves.push({ from: from, to: to, fromLabel: roomLabelFull(from), toLabel: roomLabelFull(to), at: ts });
+  const switchPP = !!(moveCtx.labor && moveCtx.pp) && modesFor(unitOfKey(to)).indexOf("postpartum") >= 0;
+  const moveRec = { from: from, to: to, fromLabel: roomLabelFull(from), toLabel: roomLabelFull(to), at: ts };
+  if (switchPP) { moved.mode = "postpartum"; moved.modeSet = true; moveRec.toPostpartum = true; }
+  moved.roomMoves.push(moveRec);
   delete state.patients[from];
   state.patients[to] = moved;
   state.example = false;
   saveState();
+  const logUpdated = updateLogRoomOnMove(from, to, moved.initials);
   mask.classList.remove("show");
   moveCtx = null;
   const destU = splitKey(to).unit;
@@ -1388,7 +1428,7 @@ function commitMove() {
   const card = document.querySelector('article.card[data-room="' + CSS.escape(to) + '"]');
   if (card) { openCard(card); card.scrollIntoView({ block: "nearest" }); }
   const ini = String(moved.initials || "").toUpperCase();
-  showToast("Moved " + (ini ? ini + " " : "") + "from " + roomLabelFull(from) + " to " + roomLabelFull(to));
+  showToast("Moved " + (ini ? ini + " " : "") + "from " + roomLabelFull(from) + " to " + roomLabelFull(to) + (switchPP ? " (Postpartum)" : "") + (logUpdated ? " · Patient log updated" : ""));
 }
 
 

@@ -79,8 +79,9 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
   ok(await nameAt('ld:244')==='CD' && await nameAt('2s:208')==='EF','other patients unchanged');
   const after=await p.evaluate(()=>JSON.stringify(state.patients['2s:212']));
   const a=JSON.parse(after), bf=JSON.parse(before);
-  const strip=o=>{const c=JSON.parse(JSON.stringify(o)); delete c.roomMoves; return c;};
-  ok(JSON.stringify(strip(a))===JSON.stringify(strip(bf)),'patient record identical after move except room-move history');
+  const strip=o=>{const c=JSON.parse(JSON.stringify(o)); delete c.roomMoves; delete c.mode; delete c.modeSet; return c;};
+  ok(JSON.stringify(strip(a))===JSON.stringify(strip(bf)),'patient record identical after move except room-move history and the mode switch');
+  ok(a.mode==='postpartum' && a.modeSet===true,'2N -> 2S default switched AB (Labor) to Postpartum (before: '+bf.mode+')');
   ok(a.age==='31','age preserved (31)');
   ok(Array.isArray(a.roomMoves)&&a.roomMoves.length===1&&a.roomMoves[0].fromLabel==='2N 240'&&a.roomMoves[0].toLabel==='2S 212','room-move history recorded: '+JSON.stringify(a.roomMoves));
   await openCard('2s:212');

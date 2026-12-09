@@ -374,3 +374,9 @@
   #moveBody .move-pick.sel small { color: #fff; }
   #moveBody .move-pick.occupied { border-color: var(--line); background: #eef1f5; color: var(--muted); }
   #moveNote { margin: 12px 0 0; font-size: 14px; color: var(--ink); }
+
+  /* v61: Switch to Postpartum option in the Move room sheet (Labor-mode patients only) */
+  #moveMask .move-pp { display: flex; align-items: center; gap: 10px; margin-top: 12px; min-height: var(--tap);
+    padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-weight: 700; font-size: 15px; color: var(--ink); }
+  #moveMask .move-pp[hidden] { display: none; }
+  #moveMask .move-pp input { width: 22px; height: 22px; margin: 0; accent-color: var(--navy); }
