@@ -248,6 +248,19 @@
     </div>
   </div>
 
+  <div class="confirm-mask sheet" id="moveMask" role="dialog" aria-labelledby="moveQ" aria-describedby="moveFrom">
+    <div class="confirm-box">
+      <h2 id="moveQ">Move room</h2>
+      <p id="moveFrom"></p>
+      <div id="moveBody"></div>
+      <p class="hint" id="moveNote" hidden></p>
+      <div class="actions sticky-actions">
+        <button type="button" class="no" id="moveCancel">Cancel</button>
+        <button type="button" class="yes" id="moveGo" disabled>Move</button>
+      </div>
+    </div>
+  </div>
+
   <div id="boardToast" hidden role="status" aria-live="polite"></div>
 
   <div id="printView" class="print-view" aria-hidden="true"></div>

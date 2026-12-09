@@ -356,3 +356,21 @@
   .provider-pick select, .provider-pick input { width: 100%; min-height: var(--tap); box-sizing: border-box; margin-top: 6px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; background: #fff; }
   .field.core-row > div { min-width: 0; }
   .add-patient label[hidden] { display: none; }
+
+  /* v61: Move room action and quick-add Age */
+  .card-actions { gap: 8px; flex-wrap: wrap; }
+  .card-actions .move-room { min-height: var(--tap); padding: 8px 16px; border: 1px solid var(--navy);
+    background: var(--navy); color: #fff; border-radius: 10px; font-weight: 700; font-size: 15px; }
+  .room-moves { margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .room-moves .flab { margin-bottom: 2px; }
+  #moveBody .move-unit { margin-top: 12px; }
+  #moveBody .move-unit-name { margin: 0 0 6px; font-size: 14px; font-weight: 800; color: var(--navy); }
+  #moveBody .move-empty-n { font-weight: 600; color: var(--muted); font-size: 12px; margin-left: 4px; }
+  #moveBody .move-rooms { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 6px; }
+  #moveBody .move-pick { min-height: 52px; border-radius: 10px; border: 1px solid var(--navy); background: #fff; color: var(--navy);
+    font: inherit; font-weight: 800; font-size: 16px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px; }
+  #moveBody .move-pick small { font-weight: 600; font-size: 11px; color: var(--muted); }
+  #moveBody .move-pick.sel { background: var(--chip-on); border-color: var(--chip-on); color: #fff; }
+  #moveBody .move-pick.sel small { color: #fff; }
+  #moveBody .move-pick.occupied { border-color: var(--line); background: #eef1f5; color: var(--muted); }
+  #moveNote { margin: 12px 0 0; font-size: 14px; color: var(--ink); }

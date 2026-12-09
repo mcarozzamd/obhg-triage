@@ -1,3 +1,4 @@
+// v61 (8 Dec 2026, staging, local only): Unit board Move room action (patient record and its room-move history move together; occupied rooms cannot be picked) and an Age field on the empty-room quick-add form, saved to the same Age field as the full card. No clinical content changed.
 // v60 (6 Dec 2026, staging, local only): Service worker navigation cache keys board.html separately, the same way nurse.html already was, so opening the Unit board no longer overwrites the cached start page. Offline fallback to index.html stays the start page. No clinical content changed.
 // v59 (6 Dec 2026, staging, local only): Import board gains "Fill empty rooms only" (default) with a preview of fills, kept rooms and conflicts; Replace whole board and Cancel kept; a 24-hour on-device discharge list so a discharged patient is not restored by an import. Applies to QR scan, pasted link or code, board file and one-tap link. QR encoding unchanged; no clinical content changed.
 // v58 (5 Dec 2026): LND-03 cervical ripening misoprostol update per ACOG Clinical Practice Guideline No. 9 (oral and vaginal regimens, buccal as local practice, sublingual not recommended, scar contraindication, 4 h to oxytocin any route).
@@ -19,7 +20,7 @@
 // v24 (11 Nov 2026): precaches the plain-name diagram images the app shows; original diagram files are cached on first use.
 // Only deletes caches with its own prefix. Cache-first assets, network-first navigation. No network calls carry user input.
 const PREFIX = 'obhg-triage-';
-const CACHE = PREFIX + 'v60-2026-12-06-swnav';
+const CACHE = PREFIX + 'v61-2026-12-08-moveage';
 const ASSETS = [
   './',
   './index.html',

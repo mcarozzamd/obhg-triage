@@ -942,6 +942,7 @@ function renderCard(room, p, now, forceOpen) {
         <p>Add a patient to ${esc(u ? u.code : "")} ${esc(label)}, or dictate starting with ${esc((layout.length > 1 && u ? u.code + " " : "") + label)}.</p>
         <form class="add-patient" data-room="${esc(room)}">
           <label>Initials <input name="initials" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
+          <label>Age <input name="age" maxlength="3" inputmode="numeric" autocomplete="off" placeholder="e.g. 32" aria-label="Age for room ${esc(label)}"></label>
           <label>G/P <input name="gp" maxlength="8" inputmode="text" autocomplete="off" placeholder="e.g. 2/1" aria-label="Gravida and para for room ${esc(label)}"></label>
           <label>GA <input name="ga" maxlength="12" autocomplete="off" placeholder="e.g. 39w2d or 39.2" aria-label="Gestational age for room ${esc(label)}"></label>
           <label>${u && u.kind === "ld" ? "Mode" : "AP or PP"} <select name="mode" aria-label="Mode for room ${esc(label)}">${opts}</select></label>
@@ -989,7 +990,8 @@ function renderCard(room, p, now, forceOpen) {
     <textarea data-core="notes" data-room="${esc(room)}">${esc(p.notes || "")}</textarea></div>`;
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
-  body += `<div class="card-actions"><button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
+  body += roomMovesHtml(p);
+  body += `<div class="card-actions"><button type="button" class="move-room" data-move-room="${esc(room)}" aria-label="Move ${esc(p.initials || "")} from room ${esc(label)} to another room">Move room</button><button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
   const cls = ["card", mode, due ? "due" : "", stale && !due ? "stale" : "", open ? "open" : ""].filter(Boolean).join(" ");
   return `<article class="${cls}" data-room="${esc(room)}">
     <div class="card-bar"></div>
@@ -1208,10 +1210,16 @@ function bindDynamic(root) {
     form.addEventListener("submit", ev => {
       ev.preventDefault(); ev.stopPropagation();
       addPatientToRoom(form.dataset.room, form.initials.value, form.mode.value, form.ga && form.ga.value, form.gp && form.gp.value,
-        { nurse: form.nurse && form.nurse.value, ebl: form.ebl && form.ebl.value });
+        { nurse: form.nurse && form.nurse.value, ebl: form.ebl && form.ebl.value, age: form.age && form.age.value });
     });
     const modeSel = form.querySelector("select[name=mode]"), eblWrap = form.querySelector(".ebl-field");
     if (modeSel && eblWrap) modeSel.addEventListener("change", () => { eblWrap.hidden = modeSel.value !== "postpartum"; });
+  });
+  root.querySelectorAll("button.move-room").forEach(btn => {
+    btn.addEventListener("click", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      openMoveSheet(btn.dataset.moveRoom);
+    });
   });
   root.querySelectorAll("button.discharge").forEach(btn => {
     btn.addEventListener("click", ev => {
@@ -1257,6 +1265,8 @@ function addPatientToRoom(room, initials, mode, ga, gp, extra) {
   extra = extra || {};
   const nurseN = String(extra.nurse || "").replace(/\s+/g, " ").trim().slice(0, 40);
   if (nurseN) p.nurse = nurseN;
+  const ageN = String(extra.age == null ? "" : extra.age).replace(/\D/g, "").slice(0, 3);
+  if (ageN) p.age = ageN;
   p.mode = unitModes.indexOf(mode) >= 0 ? mode : defaultMode(unitOfKey(room));
   if (p.mode !== defaultMode(unitOfKey(room))) p.modeSet = true;
   inferAntepartum(p, String(room));
@@ -1274,6 +1284,113 @@ function addPatientToRoom(room, initials, mode, ga, gp, extra) {
   if (card) { openCard(card); card.scrollIntoView({ block: "nearest" }); }
   offerLogPrompt(String(room));
 }
+
+/* ---------- Move a patient to another room (8 Dec 2026). Board mechanics only: the whole patient record moves with her. ---------- */
+let moveCtx = null;
+function roomLabelFull(k) {
+  const s = splitKey(k);
+  const u = unitById(s.unit);
+  return ((u ? u.code : s.unit.toUpperCase()) + " " + s.room).trim();
+}
+function roomMovesHtml(p) {
+  const list = (p && Array.isArray(p.roomMoves)) ? p.roomMoves : [];
+  if (!list.length) return "";
+  return '<div class="room-moves"><div class="flab">Room moves</div>' + list.map(m =>
+    '<div>' + esc((m.fromLabel || "") + " \u2192 " + (m.toLabel || "") + (m.at && fmtTime(m.at) ? " \u00b7 " + fmtTime(m.at) : "")) + '</div>').join("") + '</div>';
+}
+/* Units in the move sheet: other units first (2 South first for a 2 North patient), the patient's own unit last. */
+function moveUnitOrder(fromKey) {
+  const fromU = splitKey(fromKey).unit;
+  const others = layout.filter(u => u.id !== fromU);
+  const own = layout.filter(u => u.id === fromU);
+  const src = unitById(fromU);
+  if (src && src.kind === "ld") others.sort((a, b) => ((b.id === "2s" || b.kind === "appp") ? 1 : 0) - ((a.id === "2s" || a.kind === "appp") ? 1 : 0));
+  return others.concat(own);
+}
+function renderMoveBody() {
+  const body = document.getElementById("moveBody");
+  const note = document.getElementById("moveNote");
+  const go = document.getElementById("moveGo");
+  if (!moveCtx || !body) return;
+  let h = "";
+  for (const u of moveUnitOrder(moveCtx.from)) {
+    const rooms = u.rooms.map(r => keyOf(u.id, r)).filter(k => k !== moveCtx.from);
+    const empty = rooms.filter(k => !patientAt(k)).length;
+    h += '<section class="move-unit" data-unit="' + esc(u.id) + '"><p class="move-unit-name">' + esc(u.name) + ' <span class="move-empty-n">' + empty + ' empty</span></p><div class="move-rooms">';
+    for (const k of rooms) {
+      const occ = patientAt(k);
+      const lab = splitKey(k).room;
+      if (occ) {
+        h += '<button type="button" class="move-pick occupied" disabled aria-label="' + esc(roomLabelFull(k) + ", occupied by " + (occ.initials || "another patient")) + '"><span>' + esc(lab) + '</span><small>' + esc(occ.initials || "taken") + '</small></button>';
+      } else {
+        const sel = moveCtx.to === k;
+        h += '<button type="button" class="move-pick' + (sel ? " sel" : "") + '" data-move-to="' + esc(k) + '" aria-pressed="' + sel + '" aria-label="' + esc(roomLabelFull(k) + ", empty") + '"><span>' + esc(lab) + '</span><small>empty</small></button>';
+      }
+    }
+    h += '</div></section>';
+  }
+  body.innerHTML = h;
+  body.querySelectorAll("button.move-pick[data-move-to]").forEach(btn => {
+    btn.onclick = () => { moveCtx.to = btn.dataset.moveTo; renderMoveBody(); };
+  });
+  go.disabled = !moveCtx.to;
+  go.textContent = moveCtx.to ? ("Move to " + roomLabelFull(moveCtx.to)) : "Move";
+  note.hidden = false;
+  note.textContent = moveCtx.to
+    ? (roomLabelFull(moveCtx.from) + " will be empty. All of her details stay with her.")
+    : "Tap an empty room. Occupied rooms (grey) cannot be picked.";
+}
+function openMoveSheet(fromKey) {
+  const p = patientAt(fromKey);
+  const mask = document.getElementById("moveMask");
+  if (!p || !mask) return;
+  moveCtx = { from: String(fromKey), to: "" };
+  const init = String(p.initials || "").trim().toUpperCase() || "This patient";
+  document.getElementById("moveFrom").textContent = "Move " + init + " from " + roomLabelFull(fromKey) + " to:";
+  renderMoveBody();
+  document.getElementById("moveCancel").onclick = () => { mask.classList.remove("show"); moveCtx = null; };
+  document.getElementById("moveGo").onclick = () => commitMove();
+  hideToast();
+  mask.classList.add("show");
+}
+function commitMove() {
+  if (!moveCtx || !moveCtx.to) return;
+  const from = moveCtx.from, to = String(moveCtx.to);
+  const mask = document.getElementById("moveMask");
+  const note = document.getElementById("moveNote");
+  const p = patientAt(from);
+  if (!p) { mask.classList.remove("show"); moveCtx = null; render(); return; }
+  if (to === from || roomList().indexOf(to) < 0) return;
+  const occ = patientAt(to);
+  if (occ) {
+    moveCtx.to = "";
+    renderMoveBody();
+    note.hidden = false;
+    note.textContent = roomLabelFull(to) + " is now occupied by " + (occ.initials || "another patient") + ". Pick an empty room.";
+    return;
+  }
+  const moved = JSON.parse(JSON.stringify(p));
+  const ts = iso(clock());
+  moved.roomMoves = Array.isArray(moved.roomMoves) ? moved.roomMoves : [];
+  moved.roomMoves.push({ from: from, to: to, fromLabel: roomLabelFull(from), toLabel: roomLabelFull(to), at: ts });
+  delete state.patients[from];
+  state.patients[to] = moved;
+  state.example = false;
+  saveState();
+  mask.classList.remove("show");
+  moveCtx = null;
+  const destU = splitKey(to).unit;
+  if (activeUnit !== "all" && activeUnit !== destU) {
+    activeUnit = destU;
+    try { sessionStorage.setItem("ldb.tab." + siteId, activeUnit); } catch (e) {}
+  }
+  render();
+  const card = document.querySelector('article.card[data-room="' + CSS.escape(to) + '"]');
+  if (card) { openCard(card); card.scrollIntoView({ block: "nearest" }); }
+  const ini = String(moved.initials || "").toUpperCase();
+  showToast("Moved " + (ini ? ini + " " : "") + "from " + roomLabelFull(from) + " to " + roomLabelFull(to));
+}
+
 
 function dischargeCopy(initials, room) {
   const init = String(initials || "").trim().toUpperCase() || "this patient";
