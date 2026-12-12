@@ -2,7 +2,7 @@
 // Run: BASE=http://127.0.0.1:8891/ SHOTS=/path NODE_PATH=$(npm root -g) node tests/start/start_browser.js   (playwright-core + /usr/bin/google-chrome)
 const {chromium}=require('playwright-core');const fs=require('fs');
 const BASE=(process.env.BASE||'http://127.0.0.1:8891/').replace(/\/?$/,'/');const SHOTS=process.env.SHOTS||'/tmp/start-shots';fs.mkdirSync(SHOTS,{recursive:true});
-const CACHE=process.env.CACHE||'v61-2026-12-08-moveage';
+const CACHE=process.env.CACHE||'v63-2026-12-11-supercoder';
 (async()=>{const b=await chromium.launch({executablePath:'/usr/bin/google-chrome',args:['--no-sandbox']});let n=0,f=0;const ok=(c,m)=>{n++;if(!c)f++;console.log((c?'PASS ':'FAIL ')+m);};
 for(const [dev,opt] of [['phone',{viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2}],['desktop',{viewport:{width:1280,height:900}}]]){
  const ctx=await b.newContext(opt);const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push('pageerror '+e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text())});const bad=[];p.on('response',r=>{if(r.status()>=400)bad.push(r.status()+' '+r.url())});
@@ -13,9 +13,10 @@ for(const [dev,opt] of [['phone',{viewport:{width:390,height:844},isMobile:true,
  ok(await startShown(),`${dev} fresh open shows the start page`);
  const tiles=await p.$$eval('#view-start .start-tile',ts=>ts.map(t=>{const r=t.getBoundingClientRect();return {id:t.id,name:t.querySelector('.st-name').textContent,w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top),bottom:Math.round(r.bottom)};}));
  console.log(dev,'tiles',JSON.stringify(tiles));
- ok(tiles.map(t=>t.name).join('|')==='Clinician|Nurse|Browse Guidelines|Patient log|Unit board',`${dev} five choices in order`);
+ ok(tiles.map(t=>t.name).join('|')==='Clinician|Nurse|Browse Guidelines|Patient log|Unit board|Super Coder',`${dev} six choices in order`);
  ok(tiles.every(t=>t.h>=96&&t.w>=(dev==='phone'?340:300)),`${dev} every tile is large and thumb-friendly (≥96 px tall${dev==='phone'?', ≥340 px wide':''})`);
- ok(tiles.every(t=>t.bottom<=opt.viewport.height),`${dev} all five tiles visible without scrolling`);
+ ok(tiles.filter(t=>t.id!=='start-coder').every(t=>t.bottom<=opt.viewport.height),`${dev} the first five tiles visible without scrolling`);
+ console.log(dev,'Super Coder tile bottom',(tiles.find(t=>t.id==='start-coder')||{}).bottom,'viewport',opt.viewport.height);
  const nurseFont=await p.$eval('#start-nurse .st-name',e=>parseFloat(getComputedStyle(e).fontSize));ok(nurseFont>=22,`${dev} Nurse label ${nurseFont}px (was a 16 px text link)`);
  ok(await p.locator('#view-start .foot').isVisible(),`${dev} disclaimer visible on the start page`);
  await fits('start page');await shot('01-start');

@@ -22,18 +22,19 @@
   // ---------- start page + sections (13 Nov 2026) ----------
   // A fresh open (no #hash) always shows the start page. #clinician, #browse and #log open one section;
   // the nurse section is nurse.html; the L&D board is board.html. Only the last-used section name is remembered (never clinical text).
-  const SECTIONS = { clinician: { view: 'triage', title: 'Clinician triage' }, browse: { view: 'browse', title: 'Browse guidelines', back: 'Back to guideline list' }, log: { view: 'log', title: 'Patient log', back: 'Back to patient log' } };
+  const SECTIONS = { clinician: { view: 'triage', title: 'Clinician triage' }, browse: { view: 'browse', title: 'Browse guidelines', back: 'Back to guideline list' }, log: { view: 'log', title: 'Patient log', back: 'Back to patient log' }, coder: { view: 'coder', title: 'Super Coder' } };
   const LAST_KEY = 'obhg_start_last';
   let section = 'start';
   const hashSection = () => { const h = decodeURIComponent(location.hash.replace(/^#/, '')); return SECTIONS[h] ? h : 'start'; };
   function tab(which) {
-    for (const v of ['triage', 'browse', 'log']) $('view-' + v).hidden = v !== which;
+    for (const v of ['triage', 'browse', 'log', 'coder']) $('view-' + v).hidden = v !== which;
     // Outside the clinician section the triage view only shows an opened card (no HPI form) with a way back.
     const sec = SECTIONS[section];
     $('hpi-form').hidden = section !== 'clinician';
     $('sec-back').hidden = !(which === 'triage' && sec && sec.back);
     if (sec && sec.back) $('sec-back').textContent = '← ' + sec.back;
     if (which === 'browse') renderList();
+    if (which === 'coder' && !$('view-coder').dataset.mounted && self.SuperCoder && self.SUPER_CODER_DATA) { $('view-coder').dataset.mounted = '1'; self.SuperCoder.mount($('view-coder'), self.SUPER_CODER_DATA); }
     if (which === 'log') renderLog();
   }
   function markLast() {
@@ -49,7 +50,7 @@
     const start = section === 'start';
     $('view-start').hidden = !start; $('section-bar').hidden = start;
     document.body.classList.toggle('on-start', start);
-    if (start) { for (const v of ['triage', 'browse', 'log']) $('view-' + v).hidden = true; $('viewer').hidden = true; markLast(); return; }
+    if (start) { for (const v of ['triage', 'browse', 'log', 'coder']) $('view-' + v).hidden = true; $('viewer').hidden = true; markLast(); return; }
     $('section-title').textContent = SECTIONS[section].title;
     remember(section);
     tab(SECTIONS[section].view);
@@ -239,7 +240,7 @@
   const retLabel = d => d ? d + ' days' : 'keep until I delete';
   const tableHTML = (sh, editable) => '<tr>' + SL.COLS.map(c => '<th>' + esc(c) + '</th>').join('') + (editable ? '<th></th>' : '') + '</tr>' +
     (sh.entries.length ? sh.entries.map(r => '<tr class="' + (r.voided ? 'void' : r.amendedTs ? 'amended' : '') + '">' + SL.entryCells(r).map((v, i) => '<td>' + esc(v) +
-      (i === 0 ? '<span class="amtag">#' + r.n + '</span>' + (r.amendedTs ? '<span class="amtag" title="' + esc(amendTitle(r)) + '">amended ' + esc(new Date(r.amendedTs).toLocaleString()) + '</span>' : '') : '') +
+      (i === 0 ? '<span class="amtag">#' + r.n + '</span>' + (editable && !r.voided ? '<button type="button" class="small toboard-inline" data-toboard="' + r.n + '">To board</button>' : '') + (r.amendedTs ? '<span class="amtag" title="' + esc(amendTitle(r)) + '">amended ' + esc(new Date(r.amendedTs).toLocaleString()) + '</span>' : '') : '') +
       (i === 10 ? notesHTML(r) : '') +
       (i === 7 && (r.icd || r.cpt) ? '<span class="amtag">suggested; provider verifies before billing</span>' : '') + '</td>').join('') +
       (editable ? '<td>' + (r.voided ? '<span class="alt-tag">voided</span>' : '<button type="button" class="small" data-amend="' + r.n + '">Amend</button> <button type="button" class="small" data-void="' + r.n + '">Void</button> <button type="button" class="small" data-toboard="' + r.n + '">To board</button>') + '</td>' : '') + '</tr>').join('') : '<tr><td colspan="' + (SL.COLS.length + (editable ? 1 : 0)) + '" class="alt-tag">No entries.</td></tr>');
@@ -417,7 +418,7 @@
   const fieldsNow = () => ({ initials: $('lg-initials').value.trim(), age: $('lg-age').value.trim(), gp: $('lg-gp').value.trim(), ga: $('lg-ga').value.trim(), hpi: $('lg-hpi2').value.trim(), disposition: $('lg-disposition').value });
   const setIf = (k, v, el) => { el = el || $('lg-' + k); if (v && (!el.value || auto.has(el.id))) { el.value = v; auto.add(el.id); } };
   ['lg-initials', 'lg-age', 'lg-gp', 'lg-ga', 'lg-hpi2', 'lg-diagnosis', 'lg-icd', 'lg-cpt', 'lg-disposition'].forEach(id => $(id).addEventListener('input', () => auto.delete(id)));
-  const RC = self.ROUTINE_CODES; const CIDX = SL.codeIndex(T, V, RC);
+  const RC = self.ROUTINE_CODES; let CIDX = SL.codeIndex(T, V, RC); let cidxDos = SL.dosYMD();
   const svc = () => SL.serviceFor($('lg-svc').value, fieldsNow());
   const showSvc = () => { const b = svc(); $('lg-svc-now').textContent = 'Active service: ' + b; $('lg-routine').classList.toggle('dim', b !== 'OB'); $('lg-routine-gyn').classList.toggle('dim', b !== 'GYN'); };
   $('lg-svc').addEventListener('change', () => { showSvc(); schedule(true); });
@@ -425,7 +426,10 @@
   $('lg-routine-gyn').innerHTML = RC.sets.filter(x => x.book === 'GYN').map(x => '<button type="button" data-rt="' + esc(x.id) + '">' + esc(x.label) + '</button>').join('');
   $('lg-routine').innerHTML = RC.sets.filter(x => x.book !== 'GYN').map(x => '<button type="button" data-rt="' + esc(x.id) + '">' + esc(x.label) + '</button>').join('');
   let activeRt = null;
-  const rtOpts = () => ({ delivered: $('lg-deliv').value === 'yes', patient: $('lg-pt').value, obs: $('lg-obs').value, surgeon: $('lg-surg').value === 'yes' });
+  // Date of service for the date-aware maternity CPT helper (1 Jan 2027 cutover): local date of the entry being amended
+  // (its logged timestamp), otherwise today. An overnight shift crossing midnight uses each entry's own calendar date.
+  const routineDos = () => { if (amending) { const sh = store.get(amending.shift); const r = sh && (sh.entries || []).find(x => x.n === amending.n); if (r && r.ts) return r.ts; } return new Date(); };
+  const rtOpts = () => ({ dos: routineDos(), delivered: $('lg-deliv').value === 'yes', patient: $('lg-pt').value, obs: $('lg-obs').value, surgeon: $('lg-surg').value === 'yes' });
   function applyRoutine(id, force) { // force = user tapped (overwrites); auto = only empty/auto fields
     const rf = SL.routineFill(RC, id, fieldsNow(), rtOpts()); if (!rf) return null; activeRt = id;
     const put = (k, v) => { const el = $('lg-' + k); if (force) { el.value = v; auto.delete(el.id); } else setIf(k, v); };
@@ -442,6 +446,7 @@
   }
   ['lg-deliv', 'lg-pt', 'lg-obs', 'lg-surg'].forEach(id => $(id).addEventListener('change', () => { if (activeRt) applyRoutine(activeRt, true); }));
   $('lg-codeq').addEventListener('input', () => {
+    if (SL.dosYMD(routineDos()) !== cidxDos) { cidxDos = SL.dosYMD(routineDos()); CIDX = SL.codeIndex(T, V, RC, cidxDos); }
     const hits = SL.codeSearch(CIDX, $('lg-codeq').value, 15);
     $('lg-coderes').innerHTML = hits.map(h => '<button type="button" data-addcode="' + esc(h.code) + '" data-kind="' + h.kind + '"><span class="k">' + h.kind + ' ' + esc(h.code) + '</span>' + esc(h.label) + ' <span class="alt-tag">' + esc(h.src) + '</span></button>').join('') || ($('lg-codeq').value.trim().length > 1 ? '<p class="alt-tag">No matches.</p>' : '');
   });
@@ -460,18 +465,18 @@
     setIf('initials', hpiParsed.initials);
     const fl = fieldsNow(); const q = SL.composeText(fl);
     if (!q) { $('lg-sugg').hidden = true; $('lg-triage').hidden = true; lastR = null; return; }
-    const r = E.triage(q, C, T, V), sg = SL.suggest(r); lastR = r;
+    const r = E.triage(q, C, T, V), sg = SL.suggest(r, routineDos()); lastR = r;
     for (const k of ['diagnosis', 'icd', 'cpt']) setIf(k, sg[k]); // only empty or still-auto-filled fields
     lgCard = sg.card || lgCard;
     $('lg-sugg').hidden = false;
     $('lg-sugg').innerHTML = !r.top ? '<p class="alt-tag">No confident match; enter fields manually.</p>' :
       '<details class="companion"><summary>DDx: ' + esc(label(r.top.card || r.top.diagram)) + ' + ' + r.alternates.length + ' alternates</summary><ul class="rules">' +
       [r.top].concat(r.alternates).map(a => { const it = a.diagram || a.card; return it ? '<li><b>' + esc(label(it)) + '</b></li>' : ''; }).join('') + '</ul></details>' +
-      '<details class="companion"><summary>Suggested codes (verify)</summary>' + codingHTML(r.coding, r.top.id) + '</details>';
+      '<details class="companion"><summary>Suggested codes (verify)</summary>' + codingHTML(r.coding && SL.maternity2027(routineDos()) ? Object.assign({}, r.coding, { cpt: SL.mapEngineCptList2027(RC, r.coding.cpt) }) : r.coding, r.top.id) + '</details>';
     const rt = SL.routineMatch(RC, [fl.hpi, text].join(' '), svc()) || SL.routineMatch(RC, [fl.hpi, text].join(' ')); showSvc();
     if (!r.top && rt) { const rf = applyRoutine(rt, false); $('lg-sugg').innerHTML = '<p><b>No card match. Routine encounter suggested: ' + esc(rf.set.label) + '</b> (codes filled where empty; provider verifies before billing). Tap a routine button to change.</p>'; }
     else if (r.top && rt) $('lg-sugg').innerHTML += '<p class="alt-tag">Routine encounter? <button type="button" class="small" data-rt="' + esc(rt) + '">' + esc(RC.sets.find(x => x.id === rt).label) + '</button></p>';
-    lastAP = SL.assessPlan(r, fl, rt && !r.top ? RC.sets.find(x => x.id === rt) : null, C);
+    lastAP = SL.assessPlan(r, fl, rt && !r.top ? RC.sets.find(x => x.id === rt) : null, C, routineDos());
     $('lg-triage').hidden = false; $('lg-ap').value = lastAP.text; $('lg-flow-reference').hidden = !lastAP.text.includes('FLOW BRANCH REFERENCE:');
     $('lg-using').textContent = 'Using HPI: ' + (fl.hpi || '(none)') + ' · ' + [fl.age && fl.age + ' yo', fl.gp, fl.ga].filter(Boolean).join(' ');
     $('lg-tri-cards').innerHTML = !r.top ? '' : (r.flags.length ? '<div class="chips">' + r.flags.map(fl2 => '<span class="chip ' + (fl2.level === 'amber' ? 'amber' : '') + '">' + esc(fl2.text) + '</span>').join('') + '</div>' : '') +
@@ -484,9 +489,9 @@
   $('lg-suggest').onclick = () => { clearTimeout(deb); runTriage(true); $('lg-hpi').value = ''; toast('Triage refreshed'); };
   function insertAP() {
     if (lastR && !lastR.top && lgCard.startsWith('RT-')) { applyRoutine(lgCard.slice(3), true); $('lg-apentry').value = $('lg-ap').value; $('lg-plan').value = SL.summarizePlan($('lg-apentry').value); flash(['lg-apentry', 'lg-plan']); toast('Inserted'); return; }
-    if (!lastR || !lastR.top) { toast('Nothing to insert yet'); return; } const sg = SL.suggest(lastR);
+    if (!lastR || !lastR.top) { toast('Nothing to insert yet'); return; } const sg = SL.suggest(lastR, routineDos());
     for (const k of ['diagnosis', 'icd', 'cpt']) if (sg[k]) { $('lg-' + k).value = sg[k]; auto.add('lg-' + k); }
-    lgCard = sg.card; $('lg-apentry').value = SL.assessPlan(lastR, fieldsNow(), null, C).text;
+    lgCard = sg.card; $('lg-apentry').value = SL.assessPlan(lastR, fieldsNow(), null, C, routineDos()).text;
     $('lg-plan').value = SL.summarizePlan($('lg-apentry').value);
     flash(['lg-diagnosis', 'lg-icd', 'lg-cpt', 'lg-apentry', 'lg-plan']); $('lg-diagnosis').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Inserted');
   }
@@ -508,8 +513,20 @@
     if (b.dataset.act === 'ap-copy') { const t = $('lg-ap').value; if (!t) { toast('Nothing to copy yet'); return; } copyText(t); }
   });
   const clearForm = () => { F.forEach(f => { $('lg-' + f).value = ''; }); ['lg-hpi', 'lg-hpi2', 'lg-ap', 'lg-apentry', 'lg-ap-sel'].forEach(id => { $(id).value = ''; }); $('lg-ap-fallback').hidden = true; clearTimeout(deb); $('lg-codeq').value = ''; $('lg-coderes').innerHTML = ''; $('lg-routine-alts').innerHTML = ''; $('lg-svc').value = 'AUTO'; document.querySelectorAll('[data-rt].on').forEach(b => b.classList.remove('on')); activeRt = null; auto.clear(); lgCard = ''; lastR = null; lastAP = null;
-    $('lg-sugg').hidden = true; $('lg-triage').hidden = true; amending = null; $('lg-form-title').textContent = 'NEW ENTRY'; $('lg-add').textContent = 'Add to log'; $('lg-cancel').hidden = true; $('lg-amend-note').hidden = true; };
+    $('lg-sugg').hidden = true; $('lg-triage').hidden = true; amending = null; $('lg-form-title').textContent = 'NEW ENTRY'; $('lg-add').textContent = 'Add to log'; $('lg-cancel').hidden = true; $('lg-amend-note').hidden = true; $('lg-add-board').hidden = false; };
   $('lg-cancel').onclick = clearForm;
+  // Reverse transfer at save time: save the new entry to the Patient log, then open the Unit board to place it.
+  $('lg-add-board').onclick = () => {
+    if (amending) return;
+    const e = {}; F.forEach(f => { e[f] = $('lg-' + f).value.trim(); }); e.card = lgCard;
+    e.plan = SL.summarizePlan(e.plan || $('lg-apentry').value);
+    const errs = SL.validateEntry(e).concat(E.privacyCheck([e.diagnosis, e.clinic, e.plan].join(' ')));
+    $('lg-err').hidden = !errs.length; $('lg-err').innerHTML = errs.map(esc).join('<br>');
+    if (errs.length) return;
+    try { store.add(e); } catch (err) { $('lg-err').hidden = false; $('lg-err').textContent = err.message; return; }
+    clearForm(); renderLog();
+    handToBoard(SL.toBoardPatient(e), false, 'log');
+  };
   $('lg-add').onclick = () => {
     const e = {}; F.forEach(f => { e[f] = $('lg-' + f).value.trim(); }); e.card = lgCard;
     e.plan = SL.summarizePlan(e.plan || $('lg-apentry').value);
@@ -557,7 +574,7 @@
       const sh = store.current(); const r = sh.entries.find(x => x.n === +am.dataset.amend); if (!r || r.voided) return;
       clearForm(); F.forEach(f => { $('lg-' + f).value = r[f] || ''; }); lgCard = r.card || ''; amending = { shift: sh.id, n: r.n };
       $('lg-form-title').textContent = 'AMEND ENTRY #' + r.n; $('lg-add').textContent = 'Save amendment'; $('lg-cancel').hidden = false;
-      $('lg-amend-note').hidden = false; $('lg-amend-note').textContent = 'Amending entry #' + r.n + ' (logged ' + new Date(r.ts).toLocaleString() + '). Changes are saved in place with an amended timestamp and an audit trail of prior values.';
+      $('lg-amend-note').hidden = false; $('lg-add-board').hidden = true; $('lg-amend-note').textContent = 'Amending entry #' + r.n + ' (logged ' + new Date(r.ts).toLocaleString() + '). Changes are saved in place with an amended timestamp and an audit trail of prior values.';
       $('log-form').scrollIntoView({ behavior: 'smooth', block: 'start' }); return;
     }
     const tb = ev.target.closest('[data-toboard]');

@@ -360,7 +360,7 @@
   }
 
   // Suggest log fields from the existing triage engine result (reuses engine + code tables).
-  function suggest(r) {
+  function suggest(r, dos) {
     const f = r.facts || {}; const top = r.top; const item = top && (top.card || top.diagram);
     const cd = r.coding;
     return {
@@ -370,7 +370,7 @@
       diagnosis: item ? ((typeof self !== 'undefined' && self.DisplayNames && self.DisplayNames.title(item)) || item.title) : '',
       card: top ? top.id : '',
       icd: cd ? cd.icd.filter(c => !c.alt && c.verified).map(c => c.code).join(', ') : '',
-      cpt: cd ? cd.cpt.slice(0, 2).map(c => c.code).join(', ') : '',
+      cpt: cd ? (maternity2027(dos) && root.ROUTINE_CODES ? engineCptField2027(root.ROUTINE_CODES, cd.cpt) : cd.cpt.slice(0, 2).map(c => c.code).join(', ')) : '',
     };
   }
 
@@ -465,7 +465,7 @@
     if (/^(periviable|previable)/i.test(t)) return w < 26;
     return true;
   }
-  function assessPlan(r, fl, routine, content) {
+  function assessPlan(r, fl, routine, content, dos) {
     fl = fl || {}; const f = r.facts || {}; const top = r.top;
     const L = ['ASSESSMENT AND PLAN (DRAFT, DECISION SUPPORT ONLY, CLINICIAN MUST VERIFY)'];
     if (!top && routine) {
@@ -505,12 +505,62 @@
     if (skipped) L.push('(' + skipped + ' GA-specific item(s) omitted as not applicable to ' + f.gaWeeks + 'w; see card.)');
     if (r.coding) {
       const icd = r.coding.icd.filter(c => !c.alt && c.verified).map(c => c.code + ' ' + c.label);
-      L.push('', 'CODES (suggested, verify): ' + icd.join('; ') + (r.coding.cpt.length ? ' | CPT ' + r.coding.cpt.slice(0, 2).map(c => c.code).join(', ') : ''));
+      L.push('', 'CODES (suggested, verify): ' + icd.join('; ') + (r.coding.cpt.length ? ' | CPT ' + (maternity2027(dos != null ? dos : (fl && fl.dos)) && root.ROUTINE_CODES ? engineCptField2027(root.ROUTINE_CODES, r.coding.cpt) : r.coding.cpt.slice(0, 2).map(c => c.code).join(', ')) : ''));
     }
     if (src.flags && src.flags.length) L.push('Card has ' + src.flags.length + ' item(s) flagged for verification against local policy.');
     L.push('Disposition: ' + (fl.disposition || '[select]') + '.');
     L.push('', 'Generated on-device from the clinical cards. Not the medical record. Verify every element.');
     return { text: L.join('\n'), sources: [top.id].concat((r.alternates || []).map(a => a.id)) };
+  }
+
+  // ---------- Date-aware maternity CPT (AMA CPT 2027 restructure, effective 2027-01-01). Staged 11 Dec 2026. ----------
+  // Date of service = local calendar date of the log entry (its logged timestamp when amending), NOT the 08:00 shift start,
+  // so entries logged after midnight on an overnight Dec 31 -> Jan 1 shift use the 2027 codes.
+  const M27_CUTOVER = '2027-01-01';
+  function dosYMD(dos) {
+    const local = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    if (dos == null || dos === '') return local(new Date());
+    if (dos instanceof Date) return Number.isFinite(dos.getTime()) ? local(dos) : local(new Date());
+    const s = String(dos).trim();
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/); if (m) return m[0];
+    const d = new Date(s); return Number.isFinite(d.getTime()) ? local(d) : local(new Date());
+  }
+  // Unknown/missing date -> today's local date.
+  function maternity2027(dos) { return dosYMD(dos) >= M27_CUTOVER; }
+  const m27 = R => (R && R.maternity_2027) || null;
+  const isDeleted2027 = (R, code) => { const M = m27(R); return !!M && M.deleted.includes(String(code || '').trim()); };
+  // Does a free-text CPT string (possibly "59409 / 59514" or "59610-59614") contain any code deleted for 2027?
+  function hasDeleted2027(R, text) {
+    const M = m27(R); if (!M) return [];
+    const t = String(text || ''); const found = [];
+    for (const d of M.deleted) if (new RegExp('(^|[^0-9])' + d + '([^0-9]|$)').test(t)) found.push(d);
+    // ranges such as 59610-59614 / 59618-59622
+    for (const m of t.matchAll(/\b(\d{5})\s*[-\u2013]\s*(\d{5})\b/g)) for (const d of M.deleted) if (+d >= +m[1] && +d <= +m[2] && !found.includes(d)) found.push(d);
+    return found;
+  }
+  // Map one engine CPT entry to 2027. Returns [{ code, label, note }] (note-only entries have code '').
+  function mapEngineCpt2027(R, code, label) {
+    const M = m27(R); const c = String(code || '').trim();
+    if (!M || !hasDeleted2027(R, c).length) return [{ code: c, label }];
+    const exact = M.map[c];
+    if (exact) {
+      if (!exact.codes.length) return [{ code: '', label: exact.text, note: true }];
+      if (exact.pick) return exact.codes.map(x => ({ code: x, label: M.labels[x] + ' (confirm with coder: primary vs repeat)' }));
+      return exact.codes.map(x => ({ code: x, label: M.labels[x] }));
+    }
+    // Combined entries, e.g. "59409 / 59514" or "59610-59614"
+    const dels = hasDeleted2027(R, c); const out = []; const notes = [];
+    for (const d of dels) { const mp = M.map[d]; if (!mp) continue; if (!mp.codes.length) { notes.push(mp.text); continue; } for (const x of mp.codes) if (!out.some(o => o.code === x)) out.push({ code: x, label: M.labels[x] + (mp.pick ? ' (confirm with coder: primary vs repeat)' : '') }); }
+    for (const n of notes) out.push({ code: '', label: n, note: true });
+    return out.length ? out : [{ code: '', label: 'Deleted for 2027 dates of service. Confirm with coder.', note: true }];
+  }
+  function mapEngineCptList2027(R, list) {
+    const out = [];
+    for (const c of list || []) for (const m of mapEngineCpt2027(R, c.code, c.label)) {
+      if (m.code && out.some(o => o.code === m.code)) continue;
+      out.push(m.code ? Object.assign({}, c, { code: m.code, label: m.label }) : { code: '', label: m.label, note: true });
+    }
+    return out;
   }
 
   // ---------- routine encounters (codes in routine_codes.json, suggested; provider verifies) ----------
@@ -531,7 +581,7 @@
     return { list: l, notes };
   }
   // opts: { delivered: bool, patient: 'NEW'|'EST', obs: ''|'same'|'multi', surgeon: bool }
-  function routineFill(R, id, fl, opts) {
+  function routineFill2026(R, id, fl, opts) {
     const set = R.sets.find(x => x.id === id); if (!set) return null; fl = fl || {}; opts = opts || {}; const w = gaWeeks(fl.ga);
     const ER = R.em_rules, LB = R.em_labels || {}, TRK = ' (tracking, not billed)';
     const alts = []; const notes = (set.notes || []).slice();
@@ -559,6 +609,96 @@
     return { set, diagnosis: set.diagnosis, icd: icd.join(', '), cpt: cpt.join(', '), disposition: set.disposition, card: /OTHER$/.test(id) ? '' : 'RT-' + id,
       needsGA: (set.z3a === 'yes') && !z, alts, notes, disclaimer: R.disclaimer };
   }
+  // Engine CPT list -> 2027 CPT-field entries. The first two ORIGINAL entries are kept (same as 2026); a deleted entry becomes
+  // its verified replacement, "59502 or 59503" when primary vs repeat must be chosen, or nothing when AMA lists no replacement.
+  function engineCptField2027(R, list) {
+    const out = [];
+    for (const c of (list || []).slice(0, 2)) {
+      const mapped = mapEngineCpt2027(R, c.code, c.label).filter(m => m.code).map(m => m.code);
+      const uniq = mapped.filter((x, i) => mapped.indexOf(x) === i);
+      const v = uniq.length > 1 && uniq.every(x => x === '59502' || x === '59503') ? '59502 or 59503' : uniq.join(', ');
+      if (v && !out.includes(v)) out.push(v);
+    }
+    return out.join(', ');
+  }
+  // 2027 rewrite of a 2026 routineFill result. Never emits any of the 17 deleted maternity codes.
+  function apply2027(R, id, rf, opts) {
+    const M = m27(R), LB = Object.assign({}, R.em_labels || {}, M.labels);
+    const notes = []; const alts = [];
+    const alt = (code, label, rationale) => { if (!alts.some(a => a.code === code && a.kind === 'CPT')) alts.push({ code, kind: 'CPT', label: label || LB[code] || '', rationale: rationale || '' }); };
+    const note = n => { if (!notes.includes(n)) notes.push(n); };
+    // Keep ICD alternates; CPT alternates: drop deleted ones (replaced below), keep the rest.
+    for (const a of rf.alts) { if (a.kind === 'CPT' && hasDeleted2027(R, a.code).length) continue; alts.push(a); }
+    let cpt = rf.cpt.split(/,(?![^(]*\))/).map(x => x.trim()).filter(Boolean); // keep '99222 (tracking, not billed)' intact
+    const hadTracking = cpt.some(c => /\(tracking, not billed\)/.test(c));
+    const labor = id === 'IOL' || id === 'LABOR';
+    const cs = id === 'CS';
+    // Base notes: drop 2026 notes that cite deleted codes or the 2026 tracking convention for delivery sets.
+    for (const n of rf.notes) {
+      if (hasDeleted2027(R, n).length) continue;
+      if ((labor || cs) && /^Admit E\/M/.test(n)) continue;
+      note(n);
+    }
+    note('Date of service on/after 1/1/2027: 2027 maternity CPT (phase-based) applied. Codes are suggestions; confirm with coder.');
+    if (labor || cs) {
+      const delivered = !!opts.delivered;
+      // Remove the 2026 delivery code and, when delivered, the tracking admit E/M.
+      cpt = cpt.filter(c => !hasDeleted2027(R, c).length);
+      if (delivered && hadTracking) cpt = cpt.filter(c => !/\(tracking, not billed\)/.test(c));
+      if (labor) {
+        if (delivered) {
+          cpt.unshift('59431');
+          alt('59080', null, 'Initial-day labor management, straightforward (only if ALL straightforward criteria are met). Labor management is reported separately from delivery in 2027, once per calendar date, only when it leads to delivery.');
+          alt('59081', null, 'Initial-day labor management, complex (any deviation: multiples, non-vertex, prior cesarean/TOLAC, FHR needing intervention, unstable conditions).');
+          alt('59082', null, 'Subsequent-day labor management, straightforward (each later calendar date of continued labor management).');
+          alt('59083', null, 'Subsequent-day labor management, complex.');
+          alt('59432', null, 'If VBAC (vaginal delivery after previous cesarean). Labor management is complex.');
+          alt('59433', null, '3rd-degree laceration repair, separately reportable.');
+          alt('59434', null, '4th-degree laceration repair, separately reportable.');
+          alt('59623', null, 'Uterine tamponade for postpartum hemorrhage (balloon, catheter, vacuum, packing), if done.');
+          note('Labor management 59080-59083 is reported separately from delivery 59431 in 2027: choose straightforward vs complex and initial vs subsequent day. Confirm with coder.');
+          note('Once labor management starts, hospital E/M that same calendar day is not reported by the same physician/group, so the admit E/M is not added here. If labor management did not apply, confirm the E/M with coder.');
+          note('Later inpatient postpartum days: 99231-99233 until discharge; discharge day 99238/99239. Same-day postpartum care is included in 59431.');
+        } else {
+          alt('59431', null, 'Vaginal delivery (when delivered).');
+          alt('59432', null, 'VBAC delivery (when delivered), if prior cesarean.');
+          note('Not yet delivered: admission E/M as in 2026. When delivered, 59431 (VBAC 59432) plus labor management 59080-59083 if labor management leads to delivery.');
+        }
+        if (id === 'IOL') note('Cervical dilator 59200 is unchanged for 2027, but separate reporting depends on whether it was distinct from labor management; payer rules vary. Confirm with coder.');
+      }
+      if (cs) {
+        alt('59502', null, 'Primary cesarean (no prior cesarean; prior vaginal births only)' + (delivered ? '.' : ' (when delivered).'));
+        alt('59503', null, 'Repeat cesarean (any prior cesarean, including after a failed TOLAC)' + (delivered ? '.' : ' (when delivered).'));
+        alt('59504', null, 'Hysterectomy at the same encounter as cesarean, if done.');
+        if (delivered) cpt.unshift('59502 or 59503'); // one entry, not two codes: the routine set does not record prior cesarean
+        note('Cesarean: 59502 if primary (no prior cesarean) or 59503 if repeat (any prior cesarean). Replace "59502 or 59503" with the one that applies. Confirm with coder.');
+        note('A planned/scheduled cesarean has no labor management code. If she went into labor and you managed it before the cesarean, labor management may be reported; confirm with coder.');
+        if (delivered) {
+          cpt = cpt.filter(c => !/^9922\d \(tracking/.test(c));
+          note('Same-day admit/pre-op E/M with a scheduled cesarean is not addressed on the public AMA pages, so the admit E/M is not added here. Confirm with coder.');
+          note('Later inpatient postpartum days: 99231-99233 until discharge; discharge day 99238/99239.');
+        } else note('Not yet delivered: admission E/M as in 2026. When delivered, 59502 (primary) or 59503 (repeat).');
+      }
+    }
+    if (id === 'PP') {
+      note('Postpartum care is reported per encounter with E/M codes in 2027 (modifier TH recommended for outpatient postpartum E/M). Same-day postpartum care is included in the delivery code.');
+      note('Inpatient postpartum days after delivery: 99231-99233 until discharge; discharge day 99238/99239. Confirm with coder.');
+      alt('99231', null, 'Subsequent hospital care, if this is an inpatient postpartum day after the delivery date.');
+    }
+    // Safety net: nothing deleted may remain anywhere in the result.
+    cpt = cpt.filter(c => !hasDeleted2027(R, c).length);
+    const alts2 = alts.filter(a => !(a.kind === 'CPT' && hasDeleted2027(R, a.code).length));
+    const notes2 = notes.filter(n => !hasDeleted2027(R, n).length);
+    return Object.assign({}, rf, { cpt: cpt.join(', '), alts: alts2, notes: notes2, maternity2027: true, dos: dosYMD(opts.dos) });
+  }
+  // Public entry point. opts.dos: date of service (Date, ISO timestamp, or YYYY-MM-DD); default = today (local).
+  // DOS on/before 2026-12-31: identical to the original 2026 output. DOS on/after 2027-01-01: 2027 phase-based maternity codes.
+  function routineFill(R, id, fl, opts) {
+    const rf = routineFill2026(R, id, fl, opts); if (!rf) return rf;
+    opts = opts || {};
+    if (!m27(R) || !maternity2027(opts.dos)) return rf;
+    return apply2027(R, id, rf, opts);
+  }
   function serviceFor(mode, fl) { return mode === 'OB' || mode === 'GYN' ? mode : (fl && (String(fl.ga || '').trim() || String(fl.gp || '').trim()) ? 'OB' : 'GYN'); } // auto: blank GA + G/P = GYN
   function routineMatch(R, text, book) {
     const t = ' ' + String(text || '').toLowerCase() + ' '; let best = null;
@@ -569,13 +709,19 @@
     return best ? best.id : null;
   }
   // Search ICD/CPT across app code tables, CMS-validated descriptions, and routine list.
-  function codeIndex(T, V, R) {
+  function codeIndex(T, V, R, dos) {
     const m = new Map(); const add = (code, label, kind, src) => { const k = kind + code; if (!m.has(k)) m.set(k, { code, label, kind, src }); };
     if (R) { for (const s of R.sets) { for (const c of s.icd) add(c.code, c.label, 'ICD', 'routine (suggested)'); for (const c of s.cpt) add(c.code, c.label, 'CPT', 'routine (suggested)'); } for (const [c, l] of Object.entries(R.em_labels || {})) add(c, l, 'CPT', 'E/M (suggested)'); }
     if (V) for (const [c, v] of Object.entries(V.codes)) add(c, v.desc_fy2026 || '', 'ICD', 'CMS FY2026');
     if (R && R.z3a_valid) for (const c of R.z3a_valid) add(c, 'Weeks of gestation', 'ICD', 'CMS FY2026');
     if (T) { for (const e of T.em) add(e.code, e.label, 'CPT', 'E/M'); for (const card of Object.values(T.cards)) for (const c of card.cpt || []) add(c.code, c.label, 'CPT', 'app table'); }
-    return [...m.values()];
+    let out = [...m.values()];
+    if (R && m27(R) && maternity2027(dos)) { // 2027: hide deleted maternity codes (incl. combined/range entries) and offer the verified 2027 codes
+      const M = m27(R);
+      out = out.filter(x => !(x.kind === 'CPT' && hasDeleted2027(R, x.code).length));
+      for (const [c, l] of Object.entries(M.labels)) if (!out.some(x => x.kind === 'CPT' && x.code === c)) out.push({ code: c, label: l, kind: 'CPT', src: '2027 maternity (suggested)' });
+    }
+    return out;
   }
   function codeSearch(idx, q, max) {
     q = String(q || '').trim().toLowerCase(); if (q.length < 2) return [];
@@ -706,6 +852,6 @@
     return out;
   }
 
-  const api = { toBoardPatient, providerFromPlan, logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
+  const api = { toBoardPatient, providerFromPlan, logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, dosYMD, maternity2027, mapEngineCpt2027, mapEngineCptList2027, hasDeleted2027, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ShiftLog = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OB OnCall">
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/super-coder.css">
 </head>
 <body>
 <header class="hdr">
@@ -52,6 +53,10 @@
       <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="8" width="36" height="32" rx="3"/><path d="M12 16h24M12 24h24M12 32h14"/></svg>
       <span class="st-txt"><span class="st-name">Unit board</span><span class="st-sub">L&amp;D, antepartum and postpartum rooms on this device (initials only)</span></span>
     </a>
+    <button type="button" class="start-tile" id="start-coder" data-go="coder">
+      <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M8 10h32v28H8zM8 18h32M16 26h6M16 32h10M30 26h2M30 32h2"/></svg>
+      <span class="st-txt"><span class="st-name">Super Coder</span><span class="st-sub">Women's health CPT and ICD-10 quick reference, with the Jan 2027 changes</span></span>
+    </button>
   </div>
   <p class="foot"><b>Decision support only · not unit policy · not the medical record · enter no PHI.</b></p>
 </section>
@@ -100,6 +105,7 @@
   <input id="q" type="search" placeholder="Search every card and diagram (e.g. magnesium, JADA, torsion)" autocomplete="off" spellcheck="false">
   <div id="list"></div>
 </section>
+<section id="view-coder" hidden></section>
 <section id="view-log" hidden>
   <div id="profile-box" class="box" hidden>
     <h3>PROVIDER PROFILE (STORED ON THIS DEVICE ONLY)</h3>
@@ -169,7 +175,7 @@
       <p class="privacy-line">Initials only (2-3 letters; add a number like CS2 when two patients share initials). No names, MRNs, DOBs, or other identifiers.</p>
       <p class="alt-tag"><b>Codes are suggestions; provider verifies before billing.</b></p>
       <div id="lg-err" class="privacy-warn" hidden></div>
-      <div class="btns"><button id="lg-add" class="primary" type="button">Add to log</button><button id="lg-cancel" type="button" hidden>Cancel amendment</button></div>
+      <div class="btns"><button id="lg-add" class="primary" type="button">Add to log</button><button id="lg-add-board" type="button">Add to log + Unit board</button><button id="lg-cancel" type="button" hidden>Cancel amendment</button></div>
     </div>
     <div class="box"><h3>THIS SHIFT</h3><p class="alt-tag"><b>Codes are suggestions; provider verifies before billing.</b></p><div class="logwrap"><table id="log-table" class="logtab"></table></div>
       <div class="btns"><button id="lg-closeout" type="button">Close shift log</button><button id="lg-carry" type="button">Bring carry-overs into this shift</button><button id="lg-export" class="primary" type="button">Export PDF</button><button id="lg-purge" type="button" class="danger">Purge after export</button><button id="lg-new" type="button">Start new shift log</button></div>
@@ -231,6 +237,8 @@
 <script src="js/site.js"></script>
 <script src="js/shiftlog.js"></script>
 <script src="js/flow-cues.js"></script>
+<script src="super-coder-data.js"></script>
+<script src="super-coder.js"></script>
 <script src="js/app.js"></script>
 <script src="js/ask.js"></script>
 </body>

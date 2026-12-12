@@ -27,7 +27,7 @@ function looksLike(text) {
     // Precache may still be filling
     for (let i = 0; i < 20; i++) {
       const keys = await caches.keys();
-      if (keys.some(k => /v61-2026-12-08-moveage|v59-2026-12-06-fillempty/.test(k))) {
+      if (keys.some(k => /v63-2026-12-11-supercoder|v59-2026-12-06-fillempty/.test(k))) {
         const k = keys.find(x => /obhg-triage-/.test(x));
         const c = await caches.open(k);
         const reqs = await c.keys();
@@ -37,7 +37,7 @@ function looksLike(text) {
     }
     return { keys: await caches.keys(), cache: null };
   });
-  ok(ready.cache && /v61-2026-12-08-moveage/.test(ready.cache), 'SW installed cache v61-2026-12-08-moveage: ' + JSON.stringify(ready.keys));
+  ok(ready.cache && /v63-2026-12-11-supercoder/.test(ready.cache), 'SW installed cache v63-2026-12-11-supercoder: ' + JSON.stringify(ready.keys));
 
   await p.goto(BASE + 'board.html', { waitUntil: 'networkidle' });
   await p.waitForSelector('#board, #shareBtn');

@@ -2543,6 +2543,12 @@ function findOnBoard(initials) {
   for (const k of Object.keys(state.patients || {})) { const p = state.patients[k]; if (p && String(p.initials || "").toUpperCase() === init) return k; }
   return null;
 }
+/* Same initials already waiting as unassigned (no room yet) on the board. */
+function findUnassigned(initials) {
+  const init = String(initials || "").trim().toUpperCase();
+  if (!init) return -1;
+  return (state.unassigned || []).findIndex(u => u && String(u.initials || "").toUpperCase() === init);
+}
 function resolveClinic(clinic) {
   const want = String(clinic || "").trim().toUpperCase();
   if (!want) return null;
@@ -2554,14 +2560,21 @@ function resolveClinic(clinic) {
 function placeRoomOptions(unitId, keepKey) {
   const u = unitById(unitId);
   if (!u) return `<option value="">No room yet</option>`;
-  const opts = u.rooms.filter(r => { const k = keyOf(u.id, r); return k === keepKey || !patientAt(k); })
-    .map(r => `<option value="${esc(keyOf(u.id, r))}"${keyOf(u.id, r) === keepKey ? " selected" : ""}>${esc(r)}</option>`);
+  /* Every room is listed: empty rooms can be picked; occupied rooms are shown with who is there and cannot be picked
+     (unless it is keepKey, the room this same patient is already in). */
+  const opts = u.rooms.map(r => {
+    const k = keyOf(u.id, r), occ = patientAt(k);
+    if (occ && k !== keepKey) return `<option value="${esc(k)}" disabled>${esc(r)} (occupied: ${esc(String(occ.initials || "?").toUpperCase())})</option>`;
+    return `<option value="${esc(k)}"${k === keepKey ? " selected" : ""}>${esc(r)}${k === keepKey ? " (this patient)" : " (empty)"}</option>`;
+  });
   return (keepKey ? "" : `<option value="">No room yet (unassigned)</option>`) + opts.join("");
 }
 function openPlaceSheet(h) {
   const info = h.info || {};
   const existingKey = findOnBoard(info.initials);
+  const unassignedIdx = existingKey ? -1 : findUnassigned(info.initials);
   const hint = existingKey || resolveClinic(info.clinic);
+  const hintOcc = hint && !existingKey ? patientAt(hint) : null;
   placeCtx = { handoff: h, existingKey: existingKey };
   const mask = document.getElementById("placeMask");
   const bits = [info.initials, info.age ? info.age + "y" : "", info.gp, info.ga,
@@ -2586,13 +2599,30 @@ function openPlaceSheet(h) {
   if (existingKey) uSel.disabled = true; else uSel.disabled = false;
   refill();
   const note = document.getElementById("placeNote");
-  note.hidden = !existingKey;
-  note.textContent = existingKey ? info.initials + " is already on the board in room " + roomLabel(existingKey, true) + ". Adding updates that card, so there is no second copy." : "";
+  const initTxt = String(info.initials || "").toUpperCase();
+  let noteText = "";
+  if (existingKey) noteText = initTxt + " is already on the board in room " + roomLabel(existingKey, true) + ". Adding updates that card, so there is no second copy.";
+  else if (unassignedIdx >= 0) noteText = initTxt + " is already on the board as unassigned (no room yet). Pick a room to give " + initTxt + " that room, or leave \"No room yet\" to update the unassigned card. There is no second copy.";
+  if (hintOcc) noteText = (noteText ? noteText + " " : "") + "The logged room " + roomLabel(hint, true) + " is occupied by " + String(hintOcc.initials || "another patient").toUpperCase() + ", so it is not selected. Pick an empty room or \"No room yet\".";
+  note.hidden = !noteText;
+  note.textContent = noteText;
   document.getElementById("placeCancel").onclick = () => { mask.classList.remove("show"); placeCtx = null; };
   document.getElementById("placeGo").onclick = () => {
     const init = document.getElementById("placeInitials").value.trim().toUpperCase();
     if (!/^[A-Z]{2,3}\d{0,2}$/.test(init)) { note.hidden = false; note.textContent = "Enter the patient's initials (2-3 letters, with an optional number like CS2). No names."; return; }
     const key = rSel.value;
+    // Re-check at the moment of adding (another tab may have filled the room): never replace a different patient.
+    const sitting = key ? patientAt(key) : null;
+    if (sitting && key !== existingKey && String(sitting.initials || "").toUpperCase() !== init) {
+      const keep = key; refill();
+      note.hidden = false; note.textContent = roomLabel(keep, true) + " is now occupied by " + String(sitting.initials || "another patient").toUpperCase() + ". Nothing was changed. Pick an empty room or \"No room yet\".";
+      return;
+    }
+    if (!key && !existingKey && findUnassigned(init) < 0) {
+      const logged = resolveClinic(info.clinic), loggedOcc = logged ? patientAt(logged) : null;
+      const why = loggedOcc ? "The logged room " + roomLabel(logged, true) + " is occupied by " + String(loggedOcc.initials || "another patient").toUpperCase() + ". " : "";
+      if (!confirm(why + "Add " + init + " to the Unit board without a room (unassigned)?")) return;
+    }
     const res = placeIncoming(Object.assign({}, info, { initials: init }), key, mSel.value);
     mask.classList.remove("show");
     let msg = "Added " + init + " to the Unit board";
