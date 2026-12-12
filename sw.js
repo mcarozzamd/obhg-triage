@@ -1,3 +1,4 @@
+// v62 (11 Dec 2026): ANT-04 - severe-HDP BP follow-up within 72 hours of discharge (was 3-5 days) in the chronic HTN follow-up row and the severe-range BP pearl, plus 'Other HDP: BP check by 7-10 days'; weekly antenatal testing from 32+0 'may be considered' if on medication (ACOG CO 828).
 // v61 (8 Dec 2026, staging, local only): Unit board Move room action (patient record and its room-move history move together; occupied rooms cannot be picked) and an Age field on the empty-room quick-add form, saved to the same Age field as the full card. No clinical content changed.
 // v60 (6 Dec 2026, staging, local only): Service worker navigation cache keys board.html separately, the same way nurse.html already was, so opening the Unit board no longer overwrites the cached start page. Offline fallback to index.html stays the start page. No clinical content changed.
 // v59 (6 Dec 2026, staging, local only): Import board gains "Fill empty rooms only" (default) with a preview of fills, kept rooms and conflicts; Replace whole board and Cancel kept; a 24-hour on-device discharge list so a discharged patient is not restored by an import. Applies to QR scan, pasted link or code, board file and one-tap link. QR encoding unchanged; no clinical content changed.
@@ -20,7 +21,7 @@
 // v24 (11 Nov 2026): precaches the plain-name diagram images the app shows; original diagram files are cached on first use.
 // Only deletes caches with its own prefix. Cache-first assets, network-first navigation. No network calls carry user input.
 const PREFIX = 'obhg-triage-';
-const CACHE = PREFIX + 'v61-2026-12-08-moveage';
+const CACHE = PREFIX + 'v62-2026-12-11-ant04';
 const ASSETS = [
   './',
   './index.html',
