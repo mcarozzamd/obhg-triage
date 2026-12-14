@@ -21,9 +21,10 @@
 // v24 (11 Nov 2026): precaches the plain-name diagram images the app shows; original diagram files are cached on first use.
 // Only deletes caches with its own prefix. Cache-first assets, network-first navigation. No network calls carry user input.
 const PREFIX = 'obhg-triage-';
+// v64 (14 Dec 2026): restore the GoatCounter privacy-friendly visit counter in index.html and its CSP allowances (dropped by the v43 rebrand). count.js is cross-origin and never precached; the service worker ignores cross-origin requests.
 // v63 (11 Dec 2026): Super Coder section (women's health CPT + ICD-10-CM quick reference with the Jan 2027 maternity CPT changes; static offline data, no storage, no network).
 // v62 (11 Dec 2026): Patient log -> Unit board reverse transfer made easy to reach: a To board button under each current-shift entry number, plus Add to log + Unit board on the new-entry form. The placement sheet lists every room as empty or occupied (occupied rooms cannot be picked), warns when the logged room is taken, asks before adding with no room, and notes when the same initials are already unassigned. No clinical content changed.
-const CACHE = PREFIX + 'v63-2026-12-11-supercoder';
+const CACHE = PREFIX + 'v64-2026-12-14-goatcounter';
 const ASSETS = [
   './',
   './index.html',

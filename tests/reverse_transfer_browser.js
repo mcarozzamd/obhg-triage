@@ -142,7 +142,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
   await p.goto(BASE+'board.html'); await p.waitForSelector('#board');
   bd=await board();
   ok(bd.patients['2s:220'] && bd.patients['2s:220'].initials==='NP','board persists after reload');
-  ok(!ext.length,'no requests outside the app origin: '+ext.join(', '));
+  const extBad=ext.filter(u=>!/^https:\/\/(gc\.zgo\.at|obhgtriage\.goatcounter\.com)\//.test(u)); ok(!extBad.length,'no requests outside the app origin except the GoatCounter visit counter (restored v64): '+extBad.join(', '));
   ok(!errs.length,'no page errors: '+errs.join('|'));
   console.log((n-f)+'/'+n+' reverse transfer checks');
   await b.close(); process.exitCode=f?1:0;
