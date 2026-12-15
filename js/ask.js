@@ -5,7 +5,7 @@
  * Nothing typed here is stored. Suggestions go by the user's own mail app (mailto), sent only if they choose. */
 (function (root) {
   'use strict';
-  const SUGGEST_TO = '';
+  const SUGGEST_TO = 'mcarozzamd@gmail.com'; // v66b (15 Dec 2026): suggestion inbox chosen by the app owner
   const SUGGEST_SUBJECT = 'Triage app card suggestion';
   const OFFLINE = 'Needs internet. Use the cards or call the on-call provider.';
   const DISCLAIMER = 'Outside resource, not unit policy.';

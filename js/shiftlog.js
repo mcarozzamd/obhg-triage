@@ -149,6 +149,10 @@
   function shiftLabel(sh) { return fmt(sh.start) + ' to ' + (sh.end ? fmt(sh.end) : fmt(nextBoundary(sh.start)) + ' (open)'); }
   // v66: for PDFs and file names: year only plus times of day (no month or day).
   const hm = d => { d = new Date(d); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  // v66b (15 Dec 2026): the Patient log PDF carries the shift START date only (owner request), so overnight shifts don't collide.
+  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function shiftLabelStart(sh) { const s = new Date(sh.start); return 'Shift starting ' + MONTHS[s.getMonth()] + ' ' + s.getDate() + ', ' + s.getFullYear() + ', ' + hm(s) + ' to ' + (sh.end ? hm(sh.end) : hm(nextBoundary(sh.start)) + ' (open)'); }
+  function shiftPdfName(sh) { const s = new Date(sh.start); return 'Shift_Log_' + ymd(s) + '_' + hm(s).replace(':', '') + '.pdf'; }
   function shiftLabelNoDate(sh) { const s = new Date(sh.start); return s.getFullYear() + ' shift, ' + hm(s) + ' to ' + (sh.end ? hm(sh.end) : hm(nextBoundary(sh.start)) + ' (open)'); }
   function nextBoundary(t) { const s = shiftStart(t); s.setDate(s.getDate() + 1); return s; } // next 08:00 after t
   // Shifts: { id, start ISO, end ISO|null, entries: [] }. Current = the one with end === null.
@@ -321,7 +325,7 @@
       y = H - M - 4;
       T(M, y, 'SHIFT PATIENT LOG', 16, true); y -= 18;
       T(M, y, 'Provider: ' + profile.name + (profile.title ? ', ' + profile.title : '') + '    Site: ' + profile.site, 10, false); y -= 13;
-      T(M, y, 'Shift: ' + shiftLabelNoDate(shift), 10, false); y -= 16;
+      T(M, y, shiftLabelStart(shift), 10, false); y -= 16;
       let x = M; COLS.forEach((c, i) => { wrap(c, widths[i] - 4, 7).forEach((ln, j) => T(x + 2, y - j * 9, ln, 7, true)); x += widths[i]; }); y -= 14; L(M, y, W - M, y, 1); y -= 11;
     };
     const newPage = () => { if (ops.length) { footer(); pages.push(ops); } ops = []; header(); };
@@ -864,6 +868,6 @@
     return out;
   }
 
-  const api = { toBoardPatient, providerFromPlan, logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, dosYMD, maternity2027, mapEngineCpt2027, mapEngineCptList2027, hasDeleted2027, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, shiftLabelNoDate, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
+  const api = { toBoardPatient, providerFromPlan, logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, dosYMD, maternity2027, mapEngineCpt2027, mapEngineCptList2027, hasDeleted2027, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, shiftLabelNoDate, shiftLabelStart, shiftPdfName, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ShiftLog = api;
 })(typeof self !== 'undefined' ? self : this);

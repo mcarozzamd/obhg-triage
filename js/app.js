@@ -385,7 +385,7 @@
     const pf = store.getProfile(), sh = store.get(id); if (!sh) return;
     const str = SL.buildPDF(pf, sh);
     const bytes = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 255;
-    const name = 'Shift_Log_' + new Date(sh.start).getFullYear() + '_' + (window.PrivacyGuard ? window.PrivacyGuard.tod(new Date()).replace(':', '') : 'export') + '.pdf'; // v66: year only, no month/day
+    const name = SL.shiftPdfName(sh); // v66b: shift START date + start time, e.g. Shift_Log_2026-12-15_0800.pdf
     const file = new File([bytes], name, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: 'SHIFT PATIENT LOG' }); return 'shared'; } catch (err) { if (err && err.name === 'AbortError') return 'cancelled'; }

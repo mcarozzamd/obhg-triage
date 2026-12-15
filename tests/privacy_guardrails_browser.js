@@ -80,12 +80,20 @@ const FAKE='pt name is Jane Doe DOB 1/2/1990 MRN 12345678 call 903-555-0100 epid
  await p.click('#lg-add'); await p.waitForTimeout(200);
  const ent=await p.evaluate(()=>{const o=JSON.parse(localStorage.getItem('shiftlog_logs'));return Object.values(o).find(s=>!s.end).entries[0];});
  ok(ent && ent.initials==='QR' && !/Jane|2026|555/.test(ent.plan),'saved log entry has the scrubbed Plan');
- const lg=await p.evaluate(()=>{const SL=window.ShiftLog; const st=SL.Store(); const sh=st.current(); return {pdf:SL.buildPDF(st.getProfile(),sh), exp:JSON.stringify(SL.logExportPayload(sh,st.getProfile()))};});
- ok(!hasDate(lg.pdf.replace(/\/Length \d+/g,'')),'log PDF has no calendar date');
- ok(/Shift: \d{4} shift, 08:00 to 08:00/.test(lg.pdf),'log PDF shows year only plus shift times');
+ const lg=await p.evaluate(()=>{const SL=window.ShiftLog; const st=SL.Store(); const sh=st.current(); const s=new Date(sh.start); return {pdf:SL.buildPDF(st.getProfile(),sh), exp:JSON.stringify(SL.logExportPayload(sh,st.getProfile())), name:SL.shiftPdfName(sh), ymd:s.getFullYear()+'-'+String(s.getMonth()+1).padStart(2,'0')+'-'+String(s.getDate()).padStart(2,'0'), mdy:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][s.getMonth()]+' '+s.getDate()+', '+s.getFullYear()};});
+ // v66b: the log PDF carries the shift START date only (header + file name); entries and the Generated line stay time-only
+ ok(lg.pdf.includes('Shift starting '+lg.mdy+', 08:00 to 08:00'),'log PDF header shows the shift start date (Shift starting '+lg.mdy+', 08:00 to 08:00)');
+ const pdfDates=(lg.pdf.match(/\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{1,2}, \d{4}|\b(?:19|20)\d{2}-\d{2}-\d{2}|\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/g)||[]);
+ ok(pdfDates.length===1,'the shift start date is the only calendar date in the log PDF ('+pdfDates.join(' | ')+')');
+ ok(lg.name==='Shift_Log_'+lg.ymd+'_0800.pdf','log PDF file name carries the shift start date ('+lg.name+')');
  ok(!hasDate(lg.exp) && !/"s\d{10,}/.test(lg.exp),'log data file / link has no calendar date or date-based shift id');
  ok(await p.evaluate(()=>window.ShiftLog.validateEntry({initials:'J1',diagnosis:'x',disposition:'Observation'}).some(e=>/2-4 letters/.test(e))),'log rejects non-letter initials');
  await p.screenshot({path:path.join(SHOTS,'v66-log-scrubbed.png')});
+ // v66b: Suggest a card opens a mailto to Michael's Gmail
+ await p.goto(BASE+'index.html'); await p.waitForSelector('#ask-suggest',{state:'attached'});
+ await p.evaluate(()=>{const q=document.getElementById('ask-q'); if(q){q.value='postpartum headache'; q.dispatchEvent(new Event('input',{bubbles:true}));}});
+ const sug=await p.getAttribute('#ask-suggest','href');
+ ok(/^mailto:mcarozzamd@gmail\.com\?subject=Triage%20app%20card%20suggestion/.test(sug),'Suggest a card opens a mailto to mcarozzamd@gmail.com ('+sug.slice(0,90)+')');
  ok(!errs.length,'no page errors'+(errs.length?': '+errs.join(' | '):''));
  console.log(n-f+'/'+n+' passed'); await b.close(); process.exit(f?1:0);
 })().catch(e=>{console.error(e);process.exit(1);});
