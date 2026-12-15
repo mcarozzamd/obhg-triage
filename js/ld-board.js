@@ -1,6 +1,7 @@
 /* Unit board (L&D, antepartum, postpartum): patient data in local IndexedDB only; room layout in localStorage; share is user-initiated. */
 
 const SITES = self.LD_BOARD_SITES;
+const PG = self.PrivacyGuard; // js/privacy-guard.js (v66): initials only, no other identifiers
 const FE = self.FillEmpty; // js/fill-empty.js: Fill empty rooms only planner and the 24-hour discharge list
 const EXAMPLES = self.LD_BOARD_EXAMPLES;
 const CHECKOUT_TIMES = ["21:00", "02:00"];
@@ -249,6 +250,8 @@ function fmtTime(ts) {
 function fmtDateTime(ts) {
   const d = parseISO(ts);
   if (!d) return "";
+  // v66: real boards show the time of day only (no calendar date on anything patient-linked); example boards keep the demo date.
+  if (!(typeof state !== "undefined" && state && state.example)) { const t = fmtTime(ts); return t ? t + " CT" : ""; }
   try {
     return new Intl.DateTimeFormat("en-US", { timeZone: TZ, weekday: "short", month: "short", day: "numeric",
       year: "numeric", hour: "numeric", minute: "2-digit", hour12: false }).format(d) + " CT";
@@ -654,7 +657,12 @@ function parseDictation(text) {
   }
   // Everything not parsed goes to Notes (shown in the preview; saved only on confirm).
   const rest = s.replace(/^[\s,;:.\-]+|[\s,;:\-]+$/g, "").trim();
-  if (rest) { result.applied.notes = rest; result.tokens.push("Notes: “" + rest + "”"); }
+  if (rest) {
+    const sc = PG ? PG.scrub(rest) : { text: rest, changed: false, removed: [] };
+    if (sc.text) { result.applied.notes = sc.text; result.tokens.push("Notes: “" + sc.text + "”"); }
+    if (sc.changed) { result.privacy = PG.notice(sc.removed, "Notes"); result.tokens.push(result.privacy); }
+  }
+  if (PG && result.initials && !PG.initialsOk(result.initials)) result.errors.push("Initials must be 2-4 letters (e.g. JS). " + PG.INITIALS_HINT);
   if (!result.room) {
     if (result.initials) {
       const hit = allPatients().find(p => (p.initials || "").toUpperCase() === result.initials);
@@ -803,6 +811,8 @@ function setCore(room, field, value) {
   const p = patientAt(room);
   if (!p) return;
   if (field === "ga") value = normalizeGa(value);
+  else if (field === "age") value = PG ? PG.safeAge(value) : value;
+  else if (PG && (field === "notes" || field === "next_step" || field === "indication" || field === "status")) value = scrubbed(room, field, value);
   else if (field === "gp") value = normalizeGp(value) || String(value || "").trim().slice(0, 12);
   else if (field === "nurse" || field === "provider_name" || field === "provider_clinic") value = String(value || "").replace(/\s+/g, " ").trim().slice(0, 60);
   p[field] = value;
@@ -813,12 +823,24 @@ function setCore(room, field, value) {
   saveState();
   render();
 }
+/* v66: free text is scrubbed of names, dates, MRN-like numbers, phone, email and ages over 89; a short notice shows on the card. */
+let privacyFlash = null;
+function scrubbed(room, field, value) {
+  if (!PG) return value;
+  const r = PG.scrub(value);
+  if (r.changed) {
+    privacyFlash = { room: room, msg: PG.notice(r.removed) };
+    try { showToast(PG.notice(r.removed)); } catch (e) {}
+  }
+  return r.text;
+}
 function setField(room, id, value) {
   const p = patientAt(room);
   if (!p) return;
   const ts = iso(clock());
   p.fields = p.fields || {};
   if (id === "ebl") value = String(value == null ? "" : value).replace(/\D/g, "").slice(0, 5);
+  else if (PG && typeof value === "string" && !/^\d{1,2}:\d{2}$/.test(value.trim())) value = scrubbed(room, id, value);
   p.fields[id] = { value: value, updated: ts };
   if (id === "delivery_route" && value) { p.mode = "postpartum"; p.modeSet = true; }
   p.updated = ts;
@@ -941,7 +963,8 @@ function renderCard(room, p, now, forceOpen) {
       <div class="card-body"><div class="empty-body">
         <p>Add a patient to ${esc(u ? u.code : "")} ${esc(label)}, or dictate starting with ${esc((layout.length > 1 && u ? u.code + " " : "") + label)}.</p>
         <form class="add-patient" data-room="${esc(room)}">
-          <label>Initials <input name="initials" maxlength="5" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
+          <label>Initials <input name="initials" maxlength="6" pattern="[A-Za-z]{2,4}[0-9]{0,2}" title="2-4 letters, e.g. JS or CS2" required autocomplete="off" autocapitalize="characters" aria-label="Initials for room ${esc(label)}"></label>
+          <p class="privacy-hint initials-hint">Initials only. No names, MRNs, or DOBs.</p>
           <label>Age <input name="age" maxlength="3" inputmode="numeric" autocomplete="off" placeholder="e.g. 32" aria-label="Age for room ${esc(label)}"></label>
           <label>G/P <input name="gp" maxlength="8" inputmode="text" autocomplete="off" placeholder="e.g. 2/1" aria-label="Gravida and para for room ${esc(label)}"></label>
           <label>GA <input name="ga" maxlength="12" autocomplete="off" placeholder="e.g. 39w2d or 39.2" aria-label="Gestational age for room ${esc(label)}"></label>
@@ -987,7 +1010,9 @@ function renderCard(room, p, now, forceOpen) {
   body += `<div class="field"><div class="flab">${isLD ? "Next step / due (free text)" : "Plan (free text)"}</div>
     <textarea data-core="next_step" data-room="${esc(room)}">${esc(p.next_step || "")}</textarea></div>`;
   body += `<div class="field notes"><div class="flab">Notes (free text; dictation adds anything it does not recognize here)</div>
-    <textarea data-core="notes" data-room="${esc(room)}">${esc(p.notes || "")}</textarea></div>`;
+    <textarea data-core="notes" data-room="${esc(room)}">${esc(p.notes || "")}</textarea>
+    <div class="privacy-hint">${esc(PG ? PG.INITIALS_HINT : "")} No dates.</div></div>`;
+  if (privacyFlash && privacyFlash.room === room) { body += `<div class="privacy-note" role="status">${esc(privacyFlash.msg)}</div>`; privacyFlash = null; }
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
   body += roomMovesHtml(p);
@@ -1247,8 +1272,9 @@ function normalizeGa(raw) {
   return t;
 }
 function addPatientToRoom(room, initials, mode, ga, gp, extra) {
-  const init = String(initials || "").trim().toUpperCase();
+  const init = PG ? PG.cleanInitials(initials) : String(initials || "").trim().toUpperCase();
   if (!room || !init) return;
+  if (PG && !PG.initialsOk(init)) { showToast("Initials must be 2-4 letters (e.g. JS, or CS2 for a second JS). " + PG.INITIALS_HINT); return; }
   if (roomList().indexOf(String(room)) < 0) return;
   const unitModes = modesFor(unitOfKey(room));
   const ts = iso(clock());
@@ -1265,7 +1291,7 @@ function addPatientToRoom(room, initials, mode, ga, gp, extra) {
   extra = extra || {};
   const nurseN = String(extra.nurse || "").replace(/\s+/g, " ").trim().slice(0, 40);
   if (nurseN) p.nurse = nurseN;
-  const ageN = String(extra.age == null ? "" : extra.age).replace(/\D/g, "").slice(0, 3);
+  const ageN = PG ? PG.safeAge(extra.age) : String(extra.age == null ? "" : extra.age).replace(/\D/g, "").slice(0, 3);
   if (ageN) p.age = ageN;
   p.mode = unitModes.indexOf(mode) >= 0 ? mode : defaultMode(unitOfKey(room));
   if (p.mode !== defaultMode(unitOfKey(room))) p.modeSet = true;
@@ -1523,8 +1549,10 @@ function exportPayload() {
     unassigned: state.unassigned || []
   };
 }
+/* v66: what leaves the phone (link, QR, data file) carries times of day only and scrubbed free text. */
+function sharePayload() { return PG ? PG.dateFree(exportPayload()) : exportPayload(); }
 function boardFileName() {
-  return "unit-board-" + siteId + "-" + (new Date().toISOString().slice(0,10)) + ".json";
+  return "unit-board-" + siteId + "-" + stampHHMM() + ".json"; // v66: no calendar date in file names
 }
 /* Replace whole board: the discharge list stays, except for patients the incoming board puts back on purpose. */
 function keptDischarged(list, board) {
@@ -1625,7 +1653,7 @@ function downloadBlob(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function downloadBoardFile() {
-  downloadBlob(new Blob([JSON.stringify(exportPayload(), null, 2)], { type: "application/json" }), boardFileName());
+  downloadBlob(new Blob([JSON.stringify(sharePayload(), null, 2)], { type: "application/json" }), boardFileName());
 }
 async function shareFile(file, title, text, fallback) {
   try {
@@ -1701,7 +1729,7 @@ async function decodeBoardHash(s) {
   return decodeHashJSON(s);
 }
 async function boardShareUrl() {
-  return boardPageUrl() + "#board=" + await encodeBoardHash(exportPayload());
+  return boardPageUrl() + "#board=" + await encodeBoardHash(sharePayload());
 }
 function deviceShareText() {
   const body = boardText().split("\n");
@@ -1921,7 +1949,8 @@ function boardPDF() {
   for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
   return bytes;
 }
-function pdfFileName() { return "unit-board-" + siteId + "-" + (new Date().toISOString().slice(0, 10)) + ".pdf"; }
+function pdfFileName() { return "unit-board-" + siteId + "-" + stampHHMM() + ".pdf"; } // v66: no calendar date in file names
+function stampHHMM() { return (PG ? PG.tod(new Date()) : fmtTime(iso(new Date()))).replace(":", ""); }
 function renderPrintView() {
   const el = document.getElementById("printView");
   if (!el) return;
@@ -2317,7 +2346,8 @@ async function fillEmptyPayload(board, plan) {
 }
 /* Shared by links, pasted codes, board files and QR scans. Asks first; never changes the board without a yes. */
 async function importDecoded(data, say, label) {
-  const board = data && data.type === "ob-oncall-bundle" ? data.board : data;
+  let board = data && data.type === "ob-oncall-bundle" ? data.board : data;
+  if (PG && board && typeof board === "object") board = PG.scrubPayload(PG.restoreDates(board));
   if (!board) { say("That " + label + " has no board in it."); return false; }
   if (board.type !== "obhg-ld-board" && board.type !== "ob-oncall-board") { say("Could not load that " + label + ". This " + label + " is not a shared unit board."); return false; }
   const plan = planImport(board);
@@ -2426,7 +2456,7 @@ async function openQrShare() {
   const mask = document.getElementById("qrMask"), how = document.getElementById("qrHow");
   document.getElementById("qrDisclaimer").textContent = SHARE_DISCLAIMER;
   try {
-    const token = await encodeBoardHash(exportPayload());
+    const token = await encodeBoardHash(sharePayload());
     qrParts = self.QRShare.splitToken(token);
   } catch (e) {
     qrParts = [];
@@ -2609,7 +2639,7 @@ function openPlaceSheet(h) {
   document.getElementById("placeCancel").onclick = () => { mask.classList.remove("show"); placeCtx = null; };
   document.getElementById("placeGo").onclick = () => {
     const init = document.getElementById("placeInitials").value.trim().toUpperCase();
-    if (!/^[A-Z]{2,3}\d{0,2}$/.test(init)) { note.hidden = false; note.textContent = "Enter the patient's initials (2-3 letters, with an optional number like CS2). No names."; return; }
+    if (!/^[A-Z]{2,4}\d{0,2}$/.test(init)) { note.hidden = false; note.textContent = "Enter the patient's initials (2-4 letters, with an optional number like CS2). No names."; return; }
     const key = rSel.value;
     // Re-check at the moment of adding (another tab may have filled the room): never replace a different patient.
     const sitting = key ? patientAt(key) : null;

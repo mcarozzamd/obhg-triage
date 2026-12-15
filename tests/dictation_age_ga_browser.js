@@ -15,7 +15,7 @@ const SHOTS=process.env.SHOTS||'/workspace/medical/meddir/site-director/unit-boa
   ['AP 12 KL 19 year old 31 wks PPROM on latency abx',{room:'appp:12',initials:'KL',age:'19',ga:'31w',notes:'PPROM on latency abx'}],
   ['LD 8 TR 36 yrs GA 38 2 cm',{initials:'TR',age:'36',ga:'38w',exam:'2 cm',notes:''}],
   ['LD 9 JJ 39w 6 cm',{ga:'39w',exam:'6 cm',notes:''}],
-  ['LD 10 QQ 99 yo feeling pressure',{age:'',notes:'99 yo feeling pressure'}],
+  ['LD 10 QQ 99 yo feeling pressure',{age:'',notes:'90+ y feeling pressure'}], // v66: ages over 89 aggregate to 90+ in Notes
   ['LD 11 ZZ 6 cm pit 4',{age:'',ga:'',exam:'6 cm',oxy:'4',notes:''}],
   ['LD 12 KK EGA40.1 IOL',{initials:'KK',ga:'40w1d',notes:'IOL'}],
   ['LD 13 NN 39.6 labor',{initials:'NN',ga:'39w6d',notes:'labor'}],

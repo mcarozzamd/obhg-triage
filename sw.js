@@ -1,3 +1,4 @@
+// v66 (15 Dec 2026): privacy guardrails (initials only, no other identifiers). New js/privacy-guard.js: Board and Patient log free text is scrubbed of names, calendar dates, MRN-like numbers, phone, email, SSN, street addresses and ages over 89 (times of day kept); dictation's Notes fallback goes through the same filter; shared board/log links, QR codes and data files carry times of day only (shift ids replaced); PDFs and file names have no month/day (year only on the log PDF); initials 2-4 letters with the optional duplicate suffix; Patient log 'keep until I delete' removed (old setting becomes 90 days). No clinical content changed.
 // v62 (11 Dec 2026): ANT-04 - severe-HDP BP follow-up within 72 hours of discharge (was 3-5 days) in the chronic HTN follow-up row and the severe-range BP pearl, plus 'Other HDP: BP check by 7-10 days'; weekly antenatal testing from 32+0 'may be considered' if on medication (ACOG CO 828).
 // v61 (8 Dec 2026, staging, local only): Unit board Move room action (patient record and its room-move history move together; occupied rooms cannot be picked) and an Age field on the empty-room quick-add form, saved to the same Age field as the full card. No clinical content changed.
 // v60 (6 Dec 2026, staging, local only): Service worker navigation cache keys board.html separately, the same way nurse.html already was, so opening the Unit board no longer overwrites the cached start page. Offline fallback to index.html stays the start page. No clinical content changed.
@@ -25,7 +26,7 @@ const PREFIX = 'obhg-triage-';
 // v64 (14 Dec 2026): restore the GoatCounter privacy-friendly visit counter in index.html and its CSP allowances (dropped by the v43 rebrand). count.js is cross-origin and never precached; the service worker ignores cross-origin requests.
 // v63 (11 Dec 2026): Super Coder section (women's health CPT + ICD-10-CM quick reference with the Jan 2027 maternity CPT changes; static offline data, no storage, no network).
 // v62 (11 Dec 2026): Patient log -> Unit board reverse transfer made easy to reach: a To board button under each current-shift entry number, plus Add to log + Unit board on the new-entry form. The placement sheet lists every room as empty or occupied (occupied rooms cannot be picked), warns when the logged room is taken, asks before adding with no room, and notes when the same initials are already unassigned. No clinical content changed.
-const CACHE = PREFIX + 'v65-2026-12-15-goatcounter-board-nurse';
+const CACHE = PREFIX + 'v66-2026-12-15-privacy-guardrails';
 const ASSETS = [
   './',
   './index.html',
@@ -39,6 +40,7 @@ const ASSETS = [
   './js/flowplans.js',
   './js/sites-config.js',
   './js/site.js',
+  './js/privacy-guard.js',
   './js/shiftlog.js',
   './js/app.js',
   './js/flow-cues.js',

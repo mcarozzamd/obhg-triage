@@ -328,7 +328,9 @@
     if (ev.target.closest('[data-update-save]')) {
       try {
         if (store.current().id !== id) throw new Error('Shift changed. Refresh the log before updating.');
-        const text = card.querySelector('[data-update-text]').value.trim(), issues = E.privacyCheck(text);
+        const PGu = window.PrivacyGuard, box = card.querySelector('[data-update-text]');
+        if (PGu) { const sc = PGu.scrub(box.value); if (sc.changed) { box.value = sc.text; throw new Error(PGu.notice(sc.removed) + ' Check the update, then tap again.'); } }
+        const text = box.value.trim(), issues = E.privacyCheck(text);
         if (issues.length) throw new Error(issues.join(' '));
         store.appendUpdate(id, n, text); const draft = rowDrafts.get(rowKey(id, n)) || {}; draft.update = ''; rowDrafts.set(rowKey(id, n), draft); renderLog(); toast('Update appended (CT).');
       } catch (err) { rowStatus(card, err.message); } return;
@@ -383,7 +385,7 @@
     const pf = store.getProfile(), sh = store.get(id); if (!sh) return;
     const str = SL.buildPDF(pf, sh);
     const bytes = new Uint8Array(str.length); for (let i = 0; i < str.length; i++) bytes[i] = str.charCodeAt(i) & 255;
-    const name = 'Shift_Log_' + SL.shiftLabel(sh).slice(0, 16).replace(' ', '_').replace(':', '') + '.pdf';
+    const name = 'Shift_Log_' + new Date(sh.start).getFullYear() + '_' + (window.PrivacyGuard ? window.PrivacyGuard.tod(new Date()).replace(':', '') : 'export') + '.pdf'; // v66: year only, no month/day
     const file = new File([bytes], name, { type: 'application/pdf' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try { await navigator.share({ files: [file], title: 'SHIFT PATIENT LOG' }); return 'shared'; } catch (err) { if (err && err.name === 'AbortError') return 'cancelled'; }
@@ -515,11 +517,26 @@
   const clearForm = () => { F.forEach(f => { $('lg-' + f).value = ''; }); ['lg-hpi', 'lg-hpi2', 'lg-ap', 'lg-apentry', 'lg-ap-sel'].forEach(id => { $(id).value = ''; }); $('lg-ap-fallback').hidden = true; clearTimeout(deb); $('lg-codeq').value = ''; $('lg-coderes').innerHTML = ''; $('lg-routine-alts').innerHTML = ''; $('lg-svc').value = 'AUTO'; document.querySelectorAll('[data-rt].on').forEach(b => b.classList.remove('on')); activeRt = null; auto.clear(); lgCard = ''; lastR = null; lastAP = null;
     $('lg-sugg').hidden = true; $('lg-triage').hidden = true; amending = null; $('lg-form-title').textContent = 'NEW ENTRY'; $('lg-add').textContent = 'Add to log'; $('lg-cancel').hidden = true; $('lg-amend-note').hidden = true; $('lg-add-board').hidden = false; };
   $('lg-cancel').onclick = clearForm;
+  // v66: strips names, dates, MRN-like numbers, phone, email and ages over 89 from the log's free text, puts the cleaned
+  // text back in the form and asks for one more tap so the provider sees exactly what will be saved.
+  function privacyScrubForm(e) {
+    const PG = window.PrivacyGuard; if (!PG) return false;
+    const removed = [];
+    for (const f of ['diagnosis', 'clinic', 'plan', 'charges']) {
+      const r = PG.scrub(e[f] || '');
+      if (r.changed) { e[f] = r.text; $('lg-' + f).value = r.text; r.removed.forEach(x => { if (removed.indexOf(x) < 0) removed.push(x); }); }
+    }
+    if (e.age) { const a = PG.safeAge(e.age); if (a !== e.age) { e.age = a; $('lg-age').value = a; if (removed.indexOf('age over 89') < 0) removed.push('age over 89'); } }
+    if (!removed.length) return false;
+    $('lg-err').hidden = false; $('lg-err').textContent = PG.notice(removed) + ' Check the entry, then tap again to save.';
+    return true;
+  }
   // Reverse transfer at save time: save the new entry to the Patient log, then open the Unit board to place it.
   $('lg-add-board').onclick = () => {
     if (amending) return;
     const e = {}; F.forEach(f => { e[f] = $('lg-' + f).value.trim(); }); e.card = lgCard;
     e.plan = SL.summarizePlan(e.plan || $('lg-apentry').value);
+    if (privacyScrubForm(e)) return;
     const errs = SL.validateEntry(e).concat(E.privacyCheck([e.diagnosis, e.clinic, e.plan].join(' ')));
     $('lg-err').hidden = !errs.length; $('lg-err').innerHTML = errs.map(esc).join('<br>');
     if (errs.length) return;
@@ -530,6 +547,7 @@
   $('lg-add').onclick = () => {
     const e = {}; F.forEach(f => { e[f] = $('lg-' + f).value.trim(); }); e.card = lgCard;
     e.plan = SL.summarizePlan(e.plan || $('lg-apentry').value);
+    if (privacyScrubForm(e)) return;
     const errs = SL.validateEntry(e).concat(E.privacyCheck([e.diagnosis, e.clinic, e.plan].join(' ')));
     $('lg-err').hidden = !errs.length; $('lg-err').innerHTML = errs.map(esc).join('<br>');
     if (errs.length) return;
@@ -607,7 +625,7 @@
   });
   $('lg-share-data').onclick = async () => {
     const sh = store.current(); const blob = new Blob([JSON.stringify(SL.logExportPayload(sh, store.getProfile()), null, 2)], { type: 'application/json' });
-    const name = 'shift-log-' + new Date().toISOString().slice(0, 10) + '.json'; const file = new File([blob], name, { type: 'application/json' });
+    const name = 'shift-log-' + (window.PrivacyGuard ? window.PrivacyGuard.tod(new Date()).replace(':', '') : 'export') + '.json'; // v66: no calendar date const file = new File([blob], name, { type: 'application/json' });
     const text = 'only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop\n\nData file for Load shared log in OB OnCall. For a readable copy, use Export PDF.';
     try { if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [file] }))) { await navigator.share({ files: [file], title: 'SHIFT LOG DATA FILE', text }); return; } }
     catch (err) { if (err && err.name === 'AbortError') return; }

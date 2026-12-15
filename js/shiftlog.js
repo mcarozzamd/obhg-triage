@@ -5,6 +5,10 @@
   // Per-site storage prefix (sites.js); the first site keeps the original 'shiftlog_' keys so nothing saved earlier moves.
   const PREFIX = root.OBSites ? root.OBSites.ns('shiftlog_') : 'shiftlog_';
   const FLOW_TEXT = typeof module !== 'undefined' && module.exports ? require('./flowplans.js') : root.FlowPlanText || {};
+  // v66 (15 Dec 2026): privacy guard. Initials only, no other identifiers; free text scrubbed; shared files carry times of day only.
+  const PG = typeof module !== 'undefined' && module.exports ? require('./privacy-guard.js') : root.PrivacyGuard || null;
+  const SCRUB_FIELDS = ['diagnosis', 'clinic', 'plan', 'charges'];
+  function scrubEntry(e) { if (!PG || !e) return e; for (const f of SCRUB_FIELDS) if (e[f]) e[f] = PG.scrub(e[f]).text; if (e.age !== undefined && e.age !== '') e.age = PG.safeAge(e.age); return e; }
   const K_PROFILE = PREFIX + 'profile', K_LOGS = PREFIX + 'logs';
   const RETAIN_DEFAULT = 30;
   const DISPOSITIONS = ['Discharged home', 'Admitted L&D', 'Admitted antepartum', 'Admitted GYN', 'Admitted postpartum', 'Observation', 'To OR', 'Transferred', 'Other'];
@@ -122,9 +126,10 @@
 
   function validateEntry(e) {
     const errs = [];
-    // 2-3 letters plus an optional 1-2 digit suffix when two patients share initials (e.g. CS2). 30 Nov 2026.
-    if (!/^[A-Za-z]{2,3}\d{0,2}$/.test(e.initials || '')) errs.push('Initials must be 2-3 letters, with an optional 1-2 digit suffix (e.g. CS2).');
-    if (e.age !== '' && e.age != null && !/^\d{1,3}$/.test(String(e.age))) errs.push('Age must be a number.');
+    // 2-4 letters (v66; was 2-3) plus an optional 1-2 digit suffix when two patients share initials (e.g. CS2). 30 Nov 2026.
+    // v66: 2-4 letters (initials only), still with the optional duplicate suffix.
+    if (!/^[A-Za-z]{2,4}\d{0,2}$/.test(e.initials || '')) errs.push('Initials must be 2-4 letters, with an optional 1-2 digit suffix (e.g. CS2). Initials only. No names, MRNs, or DOBs.');
+    if (e.age !== '' && e.age != null && !/^\d{1,3}$|^90\+$/.test(String(e.age))) errs.push('Age must be a number.');
     if (e.ga && !/^\d{1,2}w(\d)?d?$|^\d{1,2}w\dd$|^\d{1,2}$/i.test(e.ga.replace(/\s/g, ''))) errs.push('GA format e.g. 37w2d.');
     if (e.gp && !normalizeGP(e.gp)) errs.push('G/P format e.g. 2/1, G2P1, G1, or G0.');
     if (!e.diagnosis) errs.push('Diagnosis required.');
@@ -139,9 +144,12 @@
   }
 
   function mem() { const m = {}; return { getItem: k => (k in m ? m[k] : null), setItem: (k, v) => { m[k] = String(v); }, removeItem: k => { delete m[k]; } }; }
-  const RETENTION_OPTS = [7, 30, 90, 0]; // 0 = keep until I delete
+  const RETENTION_OPTS = [7, 30, 90]; // v66: "keep until I delete" removed; 90 days is the cap (old 0 settings become 90)
   const fmt = d => { d = new Date(d); return ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); };
   function shiftLabel(sh) { return fmt(sh.start) + ' to ' + (sh.end ? fmt(sh.end) : fmt(nextBoundary(sh.start)) + ' (open)'); }
+  // v66: for PDFs and file names: year only plus times of day (no month or day).
+  const hm = d => { d = new Date(d); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+  function shiftLabelNoDate(sh) { const s = new Date(sh.start); return s.getFullYear() + ' shift, ' + hm(s) + ' to ' + (sh.end ? hm(sh.end) : hm(nextBoundary(sh.start)) + ' (open)'); }
   function nextBoundary(t) { const s = shiftStart(t); s.setDate(s.getDate() + 1); return s; } // next 08:00 after t
   // Shifts: { id, start ISO, end ISO|null, entries: [] }. Current = the one with end === null.
   function Store(ls) {
@@ -155,8 +163,9 @@
     const save = o => ls.setItem(K_LOGS, JSON.stringify(o));
     const mk = (o, t) => { let id = 's' + t.getTime(); while (o[id]) id += 'b'; o[id] = { id, start: t.toISOString(), end: null, entries: [] }; return o[id]; };
     const api = {
-      getProfile: () => read(K_PROFILE, null),
-      setProfile: p => { const r = Number(p.retention); ls.setItem(K_PROFILE, JSON.stringify({ name: String(p.name || '').slice(0, 80), title: String(p.title || '').slice(0, 40), site: String(p.site || 'My unit').slice(0, 80), retention: RETENTION_OPTS.includes(r) ? r : 30 })); },
+      getProfile: () => { const p = read(K_PROFILE, null); if (p && Number(p.retention) === 0) { p.retention = 90; try { ls.setItem(K_PROFILE, JSON.stringify(p)); } catch (_) {} } return p; },
+      setProfile: p => { const r0 = Number(p.retention), r = r0 === 0 ? 90 : r0; // v66: an old 'keep until I delete' (0) becomes 90 days
+      ls.setItem(K_PROFILE, JSON.stringify({ name: String(p.name || '').slice(0, 80), title: String(p.title || '').slice(0, 40), site: String(p.site || 'My unit').slice(0, 80), retention: RETENTION_OPTS.includes(r) ? r : 30 })); },
       retention: () => { const p = api.getProfile(); return p && RETENTION_OPTS.includes(p.retention) ? p.retention : 30; },
       allLogs: load,
       // Returns the open shift, applying automatic 08:00 rollover (closes a shift that crossed a boundary).
@@ -180,14 +189,14 @@
         const id = api.current(now).id; const o = load(); const sh = o[id];
         const rec = { n: sh.entries.length + 1, ts: new Date(now || Date.now()).toISOString(), voided: false };
         for (const c of AMEND_FIELDS) rec[c] = String(entry[c] == null ? '' : entry[c]).trim();
-        rec.initials = rec.initials.toUpperCase(); sh.entries.push(rec); save(o); return rec;
+        rec.initials = rec.initials.toUpperCase(); scrubEntry(rec); sh.entries.push(rec); save(o); return rec;
       },
       // Amend in place (not voided rows). Keeps an audit trail: amendedTs + amendments[{ts, changes:{field:[old,new]}}].
       amend(id, n, entry, now) {
         const o = load(); const sh = o[id]; const r = ((sh || {}).entries || []).find(x => x.n === n);
         if (!r) throw new Error('Entry not found.'); if (r.voided) throw new Error('Voided entries cannot be amended.');
         const next = {}; for (const c of AMEND_FIELDS) next[c] = String(entry[c] == null ? r[c] : entry[c]).trim();
-        next.initials = next.initials.toUpperCase();
+        next.initials = next.initials.toUpperCase(); scrubEntry(next);
         const errs = validateEntry(next); if (errs.length) throw new Error(errs.join(' '));
         const changes = {}; for (const c of AMEND_FIELDS) if ((r[c] || '') !== next[c]) changes[c] = [r[c] || '', next[c]];
         if (!Object.keys(changes).length) return null;
@@ -196,7 +205,7 @@
         r.amendedTs = ts; (r.amendments = r.amendments || []).push({ ts, changes }); save(o); return r;
       },
       appendUpdate(id, n, text, now) {
-        const t = String(text || '').trim(), errs = validateUpdate(t);
+        const t = String(text || '').trim(), errs = validateUpdate(t); // still blocks identifiers; the screen scrubs first and shows what it removed
         if (errs.length) throw new Error(errs.join(' '));
         const o = load(), sh = o[id], r = ((sh || {}).entries || []).find(x => x.n === n);
         if (!r || r.voided || sh.end) throw new Error('Updates require an active row in an open shift.');
@@ -248,7 +257,7 @@
           const e = item && item.entry ? item.entry : item; if (!e || typeof e !== 'object') continue;
           const rec = {};
           for (const c of AMEND_FIELDS) rec[c] = String(e[c] == null ? '' : e[c]).trim();
-          rec.initials = rec.initials.toUpperCase();
+          rec.initials = rec.initials.toUpperCase(); scrubEntry(rec);
           const errs = validateEntry(rec);
           if (errs.length) { res.rejected.push((rec.initials || '?') + ': ' + errs.join(' ')); continue; }
           const origTs = e.ts && Number.isFinite(new Date(e.ts).getTime()) ? new Date(e.ts).toISOString() : t;
@@ -259,7 +268,7 @@
           if (e.voidedTs) out.voidedTs = e.voidedTs;
           if (e.amendedTs) out.amendedTs = e.amendedTs;
           if (Array.isArray(e.amendments)) out.amendments = JSON.parse(JSON.stringify(e.amendments));
-          if (Array.isArray(e.updates)) out.updates = JSON.parse(JSON.stringify(e.updates)).filter(u => u && u.ts && u.text);
+          if (Array.isArray(e.updates)) out.updates = JSON.parse(JSON.stringify(e.updates)).filter(u => u && u.ts && u.text).map(u => (PG ? Object.assign(u, { text: PG.scrub(u.text).text }) : u));
           if (e.carriedFrom) out.carriedFrom = JSON.parse(JSON.stringify(e.carriedFrom));
           out.importedFrom = { ts: origTs, n: e.n || null, shiftId: (item && item.shiftId) || null, source: String(source || 'shared file').slice(0, 40), importedTs: t };
           sh.entries.push(out); res.added++;
@@ -306,13 +315,13 @@
     const footer = () => {
       L(M, 40, W - M, 40, 0.5);
       T(M, 28, 'Codes are suggestions; provider verifies before billing. Initials only. No PHI.', 9, true);
-      T(W - M - 200, 28, 'Generated ' + ascii(new Date(now || Date.now()).toLocaleString()), 8, false);
+      T(W - M - 200, 28, 'Generated ' + hm(new Date(now || Date.now())) + ' CT', 8, false);
     };
     const header = () => {
       y = H - M - 4;
       T(M, y, 'SHIFT PATIENT LOG', 16, true); y -= 18;
       T(M, y, 'Provider: ' + profile.name + (profile.title ? ', ' + profile.title : '') + '    Site: ' + profile.site, 10, false); y -= 13;
-      T(M, y, 'Shift: ' + shiftLabel(shift), 10, false); y -= 16;
+      T(M, y, 'Shift: ' + shiftLabelNoDate(shift), 10, false); y -= 16;
       let x = M; COLS.forEach((c, i) => { wrap(c, widths[i] - 4, 7).forEach((ln, j) => T(x + 2, y - j * 9, ln, 7, true)); x += widths[i]; }); y -= 14; L(M, y, W - M, y, 1); y -= 11;
     };
     const newPage = () => { if (ops.length) { footer(); pages.push(ops); } ops = []; header(); };
@@ -735,11 +744,14 @@
   // Shared log files. Export: { type: 'ob-oncall-log', version: 1, entries }. Import also accepts a combined
   // { type: 'ob-oncall-bundle', board, log } file and a raw store dump { shiftlog_logs: {...} }.
   function logExportPayload(shift, profile) {
-    return { type: 'ob-oncall-log', version: 1, exportedAt: new Date().toISOString(), site: profile && profile.site || '',
+    const raw = { type: 'ob-oncall-log', version: 1, exportedAt: new Date().toISOString(), site: profile && profile.site || '',
       shift: { id: shift.id, start: shift.start, end: shift.end || null }, entries: JSON.parse(JSON.stringify(shift.entries || [])) };
+    return PG ? PG.dateFree(raw) : raw; // v66: times of day only; shift ids (which encode a date) replaced
   }
   function logItemsFrom(data) {
     if (!data || typeof data !== 'object') return null;
+    if (PG && data.dateFree) data = PG.restoreDates(data);
+    if (PG && data.type === 'ob-oncall-bundle' && data.log && data.log.dateFree) data = Object.assign({}, data, { log: PG.restoreDates(data.log) });
     if (data.type === 'ob-oncall-bundle') return data.log ? logItemsFrom(data.log) : null;
     if (Array.isArray(data)) return data.map(e => ({ entry: e, shiftId: null }));
     if (data.type === 'ob-oncall-log') {
@@ -852,6 +864,6 @@
     return out;
   }
 
-  const api = { toBoardPatient, providerFromPlan, logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, dosYMD, maternity2027, mapEngineCpt2027, mapEngineCptList2027, hasDeleted2027, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
+  const api = { toBoardPatient, providerFromPlan, logExportPayload, logItemsFrom, decodeHashJSON, encodeHashJSON, readableLookupText, lookupPayload, planSource, UPDATE_LIMIT, updateText, validateUpdate, privacyIssues, lookupQuery, closeoutSummary, LOG_FIELDS, PLAN_LIMIT, normalizeGP, logTime, summarizePlan, entryCells, icdRules, serviceFor, gaWeeks, z3aFor, routineFill, routineMatch, codeIndex, dosYMD, maternity2027, mapEngineCpt2027, mapEngineCptList2027, hasDeleted2027, codeSearch, addCode, parseSummary, composeText, assessPlan, cardBlocks, gaApplies, fromBoardPatient, findBoardLogMatch, mergeBoardLogEntry, AMEND_FIELDS, PREFIX, K_PROFILE, K_LOGS, RETAIN_DEFAULT, RETENTION_OPTS, shiftLabel, shiftLabelNoDate, DISPOSITIONS, COLS, shiftStart, shiftKey, shiftRange, validateEntry, Store, buildPDF, suggest, mem };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.ShiftLog = api;
 })(typeof self !== 'undefined' ? self : this);

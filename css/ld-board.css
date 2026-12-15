@@ -380,3 +380,7 @@
     padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; font-weight: 700; font-size: 15px; color: var(--ink); }
   #moveMask .move-pp[hidden] { display: none; }
   #moveMask .move-pp input { width: 22px; height: 22px; margin: 0; accent-color: var(--navy); }
+
+/* v66 privacy guardrails */
+.privacy-hint { font-size: 12px; color: var(--muted, #567); margin: 4px 2px 0; }
+.privacy-note { background: #FFF3CD; border: 1px solid #E0B44C; color: #6b4e00; border-radius: 8px; padding: 6px 10px; font-size: 13px; margin: 6px 0; }
