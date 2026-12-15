@@ -11,7 +11,7 @@ function load(){
  const box={document:{getElementById:element,addEventListener:(n,fn)=>docEvents[n]=fn,documentElement:element('html'),title:''},navigator:{},location:{protocol:'file:'},confirm:()=>true};
  box.self=box;vm.createContext(box);
  const html=fs.readFileSync(path.join(root,'nurse.html'),'utf8');
- for(const m of html.matchAll(/<script\b[^>]*\bsrc=["']([^"']+)["']/g))vm.runInContext(fs.readFileSync(path.join(root,m[1]),'utf8'),box,{filename:m[1]});
+ for(const m of html.matchAll(/<script\b[^>]*\bsrc=["'](?!https:)([^"']+)["']/g))vm.runInContext(fs.readFileSync(path.join(root,m[1]),'utf8'),box,{filename:m[1]});
  const click=(act,o={})=>element('nurse-app').handlers.click({target:{closest:()=>({dataset:{act,...o},textContent:''})}});
  const type=(k,v)=>element('nurse-app').handlers.input({target:{id:'nf-'+k,value:String(v),dataset:{num:k}}});
  return {$:element,click,type,UI:box.NurseUI,html};
