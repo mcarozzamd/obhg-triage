@@ -178,3 +178,10 @@ tr.amended td{background:#FFFBEA}
 
 /* v66 privacy guardrails */
 .privacy-hint{display:block;font-size:11px;color:#567;font-weight:400;margin-top:2px}
+
+/* v67 clinician search (17 Dec 2026): topic match label and scrubbed no-match fallback */
+.chip.topic{background:#0B3D5C}
+.topic-note{margin:0 0 10px;padding:8px 10px;border-left:4px solid #0B3D5C;background:#EEF4F8;font-size:14px}
+.nm-fallback textarea{width:100%;box-sizing:border-box}
+.nm-fallback .btns{display:flex;flex-wrap:wrap;gap:8px}
+.nm-fallback .btns button{white-space:normal}

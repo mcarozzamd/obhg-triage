@@ -89,6 +89,23 @@
       <div id="coding"></div>
     </section>
   </div>
+  <section id="nm-fallback" class="box ask nm-fallback" aria-labelledby="nm-h" hidden>
+    <h3 id="nm-h">No card matched. Look it up outside the app</h3>
+    <label for="nm-topic" class="lbl">Clinical topic only — no patient details</label>
+    <textarea id="nm-topic" rows="2" maxlength="500" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
+    <p class="privacy-line">Edit this before you continue. Initials, ages, gestational age, vitals, dates, MRNs and names are removed automatically; check it yourself too.</p>
+    <p id="nm-removed" class="alt-tag" hidden></p>
+    <div class="btns nm-web">
+      <button type="button" id="nm-grok">Ask Grok</button>
+      <button type="button" id="nm-oe" class="primary">Ask OpenEvidence (copies topic)</button>
+      <button type="button" id="nm-pubmed">PubMed guidelines</button>
+      <button type="button" id="nm-acog">ACOG search</button>
+    </div>
+    <p id="nm-offline" class="alt-tag" hidden>Needs internet. Use the cards or call the on-call provider.</p>
+    <p id="nm-status" class="alt-tag" role="status" hidden></p>
+    <p class="alt-tag">Outside resource, not unit policy.</p>
+    <p class="ask-suggest"><a id="nm-suggest" href="mailto:mcarozzamd@gmail.com?subject=Triage%20app%20card%20suggestion">Can't find it? Suggest a card</a></p>
+  </section>
   <section id="ask-box" class="box ask" aria-labelledby="ask-h">
     <h3 id="ask-h">Ask a question</h3>
     <label for="ask-q" class="lbl">General clinical question (not saved)</label>

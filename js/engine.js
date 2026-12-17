@@ -533,23 +533,135 @@
     return out;
   }
 
+  // ---------- v67 clinician search (17 Dec 2026): Doc-approved dedicated-card routing ----------
+  // Card ids verified against js/content.js at c84d474: LND-09 Umbilical cord prolapse, LND-10 Uterine rupture,
+  // SYS-05 Amniotic fluid embolism, SYS-04 Maternal cardiac arrest, ANT-11 Eclampsia, ANT-10 Delivery timing.
+  const DR = {
+    cord: /\bcord prolapse\b|\bprolapsed (?:umbilical )?cord\b|\bfunic presentation\b|\bprolapse of the (?:umbilical )?cord\b/i,
+    rupture: /\buterine rupture\b|\bruptured uterus\b|\brupture of the uterus\b|\buterine (?:scar )?dehiscence\b/i,
+    afe: /amniotic fluid embol|\bAFE\b|anaphylactoid syndrome of pregnancy/i,
+    arrest: /cardiac arrest|\bcode blue\b|\bCPR\b|perimortem cesar\w*|resuscitative hysterotomy/i,
+    eclampWord: /(?<!pre-)(?<!pre)\beclamp(?:sia|tic)\b/i,
+    seizure: /\bseiz(?:ure|ures|ing)\b|convuls|tonic.?clonic/i,
+    vasa: /\bvasa pra?evia\b/i,
+    vasaAcute: /bleed|hemorrhag|\bROM\b|\bSROM\b|\bAROM\b|rupture of (?:the )?membranes|water broke|bradycard|decel|category\s*(?:II|III|2|3)\b|\bcat\s*(?:II|III|2|3)\b|acute|gush|emergenc/i,
+    vasaFhr: /bradycard|decel|category\s*(?:II|III|2|3)\b|\bcat\s*(?:II|III|2|3)\b|\bFHR\b|fetal heart|tracing|sinusoidal/i,
+  };
+  const VASA_NOTE = 'Vasa previa: this is the delivery timing card (planned / antepartum timing). There is no dedicated vasa previa card. Acute bleeding at rupture of membranes or fetal bradycardia belongs on the tracing (LND-01) or hemorrhage pathway.';
+  function dedicatedRoute(f, ranked) {
+    const t = String(f.raw || '');
+    if (DR.cord.test(t)) return { id: 'LND-09', why: 'Cord prolapse / prolapsed cord / funic presentation: dedicated cord prolapse card (LND-09)' };
+    if (DR.rupture.test(t)) return { id: 'LND-10', why: 'Uterine rupture / ruptured uterus / uterine dehiscence: dedicated uterine rupture card (LND-10)' };
+    if (DR.afe.test(t)) return { id: 'SYS-05', why: 'Amniotic fluid embolism / AFE / anaphylactoid syndrome of pregnancy: dedicated AFE card (SYS-05)' };
+    if (DR.arrest.test(t)) return { id: 'SYS-04', why: 'Maternal cardiac arrest / code blue / CPR / perimortem cesarean / resuscitative hysterotomy: dedicated cardiac arrest card (SYS-04)' };
+    const ew = DR.eclampWord.test(t);
+    if (ew || (DR.seizure.test(t) && f.obContext && !!f.kw.seizure)) return { id: 'ANT-11', why: ew ? 'Eclampsia / eclamptic: dedicated eclamptic seizure card (ANT-11)' : 'Seizure in pregnancy or postpartum: treat as eclampsia, dedicated eclamptic seizure card (ANT-11)' };
+    if (DR.vasa.test(t)) {
+      if (DR.vasaAcute.test(t)) {
+        if (DR.vasaFhr.test(t)) return { id: 'LND-01', why: 'Vasa previa with fetal bradycardia / tracing change: acute fetal emergency, tracing card (LND-01); hemorrhage readiness (PP-01)', force: true };
+        if (f.postpartum) return { id: 'PP-01', why: 'Vasa previa with bleeding after birth: hemorrhage card (PP-01)', force: !ranked.some(r => r.id === 'PP-01') };
+        return null; // acute bleeding: existing placental bleeding / hemorrhage ranking (ANT-07, PP-01) stands
+      }
+      return { id: 'ANT-10', why: 'Vasa previa, planned / antepartum: delivery timing card (ANT-10). Not a dedicated vasa previa card.', note: VASA_NOTE, force: true };
+    }
+    return null;
+  }
+  function applyDedicated(f, ranked) {
+    const d = dedicatedRoute(f, ranked);
+    if (!d) return { ranked, route: null };
+    const out = ranked.map(r => Object.assign({}, r, { why: (r.why || []).slice() }));
+    let hit = out.find(r => r.id === d.id);
+    const max = out.length ? Math.max(...out.map(r => r.score)) : 0;
+    if (!hit) {
+      hit = { id: d.id, score: 0, why: [] }; out.push(hit);
+    }
+    hit.score = Math.round((Math.max(max, hit.score) + 2) * 10) / 10;
+    hit.why.unshift(d.why + ' [dedicated route]');
+    out.sort((a, b) => b.score - a.score);
+    return { ranked: out, route: d };
+  }
+
+  // ---------- v67 clinician search: topic lookup fallback (only when no triage rule fires) ----------
+  // Single words / short queries such as "chorio" or "pre-e" name a topic but carry no GA or context, so no scoring rule fires.
+  const TOPICS = [
+    ['LND-04', /\bchorio\w*|\bIAI\b|intra-?amniotic infection|\btriple i\b/i],
+    ['ANT-04', /\bpre-?e\b|pre-?eclamp|\bPEC\b|severe features|\bHELLP\b|gestational hypertension|\bghtn\b|labetalol|nifedipine|hydralazine|severe[- ]range (?:bp|blood pressure)/i],
+    ['ANT-11', /(?<!pre-)(?<!pre)\beclamp(?:sia|tic)\b|\bmag\b|magnesium|\bmgso4\b/i],
+    ['ANT-01', /\bP?PROM\b|rupture of membranes|water broke/i],
+    ['ANT-02', /\bPTL\b|preterm labor/i],
+    ['ANT-05', /\bGDM\b|\bA[12]GDM\b|gestational diabetes|\bdiabetes\b/i],
+    ['SYS-03', /\bsepsis\b|\bseptic\b/i],
+    ['SYS-02', /\bDVT\b|\bPE\b|\bVTE\b|pulmonary embol|deep vein|\bthrombo\w*/i],
+    ['ANT-10', /\bIUGR\b|\bFGR\b|cholestasis|\bICP\b|delivery timing|when to deliver/i],
+    ['ANT-SYPH', /\bsyphilis\b|\bRPR\b/i],
+    ['ANT-STI', /\bHSV\b|\bherpes\b|\bSTIs?\b/i],
+    ['ANT-TRAUMA', /\btrauma\b|\bMVA\b|\bMVC\b|motor vehicle/i],
+    ['ANT-09', /\bDFM\b|decreased fetal movement|\bNST\b|\bBPP\b/i],
+    ['PP-01', /\bPPH\b|postpartum hemorrhage|\bmiso\b|misoprostol|\bTXA\b|\bJADA\b/i],
+    ['LND-03', /\bmiso\b|misoprostol|cytotec|cervidil|cervical ripening|\binduction\b|\bIOL\b/i],
+    ['LND-02', /\bpit\b|pitocin|oxytocin|\bepidural\b|labor arrest|augmentation/i],
+    ['ANT-CSABX', /\bCS\b|\bc-?\s?sections?\b|cesarean prophylaxis|cesarean antibiotics/i],
+    ['LND-08', /\bCS\b|\bc-?\s?sections?\b|\bcesarean\b|\bTOLAC\b|\bVBAC\b|trial of labor/i],
+    ['LND-05', /\bGBS\b|group b strep/i],
+    ['FORMULARY', /\bRh\b|rhogam|\banti-?D\b|formulary|\bmag\b|magnesium|\bpit\b|pitocin|oxytocin/i],
+    ['ANT-06', /betamethasone|celestone|antenatal steroids/i],
+    ['ANT-07', /\bplacenta previa\b|\baccreta\b/i],
+    ['ANT-08', /hyperemesis|\bNVP\b/i],
+    ['ANT-03', /cerclage|short cervix/i],
+    ['PP-02', /\banemia\b|iron infusion|\bIV iron\b/i],
+    ['LND-06', /shoulder dystocia/i],
+    ['ANT-UTI', /\bUTI\b|\bpyelo\w*/i],
+  ];
+  const TOPIC_MAX_WORDS = 6;
+  function topicLookup(text, content) {
+    const t = String(text || '').trim();
+    if (!t) return [];
+    if (t.split(/\s+/).filter(Boolean).length > TOPIC_MAX_WORDS) return [];
+    const ids = [];
+    for (const [id, re] of TOPICS) if (re.test(t) && !ids.includes(id)) ids.push(id);
+    const known = id => !content || content.items.some(i => (i.kind === 'card' && i.id === id) || (i.kind === 'diagram' && i.card === id));
+    return ids.filter(known).slice(0, 4);
+  }
+
   function triage(text, content, tables, validation) {
     const f = parse(text);
-    const ranked = score(f);
+    const dd = applyDedicated(f, score(f));
+    const ranked = dd.ranked;
     const top = ranked[0] || null;
+    let topic = null;
+    if (!top) {
+      const ids = topicLookup(text, content);
+      if (ids.length) topic = ids;
+    }
     const resolve = id => {
       const diag = content ? diagramFor(id, content) : null;
       const card = content ? content.items.find(i => i.kind === 'card' && i.id === id) : null;
       return { id, diagram: diag, card };
     };
-    return {
+    // Topic matches may name a topic whose content is an algorithm only (SYS-03 maternal sepsis has no separate card).
+    const resolveTopic = id => {
+      const x = resolve(id);
+      if (!x.card && !x.diagram && content) x.diagram = content.items.find(i => i.kind === 'diagram' && i.card === id) || null;
+      return x;
+    };
+    const out = {
       facts: f, ranked, flags: redFlags(f), privacy: privacyCheck(text),
-      top: top ? Object.assign(resolve(top.id), top) : null,
-      alternates: padAlternates(ranked, f).slice(1, 4).map(r => Object.assign(resolve(r.id), r)),
+      top: top ? Object.assign(resolve(top.id), top) : (topic ? Object.assign(resolveTopic(topic[0]), { score: 0, topicMatch: true, why: ['Topic match: "' + String(text).trim() + '" names this topic. No gestational-age or triage scoring ran.'] }) : null),
+      alternates: topic ? topic.slice(1).map(id => Object.assign(resolveTopic(id), { score: 0, topicMatch: true, why: ['Topic match (no triage scoring ran)'] })) : padAlternates(ranked, f).slice(1, 4).map(r => Object.assign(resolve(r.id), r)),
       coding: top && tables ? codes(top.id, f, tables, validation) : null,
     };
+    // Only present when they apply, so every other result keeps its previous shape exactly.
+    if (topic) out.topicMatch = true;
+    if (dd.route && dd.route.note) out.routeNote = dd.route.note;
+    return out;
   }
 
-  const api = { parse, score, redFlags, codes, privacyCheck, triage, RULES, KW };
+  // v67 clinician search (17 Dec 2026): OB shorthand vocabulary (topic lookup + Browse aliases). Kept outside KW so parsed facts are unchanged.
+  const SHORTHAND = Object.freeze({
+    'pre-e': R('\bpre-?e\b'), mag: R('\bmag\b|magnesium|\bmgso4\b'), miso: R('\bmiso\b|misoprostol|cytotec'),
+    pit: R('\bpit\b|pitocin|oxytocin'), cs: R('\bCS\b|c-?\s?sections?|cesar[ei]an|\bc\/s\b'), antiHTN: R('labetalol|nifedipine|hydralazine'),
+    epidural: R('epidural'), rh: R('\bRh\b|rhogam|rhesus|\banti-?D\b'), chorio: R('\bchorio\w*'),
+  });
+  const api = { parse, score, redFlags, codes, privacyCheck, triage, RULES, KW, topicLookup, dedicatedRoute, SHORTHAND };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TriageEngine = api;
 })(typeof self !== 'undefined' ? self : this);

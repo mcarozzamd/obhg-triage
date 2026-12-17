@@ -137,16 +137,21 @@
     const warns = E.privacyCheck(text);
     $('privacy-warn').hidden = !warns.length;
     $('privacy-warn').innerHTML = warns.length ? '<b>Check for identifiers:</b> ' + warns.map(esc).join(' ') + ' Remove them before continuing.' : '';
-    if (!text) { $('result').hidden = true; return; }
+    if (!text) { $('result').hidden = true; hideNoMatchFallback(); return; }
     const r = E.triage(text, C, T, V); current = r;
     lastRun = { text: text, title: r.top ? label(r.top.diagram || r.top.card) : '' };
     $('result').hidden = false;
     if (!r.top) {
       $('flags').innerHTML = ''; $('top').innerHTML = '<div class="th"><div class="t">No confident match</div></div><div class="cardtext"><p>Try adding GA or postpartum status, vitals, or a key symptom. Or use Browse all.</p></div>';
-      $('alts').innerHTML = ''; $('why').innerHTML = factsHTML(r.facts); $('coding').innerHTML = ''; return;
+      $('alts').innerHTML = ''; $('why').innerHTML = factsHTML(r.facts); $('coding').innerHTML = '';
+      showNoMatchFallback(text); return;
     }
+    hideNoMatchFallback();
+    setBox('coding-box', true);
+    if (r.topicMatch) { showTopicMatch(r); return; }
     $('flags').innerHTML = r.flags.map(fl => '<span class="chip ' + (fl.level === 'amber' ? 'amber' : '') + '">' + esc(fl.text) + '</span>').join('');
     showTop(r.top);
+    if (r.routeNote) $('top').insertAdjacentHTML('afterbegin', '<div class="topic-note" id="route-note">' + esc(r.routeNote) + '</div>');
     $('alts').innerHTML = r.alternates.map(a => {
       const it = a.diagram || a.card; if (!it) return '';
       return '<button type="button" data-open="' + esc(it.id) + '"><span><b>' + esc(label(it)) + '</b>' + (a.diagram ? ' <span class="badge">ALGORITHM</span>' : '') + '</span><span class="sc">' + (a.score ? 'score ' + a.score : 'related') + '</span></button>';
@@ -155,6 +160,84 @@
       '<div class="subh">All candidates</div><ul class="rules">' + r.ranked.slice(0, 8).map(x => '<li>' + esc(x.id) + ' — ' + x.score + '</li>').join('') + '</ul>';
     $('coding').innerHTML = codingHTML(r.coding, r.top.id);
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  // ---------- v67 clinician search (17 Dec 2026): topic match label + scrubbed no-match fallback ----------
+  function setBox(id, on) { const el = document.querySelector('#' + id); if (el) el.closest('section.box').hidden = !on; }
+  function showTopicMatch(r) {
+    $('flags').innerHTML = '<span class="chip topic" id="topic-match-label">Topic match</span>';
+    const note = '<div class="topic-note" id="topic-match-note"><b>Topic match, not a triage score.</b> This looks up the card for the topic you typed. No gestational-age or triage scoring ran. For triage, enter a one-line HPI with GA or postpartum status, vitals, and symptoms.</div>' +
+      (r.routeNote ? '<div class="topic-note" id="route-note">' + esc(r.routeNote) + '</div>' : '');
+    showTop(r.top);
+    $('top').insertAdjacentHTML('afterbegin', note);
+    const altBtns = r.alternates.map(a => {
+      const it = a.diagram || a.card; if (!it) return '';
+      return '<button type="button" data-open="' + esc(it.id) + '"><span><b>' + esc(label(it)) + '</b>' + (a.diagram && a.card ? ' <span class="badge">ALGORITHM</span>' : '') + '</span><span class="sc">topic match</span></button>';
+    }).join('');
+    $('alts').innerHTML = altBtns || '<p class="alt-tag">None.</p>';
+    $('why').innerHTML = '<div class="subh">Topic match</div><ul class="rules">' + (r.top.why || []).map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>';
+    $('coding').innerHTML = '';
+    setBox('coding-box', false);
+    $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function hideNoMatchFallback() { const el = $('nm-fallback'); if (el) el.hidden = true; }
+  function showNoMatchFallback(text) {
+    setBox('coding-box', true);
+    const el = $('nm-fallback'); if (!el) return;
+    el.hidden = false;
+    const A = self.AskLinks;
+    const ta = $('nm-topic');
+    const sc = A && A.scrubForHandoff ? A.scrubForHandoff(text) : { text: text, removed: [] };
+    ta.value = sc.text;
+    $('nm-removed').textContent = sc.removed.length ? 'Removed before sharing: ' + sc.removed.join(', ') + '.' : '';
+    $('nm-removed').hidden = !sc.removed.length;
+    $('nm-status').textContent = ''; $('nm-status').hidden = true;
+    syncNoMatchOnline();
+    syncNoMatchSuggest();
+  }
+  function noMatchTopic() {
+    const A = self.AskLinks;
+    const raw = $('nm-topic').value;
+    const sc = A && A.scrubForHandoff ? A.scrubForHandoff(raw) : { text: raw, removed: [] };
+    if (sc.text !== raw.replace(/\s+/g, ' ').trim()) { $('nm-topic').value = sc.text; }
+    if (sc.removed.length) { $('nm-removed').textContent = 'Removed before sharing: ' + sc.removed.join(', ') + '.'; $('nm-removed').hidden = false; }
+    return sc.text;
+  }
+  function nmStatus(msg) { const s = $('nm-status'); if (!s) return; s.textContent = msg || ''; s.hidden = !msg; }
+  function syncNoMatchOnline() {
+    const el = $('nm-fallback'); if (!el) return;
+    const on = navigator.onLine !== false;
+    el.classList.toggle('nm-offline', !on);
+    for (const id of ['nm-grok', 'nm-oe', 'nm-pubmed', 'nm-acog']) { const b = $(id); if (b) b.hidden = !on; }
+    $('nm-offline').hidden = on;
+  }
+  function syncNoMatchSuggest() {
+    const A = self.AskLinks; if (!A || !$('nm-suggest')) return;
+    $('nm-suggest').href = A.suggestMailto('en', A.scrubForHandoff ? A.scrubForHandoff($('nm-topic').value).text : $('nm-topic').value);
+  }
+  function wireNoMatch() {
+    if (!$('nm-fallback')) return;
+    const A = new Proxy({}, { get: (_, k) => self.AskLinks[k] }); // ask.js loads after app.js
+    $('nm-topic').addEventListener('input', () => { nmStatus(''); syncNoMatchSuggest(); });
+    $('nm-topic').addEventListener('change', () => { noMatchTopic(); syncNoMatchSuggest(); });
+    $('nm-grok').onclick = () => {
+      if (navigator.onLine === false) return syncNoMatchOnline();
+      const q = noMatchTopic();
+      window.open(A.grokURL(q), '_blank', 'noopener,noreferrer');
+      nmStatus(q ? 'Grok opens with the topic above filled in. Review it, then tap Send.' : '');
+    };
+    $('nm-oe').onclick = () => {
+      if (navigator.onLine === false) return syncNoMatchOnline();
+      const q = noMatchTopic();
+      window.open(A.openEvidenceURL(), '_blank', 'noopener,noreferrer');
+      if (!q) return;
+      const copy = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(q).then(() => true, () => false) : Promise.resolve(false);
+      copy.then(ok => nmStatus(ok ? 'Topic copied. Paste it into OpenEvidence.' : 'Copy the topic above, then paste it into OpenEvidence.'));
+    };
+    $('nm-pubmed').onclick = () => { if (navigator.onLine === false) return syncNoMatchOnline(); window.open(A.pubmedURL(noMatchTopic()), '_blank', 'noopener,noreferrer'); };
+    $('nm-acog').onclick = () => { if (navigator.onLine === false) return syncNoMatchOnline(); window.open(A.acogURL(noMatchTopic()), '_blank', 'noopener,noreferrer'); };
+    $('nm-suggest').addEventListener('click', () => { noMatchTopic(); syncNoMatchSuggest(); });
+    window.addEventListener('online', syncNoMatchOnline); window.addEventListener('offline', syncNoMatchOnline);
+    syncNoMatchOnline();
   }
   function mountCues() { if (self.FlowCues) self.FlowCues.mount($('top')); }
   function showTop(t) {
@@ -177,6 +260,7 @@
   function openItem(item) {
     tab('triage');
     $('result').hidden = false;
+    hideNoMatchFallback();
     $('flags').innerHTML = '';
     const comp = item.kind === 'diagram' && item.card ? byId(item.card) : null;
     $('top').innerHTML = itemHTML(item, comp);
@@ -196,7 +280,8 @@
   function renderList() {
     const q = $('q').value.trim().toLowerCase();
     const terms = q.split(/\s+/).filter(Boolean);
-    const match = it => !terms.length || terms.every(t => D.searchText(it).includes(t));
+    // v67: hyphen, plural and minor-typo tolerance; short shorthands (PE, CS, Rh) match whole words only.
+    const match = it => !terms.length || (D.browseMatch ? D.browseMatch(it, q) : terms.every(t => D.searchText(it).includes(t)));
     const groups = [['Flow diagrams', i => i.kind === 'diagram'], ['OB cards', i => i.kind === 'card' && i.book === 'OB'], ['GYN companion cards', i => i.kind === 'card' && i.book === 'GYN']];
     let h = '';
     for (const [g, fn] of groups) {
@@ -224,7 +309,7 @@
   $('hpi-form').addEventListener('submit', e => e.preventDefault());
   $('hpi').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); } });
   $('hpi').addEventListener('input', () => { const w = E.privacyCheck($('hpi').value); $('privacy-warn').hidden = !w.length; $('privacy-warn').innerHTML = w.length ? '<b>Check for identifiers:</b> ' + w.map(esc).join(' ') : ''; });
-  $('clear').onclick = () => { $('hpi').value = ''; current = null; $('result').hidden = true; $('privacy-warn').hidden = true; $('hpi').focus(); };
+  $('clear').onclick = () => { $('hpi').value = ''; current = null; $('result').hidden = true; hideNoMatchFallback(); $('privacy-warn').hidden = true; $('hpi').focus(); };
   // Do not let the browser restore the HPI from page cache.
   window.addEventListener('pagehide', () => { ['hpi', 'lg-hpi', 'lg-hpi2', 'lg-ap', 'lg-apentry', 'lg-ap-sel'].forEach(id => { $(id).value = ''; }); });
   window.addEventListener('pageshow', () => { $('hpi').value = ''; });
@@ -674,4 +759,5 @@
       reg.update().catch(() => {});
     }).catch(() => {});
   }
+  wireNoMatch();
 })();

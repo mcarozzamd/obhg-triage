@@ -7,6 +7,21 @@
     "old": "Quick reference formulary (OB)",
     "name": "Obstetric medicines",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "mag",
+      "magnesium",
+      "miso",
+      "misoprostol",
+      "pit",
+      "pitocin",
+      "oxytocin",
+      "labetalol",
+      "nifedipine",
+      "Rh",
+      "Rhogam",
+      "anti-D",
+      "Rh immune globulin"
+    ],
     "codes": [
       "FORMULARY"
     ]
@@ -16,6 +31,14 @@
     "old": "Indicated late-preterm / early-term delivery (ACOG CO 831 + CO 751)",
     "name": "Delivery timing",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "IUGR",
+      "FGR",
+      "cholestasis",
+      "ICP",
+      "vasa previa",
+      "delivery timing"
+    ],
     "codes": [
       "ANT-10"
     ]
@@ -34,6 +57,13 @@
     "old": "First and second stage labor (ACOG CPG 8)",
     "name": "Labor progress",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "pit",
+      "pitocin",
+      "oxytocin",
+      "epidural",
+      "augmentation"
+    ],
     "codes": [
       "LND-02"
     ]
@@ -43,6 +73,14 @@
     "old": "Cervical ripening (ACOG CPG 9)",
     "name": "Cervical ripening",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "miso",
+      "misoprostol",
+      "cytotec",
+      "pitocin",
+      "oxytocin",
+      "induction"
+    ],
     "codes": [
       "LND-03"
     ]
@@ -52,6 +90,13 @@
     "old": "Intraamniotic infection (CO 712 + 2024 CPU)",
     "name": "Intraamniotic infection",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "chorio",
+      "chorioamnionitis",
+      "intraamniotic infection",
+      "IAI",
+      "triple I"
+    ],
     "codes": [
       "LND-04"
     ]
@@ -85,7 +130,12 @@
       "nonelective cesarean",
       "C/SOAP",
       "cefazolin cesarean",
-      "ANT-CSABX"
+      "ANT-CSABX",
+      "cs",
+      "c-section",
+      "c section",
+      "cesarean",
+      "c/s"
     ],
     "codes": [
       "ANT-CSABX"
@@ -114,6 +164,16 @@
     "old": "TOLAC / VBAC (ACOG PB 205)",
     "name": "Labor after cesarean",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "cs",
+      "c-section",
+      "c section",
+      "cesarean",
+      "prior cesarean",
+      "TOLAC",
+      "VBAC",
+      "trial of labor"
+    ],
     "codes": [
       "LND-08"
     ]
@@ -124,7 +184,9 @@
     "name": "Prelabor rupture of membranes, term and preterm",
     "review": "Doc naming review (11 Nov 2026)",
     "aliases": [
-      "Membrane rupture"
+      "Membrane rupture",
+      "PPROM",
+      "PROM"
     ],
     "codes": [
       "ANT-01"
@@ -135,6 +197,10 @@
     "old": "Preterm labor (ACOG PB 171)",
     "name": "Preterm labor",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "PTL",
+      "preterm labor"
+    ],
     "codes": [
       "ANT-02"
     ]
@@ -156,6 +222,22 @@
     "old": "Gestational HTN / preeclampsia (PB 222 + 2024 CPU)",
     "name": "Hypertensive disorders of pregnancy",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "pre-e",
+      "pree",
+      "preE",
+      "preeclampsia",
+      "pre-eclampsia",
+      "PEC",
+      "severe features",
+      "HELLP",
+      "gestational hypertension",
+      "labetalol",
+      "nifedipine",
+      "hydralazine",
+      "severe-range BP",
+      "magnesium"
+    ],
     "codes": [
       "ANT-04"
     ]
@@ -165,6 +247,11 @@
     "old": "Diabetes in pregnancy (ACOG PB 190 + 201)",
     "name": "Diabetes in pregnancy",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "GDM",
+      "gestational diabetes",
+      "A2GDM"
+    ],
     "codes": [
       "ANT-05"
     ]
@@ -207,6 +294,12 @@
     "old": "Outpatient antenatal surveillance (ACOG CO 828)",
     "name": "Antenatal fetal surveillance",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "DFM",
+      "NST",
+      "BPP",
+      "decreased fetal movement"
+    ],
     "codes": [
       "ANT-09"
     ]
@@ -234,6 +327,13 @@
     "old": "Postpartum hemorrhage (PB 183 + 2025 CPU)",
     "name": "Postpartum hemorrhage",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "miso",
+      "misoprostol",
+      "pitocin",
+      "oxytocin",
+      "PPH"
+    ],
     "codes": [
       "PP-01"
     ]
@@ -261,6 +361,13 @@
     "old": "Thromboembolism in pregnancy (ACOG PB 196 \u00b7 CMQCC VTE)",
     "name": "Pregnancy-related thromboembolism",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "DVT",
+      "PE",
+      "VTE",
+      "pulmonary embolism",
+      "deep vein thrombosis"
+    ],
     "codes": [
       "SYS-02"
     ]
@@ -405,6 +512,13 @@
     "old": "Severe-range BP: the 15-minute clock",
     "name": "Severe hypertension",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "pre-e",
+      "preeclampsia",
+      "severe-range BP",
+      "labetalol",
+      "nifedipine"
+    ],
     "codes": [
       "ANT-04",
       "FD-ANT-04"
@@ -441,6 +555,11 @@
     "old": "Maternal sepsis flow",
     "name": "Maternal sepsis",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "sepsis",
+      "septic",
+      "maternal sepsis"
+    ],
     "codes": [
       "FD-SYS-03",
       "SYS-03"
@@ -467,6 +586,10 @@
     "old": "Intraamniotic infection: diagnose, treat, deliver",
     "name": "Suspected intraamniotic infection",
     "review": "Doc naming review (11 Nov 2026)",
+    "aliases": [
+      "chorio",
+      "chorioamnionitis"
+    ],
     "codes": [
       "FD-LND-04",
       "LND-04"
@@ -566,6 +689,11 @@
     "old": "Umbilical cord prolapse (RCOG GTG 50, international)",
     "name": "Umbilical cord prolapse",
     "review": "Doc naming review 11 Nov 2026 (Q8)",
+    "aliases": [
+      "cord prolapse",
+      "prolapsed cord",
+      "funic presentation"
+    ],
     "codes": [
       "LND-09"
     ]
@@ -575,6 +703,11 @@
     "old": "Uterine rupture / TOLAC emergency (ACOG PB 205)",
     "name": "Uterine rupture",
     "review": "Doc naming review 11 Nov 2026 (Q8)",
+    "aliases": [
+      "uterine rupture",
+      "ruptured uterus",
+      "uterine dehiscence"
+    ],
     "codes": [
       "LND-10"
     ]
@@ -584,6 +717,14 @@
     "old": "Eclamptic seizure (PB 222 + CO 767)",
     "name": "Eclampsia",
     "review": "Doc naming review 11 Nov 2026 (Q8)",
+    "aliases": [
+      "eclampsia",
+      "eclamptic seizure",
+      "mag",
+      "magnesium",
+      "magnesium sulfate",
+      "MgSO4"
+    ],
     "codes": [
       "ANT-11"
     ]
@@ -593,6 +734,13 @@
     "old": "Maternal cardiac arrest / resuscitative hysterotomy (AHA 2025 + PB 211)",
     "name": "Maternal cardiac arrest",
     "review": "Doc naming review 11 Nov 2026 (Q8)",
+    "aliases": [
+      "cardiac arrest",
+      "code blue",
+      "CPR",
+      "perimortem cesarean",
+      "resuscitative hysterotomy"
+    ],
     "codes": [
       "SYS-04"
     ]
@@ -602,6 +750,11 @@
     "old": "Amniotic fluid embolism (SMFM CG 9 + 2026 checklist)",
     "name": "Amniotic fluid embolism",
     "review": "Doc naming review 11 Nov 2026 (Q8)",
+    "aliases": [
+      "AFE",
+      "amniotic fluid embolism",
+      "anaphylactoid syndrome of pregnancy"
+    ],
     "codes": [
       "SYS-05"
     ]
@@ -673,6 +826,11 @@
     "old": "Eclamptic seizure: protect, magnesium, stabilize, then deliver",
     "name": "Eclamptic seizure response",
     "review": "Doc naming review 11 Nov 2026 (Q8)",
+    "aliases": [
+      "eclampsia",
+      "mag",
+      "magnesium"
+    ],
     "codes": [
       "ANT-11",
       "FD-ANT-11"
@@ -744,7 +902,8 @@
       "motor vehicle collision",
       "blunt abdominal injury",
       "blunt trauma",
-      "ANT-TRAUMA"
+      "ANT-TRAUMA",
+      "trauma"
     ],
     "codes": [
       "ANT-TRAUMA"
@@ -974,6 +1133,68 @@
   function topic(id) { return (byId[id] || byId['FD-' + id] || {}).name || 'Clinical reference'; }
   function image(item) { return item.kind === 'diagram' ? 'assets/display-diagrams/' + item.id + '.png' : item.img; }
   function searchText(item) { const r = byId[item.id] || {}; return [title(item), item.id, item.display_id || '', item.card || '', item.title || '', (r.codes || []).join(' '), (r.aliases || []).join(' '), r.old || '', item.text || ''].join(' ').toLowerCase(); }
-  const api = Object.freeze({ rows: Object.freeze(rows.map(Object.freeze)), byId: Object.freeze(byId), title, topic, image, searchText });
+  // v67 clinician search (17 Dec 2026): Browse All search with hyphen, plural and minor-typo tolerance.
+  // Short terms (3 letters or fewer, e.g. PE, CS, Rh, mag) match whole words only, so "pe" no longer hits "preterm".
+  const norm = s => String(s == null ? '' : s).toLowerCase().replace(/[‐-―]/g, '-');
+  const dehyph = s => s.replace(/[-\\/]/g, '');
+  const words = s => s.split(/[^a-z0-9+]+/).filter(Boolean);
+  function lev1(a, b) {
+    if (a === b) return true;
+    const la = a.length, lb = b.length;
+    if (Math.abs(la - lb) > 1) return false;
+    let i = 0, j = 0, edits = 0;
+    while (i < la && j < lb) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++edits > 1) return false;
+      if (la > lb) i++; else if (lb > la) j++; else { i++; j++; }
+    }
+    if (i < la || j < lb) edits++;
+    return edits <= 1;
+  }
+  function singular(w) {
+    if (w.length > 4 && /ies$/.test(w)) return w.slice(0, -3) + 'y';
+    if (w.length > 4 && /(ses|xes|ches|shes)$/.test(w)) return w.slice(0, -2);
+    if (w.length > 3 && /s$/.test(w) && !/ss$/.test(w)) return w.slice(0, -1);
+    return w;
+  }
+  function termMatches(term, hay, hayWords, aliasWords) {
+    const t = dehyph(term);
+    if (!t) return true;
+    // Exact phrase (punctuation included) as the old substring search did, so every name/alias still finds its row.
+    if (hay.includes(term) && (/[^a-z0-9]/.test(term) || t.replace(/[^a-z0-9]/g, '').length > 3)) return true;
+    if (t.replace(/[^a-z0-9]/g, '').length > 3 && dehyph(hay).includes(t)) return true;
+    const tc = t.replace(/^[^a-z0-9+]+|[^a-z0-9+]+$/g, '');
+    if (tc && tc !== t) return termMatches(tc, hay, hayWords, aliasWords);
+    if (t.length <= 3) {
+      if (hayWords.includes(t) || aliasWords.includes(t)) return true;
+      const sg = singular(t);
+      return sg !== t && (hayWords.includes(sg) || aliasWords.includes(sg));
+    }
+    const flat = dehyph(hay);
+    if (flat.includes(t)) return true;
+    const sg = singular(t);
+    if (sg !== t && sg.length >= 3 && flat.includes(sg)) return true;
+    if (t.length >= 5) {
+      for (const w of hayWords) {
+        if (w.length >= 4 && lev1(t, w)) return true;
+        const ws = singular(w);
+        if (ws.length >= 4 && lev1(sg, ws)) return true;
+      }
+      // multi-word / hyphenated spellings: compare against alias words too
+      for (const w of aliasWords) if (w.length >= 4 && lev1(t, w)) return true;
+    }
+    return false;
+  }
+  function browseMatch(item, query) {
+    const q = norm(query).trim();
+    if (!q) return true;
+    const terms = q.split(/\s+/).filter(Boolean);
+    const hay = norm(searchText(item));
+    const r = byId[item.id] || {};
+    const hayWords = Array.from(new Set(words(hay).concat(words(dehyph(hay)))));
+    const aliasWords = Array.from(new Set(words((r.aliases || []).join(' ').toLowerCase()).concat(words(dehyph((r.aliases || []).join(' ').toLowerCase())))));
+    return terms.every(t => termMatches(t, hay, hayWords, aliasWords));
+  }
+  const api = Object.freeze({ rows: Object.freeze(rows.map(Object.freeze)), byId: Object.freeze(byId), title, topic, image, searchText, browseMatch });
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DisplayNames = api;
 })(typeof self !== 'undefined' ? self : this);
