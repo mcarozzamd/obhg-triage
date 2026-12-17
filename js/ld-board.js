@@ -37,6 +37,9 @@ const siteId = SITES[PRESET_ALIASES[reqSite] || reqSite] ? (PRESET_ALIASES[reqSi
 const SITE = SITES[siteId];
 const EXAMPLE = EXAMPLES[siteId] || EXAMPLES.unit || {};
 const STORAGE_KEY = NS("ldb.v2." + siteId);
+/* v67: remember which unit board this phone uses (a preset name only, no patient data) so the Patient log's
+   "To board" and the start page open the same board (?unit=large stays on the Large unit). */
+try { localStorage.setItem(NS("obonc.board.unit.v1"), siteId); } catch (e) { /* storage unavailable */ }
 
 function openDb() {
   return new Promise((resolve, reject) => {
@@ -212,6 +215,7 @@ function unitKeys(u) { return u.rooms.map(r => keyOf(u.id, r)); }
 
 let state = emptyState();
 let view = params.get("view") || "occupied";
+let addRoomKey = ""; /* v67: empty room picked with "+ Add patient" (shown open in the Occupied view until filled) */
 let expandAll = params.get("expand") === "1";
 let pendingParse = null;
 let searchQ = "";
@@ -519,11 +523,129 @@ function parseProvider(result) {
   result.tokens.push("Provider " + result.applied.provider + (who ? " \u00b7 " + who : "") + (other ? " (Other)" : ""));
 }
 
+/* ---------- v67 dictation post-correction (17 Dec 2026) ----------
+   Text only. The phone keyboard (typing, or its own mic) puts text in the box; these rules clean up how OB shorthand is
+   spoken or misheard before it is parsed. No audio is handled here and nothing leaves the phone. Every correction that
+   changes what was heard is listed on the confirm preview ("heard 'happy' -> epidural") so mistakes are caught before saving.
+   The vocabulary and mishear map are board mechanics; Doc may review the wording. */
+const DICT_NUM = { zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19 };
+const DICT_TENS = { twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90 };
+const DICT_GP_WORD = { to: 2, too: 2, two: 2, won: 1, one: 1, for: 4, four: 4, ate: 8, oh: 0, zero: 0 };
+/* A word right after one of these is a person's name (Dr. Cook, nurse Maggie), never a clinical word. */
+const DICT_NAME_CUE = /^(?:dr\.?|doctor|nurse|rn|cnm|midwife|hospitalist|private|np|pa)$/i;
+/* Spoken numbers: "thirty nine and two" -> "39 and 2", "six ninety minus one" -> "6 90 minus 1", "eight hundred" -> "800". */
+function dictSpokenNumbers(s, fixes) {
+  const toks = s.split(" ");
+  const lw = w => String(w == null ? "" : w).toLowerCase();
+  const out = [];
+  for (let i = 0; i < toks.length; i++) {
+    const t = lw(toks[i]);
+    let val = null, j = i;
+    if (DICT_TENS[t] != null) { val = DICT_TENS[t]; j = i + 1; const u = DICT_NUM[lw(toks[j])]; if (u != null && u > 0 && u < 10) { val += u; j++; } }
+    else if (DICT_NUM[t] != null) { val = DICT_NUM[t]; j = i + 1; }
+    if (val == null || DICT_NAME_CUE.test(lw(toks[i - 1]))) { out.push(toks[i]); continue; }
+    if (lw(toks[j]) === "hundred" && val > 0 && val < 100) {
+      val *= 100; j++;
+      let k = j + (lw(toks[j]) === "and" ? 1 : 0), add = null;
+      if (DICT_TENS[lw(toks[k])] != null) { add = DICT_TENS[lw(toks[k])]; k++; const u = DICT_NUM[lw(toks[k])]; if (u != null && u > 0 && u < 10) { add += u; k++; } }
+      else if (DICT_NUM[lw(toks[k])] > 0) { add = DICT_NUM[lw(toks[k])]; k++; }
+      if (add != null) { val += add; j = k; }
+    } else if (lw(toks[j]) === "thousand" && val > 0 && val < 100) { val *= 1000; j++; }
+    fixes.push({ heard: toks.slice(i, j).join(" "), as: String(val), kind: "number" });
+    out.push(String(val));
+    i = j - 1;
+  }
+  return out.join(" ");
+}
+/* Spoken unit words before the room number: "labor 7" / "L and D 7" -> LD 7, "Antepartum 12" -> AP 12, "Postpartum 22" -> PP 22. */
+const DICT_UNIT_WORDS = [
+  [/^(?:labou?r\s+(?:and|&|n)\s+delivery|labou?r|l\s+(?:and|n)\s+d)\s+(?=\d)/i, "LD "],
+  [/^ante[\s\-]?partum\s+(?=\d)/i, "AP "],
+  [/^post[\s\-]?partum\s+(?=\d)/i, "PP "]
+];
+/* OB vocabulary and mishear map. Applied after the room and initials are taken, case-insensitive, in this order.
+   to: the word the parser reads. quiet: standard shorthand for the same thing (not flagged on the preview). */
+const DICT_FIXES = [
+  { re: /\b(?:strong|serum)\b(?=\s+(?:at\s+)?\d)/gi, to: "SROM" },
+  { re: /\b(?:ess\s+rom|shrom|s[\s.\-]*r[\s.\-]*o[\s.\-]*m)\b/gi, to: "SROM" },
+  { re: /\b(?:pee\s+prom|p[\s.\-]*p[\s.\-]*r[\s.\-]*o[\s.\-]*m)\b/gi, to: "PPROM" },
+  { re: /\bp[\s.\-]*r[\s.\-]*o[\s.\-]*m\b/gi, to: "PROM" },
+  { re: /\bpre[\s\-]*(?:e|ee|eclampsia|eclamsia|eclamcia)\b|\bpree\b/gi, to: "preeclampsia", quiet: /^pre[\s\-]*(?:e|eclampsia)$/i },
+  { re: /\bmag(?:nesium)?(?:\s+sul(?:f|ph)ate)?\b|\bmaggie\b/gi, to: "magnesium", quiet: /^mag(?:nesium)?(?:\s+sul(?:f|ph)ate)?$/i },
+  { re: /\bhappy\b|\bepp(?:y|ie)\b|\be\s?p\s?i\b|\bepidural\b/gi, to: "epidural", quiet: /^(?:epi|epidural)$/i },
+  { re: /\bpit(?:ocin)?\s+taken\b|\bpit\s+to\s+sin\b|\bpitted\b|\bpitocin\b|\boxytocin\b|\bpitt?s?\b/gi, to: "pitocin", quiet: /^(?:pit|pitocin|oxytocin)$/i },
+  { re: /\bg[\s.\-]?b[\s.\-]?s\b|\bjee\s+bee\s+ess\b/gi, to: "GBS" },
+  { re: /\bGBS\s*(?:pause|paws|poss?|positive|plus|\+)(?![A-Za-z0-9])/gi, to: "GBS positive", quiet: /^gbs\s*(?:pos|positive|plus|\+)$/i },
+  { re: /\bGBS\s*(?:neg|negative|neck|minus|-)(?![A-Za-z0-9])/gi, to: "GBS negative", quiet: /^gbs\s*(?:neg|negative|minus|-)$/i },
+  { re: /\b(?:positive|pos)\s+GBS\b/gi, to: "GBS positive", quiet: /./ },
+  { re: /\b(?:negative|neg)\s+GBS\b/gi, to: "GBS negative", quiet: /./ },
+  { re: /\bcooke?\s+(?:balloon|catheter)\b|\bcooke\b/gi, to: "cook", quiet: /^cook\s+(?:balloon|catheter)$/i },
+  { re: /\b(?:c|see|sea)[\s\-]*sections?\b|\bc[\s\-]?sec\b|\bc(?:a)?esarean(?:\s+section)?\b/gi, to: "cesarean", quiet: /^(?:c[\s\-]*sections?|c[\s\-]?sec|c(?:a)?esarean(?:\s+section)?)$/i },
+  { re: /\bs\s+v\s+d\b|\bspontaneous\s+vaginal(?:\s+delivery)?\b/gi, to: "SVD", quiet: /^spontaneous/i },
+  { re: /\bv(?:ee)?[\s\-]?ba(?:c|ck)\b/gi, to: "VBAC", quiet: /^v[\s\-]?bac$/i },
+  { re: /\bp\s+p\s+d\b|\bpost[\s\-]*partum\s+day\b/gi, to: "PPD", quiet: /^post/i },
+  { re: /\bp\s+o\s+d\b|\bpost[\s\-]*op(?:erative)?\s+day\b/gi, to: "POD", quiet: /^post/i },
+  { re: /\bcentimet(?:er|re)s?\b/gi, to: "cm", quiet: /./ },
+  { re: /\bpercent\b/gi, to: "%", quiet: /./ },
+  { re: /(\d)\s*\b(?:over|slash)\b\s*(?=[\d+\-]|minus|plus)/gi, to: (m, d) => d + "/", quiet: /./, glue: true },
+  { re: /\bminus\s*(?=\d)/gi, to: "-", quiet: /./, glue: true },
+  { re: /\bplus\s*(?=\d)/gi, to: "+", quiet: /./, glue: true },
+  // G/P said aloud: "G to P one", "gee too pee one", "gee won pee oh", "G two P one" -> G2 P1
+  { re: /\b(?:g|gee|jee|gravida)\s*(to|too|two|won|one|for|four|ate|oh|zero|\d{1,2})\b\s*,?\s*(?:p|pee|para)\s*(to|too|two|won|one|for|four|ate|oh|zero|\d{1,2})(?![A-Za-z0-9])/gi,
+    to: (m, a, b) => "G" + (DICT_GP_WORD[a.toLowerCase()] != null ? DICT_GP_WORD[a.toLowerCase()] : +a) + " P" + (DICT_GP_WORD[b.toLowerCase()] != null ? DICT_GP_WORD[b.toLowerCase()] : +b),
+    quiet: /^(?:g|gravida)\s*\d{1,2}\s*,?\s*(?:p|para)\s*\d{1,2}$/i }
+];
+function dictPrevWord(str, off) { const w = str.slice(0, off).trim().split(" "); return w[w.length - 1] || ""; }
+function dictApplyFixes(s, fixes) {
+  for (const rule of DICT_FIXES) {
+    s = s.replace(rule.re, function () {
+      const args = Array.prototype.slice.call(arguments);
+      const m = args[0], str = args[args.length - 1], off = args[args.length - 2];
+      if (DICT_NAME_CUE.test(dictPrevWord(str, off))) return m;
+      const to = typeof rule.to === "function" ? rule.to.apply(null, args) : rule.to;
+      const heard = m.trim().replace(/\s+/g, " ");
+      if (heard.toLowerCase() !== String(to).toLowerCase() && !(rule.quiet && rule.quiet.test(heard))) fixes.push({ heard: heard, as: to, kind: "word" });
+      return rule.glue ? to : " " + to + " ";
+    });
+  }
+  return s.replace(/\s+/g, " ").trim();
+}
+/* Spelled-out initials at the start: "J D" or "J. D." -> JD (stops before G2/P1 written as letter + number). */
+function dictJoinSpelled(s) {
+  const toks = s.split(" ");
+  let n = 0;
+  while (n < toks.length && n < 4 && /^[A-Za-z]\.?$/.test(toks[n]) &&
+    !(/^[gp]\.?$/i.test(toks[n]) && /^\d/.test(toks[n + 1] || "")) && !(n >= 2 && toks[n] === "a")) n++;
+  if (n < 2) return { s: s, joined: "" };
+  return { s: toks.slice(0, n).map(t => t.replace(".", "")).join("").toUpperCase() + (toks.length > n ? " " + toks.slice(n).join(" ") : ""), joined: toks.slice(0, n).join(" ") };
+}
+/* Words that are never taken as initials right after the room (clinical words and fillers). */
+const DICT_INIT_NOT = /^(?:ld|lnd|ap|pp|gbs|svd|mag|pod|ppd|ebl|qbl|epi|pit|rom|srom|arom|prom|pprom|iol|ptl|cm|yo|vac|vbac|nst|bp|cook|miso|pre|pree|gee|jee|pee|see|sea|on|in|is|at|the|and|with|for|has|was|her|she|pt|room|rm|age|ga|ega|stat|now|epp|eppy)$/i;
+/* Words that are initials only when the room is empty or already holds those initials (CS = C-section, DC = discharge, PPH). */
+const DICT_INIT_AMBIG = /^(?:cs|dc|pph)$/i;
+const DICT_FILLER = /^(?:on|cervix|cervical|exam|sve|is|at|with|and|for|here|the|patient|pt|dilated|of|in|a|now|currently|she|her|has|was|also|um|uh|so|then)$/i;
+const DICT_DX = [
+  [/\bpreeclampsia\b(?:\s+with(?:out)?\s+severe\s+features)?/i, null],
+  [/\bg\s?htn\b|\bgestational\s+hypertension\b/i, "gestational hypertension"],
+  [/\binduction(?:\s+of\s+labou?r)?\b|\biol\b/i, "IOL"],
+  [/\bpreterm\s+labou?r\b|\bptl\b/i, "preterm labor"],
+  [/\bcholestasis\b/i, "cholestasis"],
+  [/\b(?:placenta\s+)?previa\b/i, "previa"]
+];
+const DICT_STATUS = { "stable": "stable", "watch": "watch", "watch closely": "watch", "dc today": "dc-today", "discharge today": "dc-today",
+  "home today": "dc-today", "dc pending": "dc-pending", "discharge pending": "dc-pending" };
+
 function parseDictation(text) {
   const raw = (text || "").trim();
-  const result = { ok: false, errors: [], tokens: [], raw, room: "", initials: "", applied: {} };
+  const result = { ok: false, errors: [], tokens: [], raw, room: "", initials: "", applied: {}, corrections: [] };
   if (!raw) { result.errors.push("Type or dictate an update first."); return result; }
-  let s = raw.replace(/\s+/g, " ");
+  const fixes = result.corrections;
+  // Clean punctuation the keyboard mic adds (commas, sentence periods) but keep "Dr.", 39.2, 6/90/-1 and times like 3:30.
+  let s = raw.replace(/[,;!?]+/g, " ").replace(/\b([A-Za-z]{2,})\.(?=\s|$)/g, (m, w) => (/^(?:dr|mr|mrs|ms|st)$/i.test(w) ? m : w)).replace(/\s+/g, " ").trim();
+  s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
+  s = dictSpokenNumbers(s, fixes);
+  for (const [re, to] of DICT_UNIT_WORDS) s = s.replace(re, to);
   // Optional unit code first (LD, AP, PP, AP/PP, 2N/2S, or short N248 / North 248), then the room.
   // Codes may start with a digit and may be glued or spaced: "2S 206", "N248", "N 248", "North 248".
   s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
@@ -538,6 +660,24 @@ function parseDictation(text) {
       if (hit.note) result.tokens.push(hit.note);
     } else result.errors.push(hit.error);
   }
+  // Initials come right after the room and are taken BEFORE any keyword rule, so "CS" stays initials (not cesarean).
+  const sp = dictJoinSpelled(s);
+  if (sp.joined) { s = sp.s; fixes.push({ heard: sp.joined, as: s.split(" ")[0], kind: "initials" }); }
+  const firstM = s.match(/^([A-Za-z]{2,4}\d{0,2})(?=\s|$)/);
+  if (firstM && !DICT_INIT_NOT.test(firstM[1])) {
+    const occ = result.room ? patientAt(result.room) : null;
+    const cand = firstM[1].toUpperCase();
+    if (!DICT_INIT_AMBIG.test(firstM[1]) || !occ || !occ.initials || String(occ.initials).toUpperCase() === cand) {
+      result.initials = cand;
+      s = s.slice(firstM[0].length).trim();
+    }
+  }
+  if (!result.room && result.initials) {
+    const hit = allPatients().find(p => (p.initials || "").toUpperCase() === result.initials);
+    if (hit) result.room = hit.room || "";
+  }
+  const kind = () => { const u = result.room ? unitOfKey(result.room) : null; return u ? u.kind : ""; };
+  s = dictApplyFixes(s, fixes);
   const take = (re, fn) => {
     const m = s.match(re);
     if (!m) return false;
@@ -545,6 +685,7 @@ function parseDictation(text) {
     s = (s.slice(0, m.index) + " " + s.slice(m.index + m[0].length)).replace(/\s+/g, " ").trim();
     return true;
   };
+  const nameBefore = m => DICT_NAME_CUE.test(dictPrevWord(m.input, m.index));
   // Age (e.g. 32 yo, 32yo, 32 y/o, 32 year old, age 32). Taken first so it is not read as anything else.
   const ageOk = n => n >= 10 && n <= 65;
   take(/\b(\d{1,2})\s*(?:-?\s*years?[\s-]*old|yrs?\s*old|y\s*\/\s*o|y\.o\.?|yo|yrs?|years?)(?![A-Za-z])/i, m => {
@@ -555,16 +696,25 @@ function parseDictation(text) {
     if (!ageOk(+m[1])) return false;
     result.applied.age = m[1];
     result.tokens.push("Age " + m[1]);
+  }) || take(/^(\d{2})(?=\s+(?:G\s*\d|gravida|\d{1,2}\s*(?:w|wk|wks|weeks?)\b|\d{1,2}w\d|\d{1,2}\.[0-6](?!\d)|\d{1,2}\s*\+\s*[0-6](?!\d)|\d{1,2}\s+and\s+[0-6](?!\d)))/i, m => {
+    // A bare age right after the initials, when a G/P or GA follows it ("JD 28 G2P1 39w2").
+    if (+m[1] < 13 || +m[1] > 60) return false;
+    result.applied.age = m[1];
+    result.tokens.push("Age " + m[1]);
   });
-  take(/\b(\d{1,2})\s*\/\s*(\d{1,3})\s*\/\s*([+\-]?\d)\b/i, m => {
-    result.applied.exam = m[1] + "/" + m[2] + "/" + m[3];
-    result.tokens.push("Exam " + result.applied.exam);
+  // G/P: G2P1, G2 P1, gravida 2 para 1, G2P1011 (TPAL). ("2/1" is read later, after the exam.)
+  take(/\bg(?:ravida)?\s*(\d{1,2})\s*,?\s*p(?:ara)?\s*(?:(\d)(\d)\d\d(?!\d)|(\d{1,2})(?!\d))(?:\s*a(?:b)?\s*\d{1,2}(?!\d))?/i, m => {
+    const para = m[4] != null ? m[4] : String(+m[2] + +m[3]);
+    result.applied.gp = (+m[1]) + "/" + (+para);
+    result.tokens.push("G/P " + result.applied.gp);
   });
-  take(/\b(\d{1,2})\s*cm\b/i, m => {
-    if (!result.applied.exam) result.applied.exam = m[1] + " cm";
-    result.tokens.push("Exam " + result.applied.exam);
-  });
-  take(/\b(?:pit|pitocin|oxytocin)\s*(\d+(?:\.\d+)?)?/i, m => {
+  // Cervical exam: 6/90/-1, 6 cm / 90% / -1, 6 cm 90% -1 (spoken "6 centimeters 90 percent minus 1"), "six ninety minus one", 6 cm.
+  const examSet = v => { result.applied.exam = v; result.tokens.push("Exam " + v); };
+  take(/\b(\d{1,2})\s*(?:cm)?\s*\/\s*(\d{1,3})\s*%?\s*\/\s*([+\-]?\d)(?!\d)/i, m => examSet(m[1] + "/" + m[2] + "/" + m[3]))
+    || take(/\b(\d{1,2})\s*cm\s+(\d{1,3})\s*%\s*([+\-]\d|0)?(?![\d\/])/i, m => examSet(m[1] + "/" + m[2] + (m[3] ? "/" + m[3] : "")))
+    || take(/\b(\d{1,2})\s+(\d{2,3})\s*%?\s+([+\-]\d)(?![\d\/])/i, m => { if (+m[2] > 100) return false; examSet(m[1] + "/" + m[2] + "/" + m[3]); })
+    || take(/\b(\d{1,2})\s*cm\b/i, m => examSet(m[1] + " cm"));
+  take(/\b(?:pitocin|oxytocin|pit)\b(?:\s*(?:at|@))?\s*(\d+(?:\.\d+)?)?(?!\s*(?:am|pm|cm|w|wks?|weeks?)\b)/i, m => {
     result.applied.oxytocin = m[1] || "on";
     result.tokens.push(m[1] ? ("Oxytocin " + m[1]) : "Oxytocin on");
   });
@@ -572,25 +722,27 @@ function parseDictation(text) {
     result.applied.misoprostol = m[1];
     result.tokens.push("Miso #" + m[1]);
   });
-  take(/\bcook\s*(in|out)\b/i, m => {
-    result.applied.cook = m[1].toLowerCase();
+  take(/\bcook\b\s*(in|out|placed|removed|fell\s+out)(?![A-Za-z])/i, m => {
+    if (nameBefore(m)) return false;
+    result.applied.cook = /out|removed/i.test(m[1]) ? "out" : "in";
     result.tokens.push("Cook " + result.applied.cook);
   });
-  take(/\bepi(?:dural)?\s*(in|yes|out|off|no|req(?:uested)?)?\b/i, m => {
+  take(/\bepi(?:dural)?\b(?!\s+please\b)\s*(in|yes|placed|out|off|no|req(?:uested)?)?(?![A-Za-z])/i, m => {
     let v = (m[1] || "yes").toLowerCase();
-    if (v === "in" || v === "yes") v = "yes";
+    if (v === "in" || v === "yes" || v === "placed") v = "yes";
     else if (v === "out" || v === "off" || v === "no") v = "no";
     else v = "requested";
     result.applied.epidural = v;
     result.tokens.push("Epidural " + v);
   });
-  take(/\bgbs\s*(\+|plus|pos(?:itive)?|\-|neg(?:ative)?|unk(?:nown)?)\b/i, m => {
+  take(/\bgbs\s*(\+|plus|pos(?:itive)?|\-|neg(?:ative)?|unk(?:nown)?)(?![A-Za-z0-9])/i, m => {
     const x = m[1].toLowerCase();
     const v = (x === "+" || x === "plus" || x.indexOf("pos") === 0) ? "pos"
       : (x === "-" || x.indexOf("neg") === 0) ? "neg" : "unknown";
     result.applied.gbs = v;
     result.tokens.push({ pos: "GBS+", neg: "GBS−", unknown: "GBS unknown" }[v]);
   });
+  const extraNotes = [];
   take(/\b(repeat\s+c\/?s|repeat\s+cesarean|vbac|svd|vac(?:uum)?|forceps|c\/?s|cesarean)\b/i, m => {
     const x = m[1].toLowerCase().replace(/\s+/g, "");
     let route = "CS";
@@ -601,6 +753,7 @@ function parseDictation(text) {
     result.applied.mode = "postpartum";
     result.applied.modeExplicit = true;
     result.tokens.push("Delivery " + route);
+    if (x.indexOf("repeat") === 0) extraNotes.push("repeat CS");
   });
   // Nurse: "nurse Kim", "RN Kim", "RN is Kim".
   take(/\b(?:nurse|rn)\s+(?:is\s+|named\s+)?([A-Za-z][A-Za-z'\-]{1,24})\b/i, m => {
@@ -617,46 +770,87 @@ function parseDictation(text) {
   };
   take(/\b(?:ebl|qbl|(?:estimated\s+|quantitative\s+)?blood\s+loss)\s*(?:is|of|was|at|:|=)?\s*(\d{1,5})\s*(?:ml|mls|cc|ccs|milliliters?)?(?![\d.])/i, m => eblSet(m[1]))
     || take(/\b(\d{2,5})\s*(?:ml|mls|cc|ccs)?\s*(?:ebl|qbl|blood\s+loss)\b/i, m => eblSet(m[1]));
-  // Provider: a type word (hospitalist, CNM or midwife, private) and/or a name matched to the selected site's roster.
-  result._s = s;
-  parseProvider(result);
-  s = result._s;
-  delete result._s;
-  // G/P: G2P1, G2 P1, gravida 2 para 1, G2P1011 (TPAL), 2/1.
-  take(/\bg(?:ravida)?\s*(\d{1,2})\s*,?\s*p(?:ara)?\s*(?:(\d)(\d)\d\d(?!\d)|(\d{1,2})(?!\d))(?:\s*a(?:b)?\s*\d{1,2}(?!\d))?/i, m => {
-    const para = m[4] != null ? m[4] : String(+m[2] + +m[3]);
-    result.applied.gp = (+m[1]) + "/" + (+para);
-    result.tokens.push("G/P " + result.applied.gp);
-  }) || take(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b(?!\s*\/)/, m => {
-    if (+m[1] > 20 || +m[2] > 20) return false;
-    result.applied.gp = (+m[1]) + "/" + (+m[2]);
-    result.tokens.push("G/P " + result.applied.gp);
-  });
-  // Gestational age: 39w2d, 39 wks 2 days, 39 weeks, 39+2, GA 39, and weeks.days (EGA 40.1, 36.2). Days must be 0-6.
-  const gaSet = (w, d) => {
-    if (+w < 4 || +w > 44) return false;
+  // Gestational age: 39w2d, 39 wks 2 days, 39 weeks and 2 days, 39 weeks, 39+2, "39 and 2", GA 39, and weeks.days (EGA 40.1). Days 0-6.
+  const gaSet = (w, d, lo) => {
+    if (+w < (lo || 4) || +w > 44) return false;
     result.applied.ga = w + "w" + (d != null && d !== "" ? d + "d" : "");
     result.tokens.push("GA " + result.applied.ga);
   };
   take(/\b(?:E?GA\s*:?\s*)?(\d{1,2})\.([0-6])(?!\d)/i, m => gaSet(m[1], m[2]))
-    || take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b(?:\s*(\d)\s*(?:d|day|days)\b)?/i, m => gaSet(m[1], m[2]))
-    || take(/\b(?:GA\s*:?\s*)?(\d{1,2})w(\d)d?\b/i, m => gaSet(m[1], m[2]))
+    || take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*(?:w|wk|wks|week|weeks)\b(?:\s*(?:and\s+)?([0-6])\s*(?:d|day|days)\b)?/i, m => gaSet(m[1], m[2]))
+    || take(/\b(?:GA\s*:?\s*)?(\d{1,2})w([0-6])d?\b/i, m => gaSet(m[1], m[2]))
     || take(/\b(?:GA\s*:?\s*)?(\d{1,2})\s*\+\s*([0-6])(?!\d)/i, m => gaSet(m[1], m[2]))
+    || take(/\b(\d{1,2})\s+and\s+([0-6])(?![\d\/])/i, m => gaSet(m[1], m[2], 14))
     || take(/\b(?:E?GA)\s*:?\s*(\d{1,2})(?!\.\d)\b/i, m => gaSet(m[1], ""));
+  // Rupture of membranes with an optional time -> Indication ("SROM 03:00", "SROM 3 AM", "PPROM").
+  const dx = [];
+  take(/\b(SROM|PPROM|PROM)\b(?:\s*(?:at|@)\s*(\d{1,2}(?::\d{2})?\s*(?:[ap]\.?m\.?)?|\d{3,4})|\s+(\d{3,4}|\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?|\d{1,2}:\d{2}))?(?![A-Za-z\d])/i, m => {
+    let t = String(m[2] || m[3] || "").trim();
+    if (/^\d{3,4}$/.test(t)) t = t.padStart(4, "0").replace(/^(\d\d)(\d\d)$/, "$1:$2");
+    else t = t.replace(/\s*([ap])\.?m\.?$/i, (x, a) => " " + a.toUpperCase() + "M");
+    dx.push(m[1].toUpperCase() + (t ? " " + t : ""));
+  });
   take(/\bnitrous\s*(on|off|yes|no)?\b/i, m => {
     const v = !m[1] || /on|yes/i.test(m[1]) ? "yes" : "no";
     result.applied.nitrous = v;
     result.tokens.push("Nitrous " + v);
   });
-  // Initials: the first word left after the room, if it is 1-3 letters with an optional 1-2 digit suffix (e.g. CS2).
-  const initM = s.match(/^([A-Za-z]{1,3}\d{0,2})(?=\s|$)/);
-  if (initM) {
-    result.initials = initM[1].toUpperCase();
-    s = (s.slice(0, initM.index) + " " + s.slice(initM.index + initM[0].length)).replace(/\s+/g, " ").trim();
-    result.tokens.unshift("Initials " + result.initials);
+  // Magnesium: "on mag", "mag", "magnesium sulfate" -> yes; "mag off", "off mag", "mag stopped" -> no.
+  take(/\b(?:off|stop(?:ped)?|d\/?c(?:'?d)?)\s+magnesium\b|\bmagnesium\s+(?:off|stopped|d\/?c(?:'?d)?)(?![A-Za-z])/i, () => {
+    result.applied.magnesium = "no"; result.tokens.push("Magnesium off");
+  }) || take(/\b(?:on\s+)?magnesium\b(?:\s+(?:on|gtt|drip|running|started|infusing)\b)?/i, () => {
+    result.applied.magnesium = "yes"; result.tokens.push("Magnesium on");
+  });
+  // Antepartum / postpartum rooms: PPD / POD and Status go to their own fields (on L&D rooms they stay in Notes).
+  if (kind() && kind() !== "ld") {
+    take(/\b(PPD|POD)\s*#?\s*(\d{1,2})\b/i, m => {
+      result.applied.ppd = m[1].toUpperCase() + " " + (+m[2]);
+      result.tokens.push("PPD/POD " + result.applied.ppd);
+      if (!result.applied.mode && modesFor(unitOfKey(result.room)).indexOf("postpartum") >= 0) { result.applied.mode = "postpartum"; result.applied.modeExplicit = true; }
+    });
+    take(/\b(watch\s+closely|watch|stable|dc\s+today|discharge\s+today|home\s+today|dc\s+pending|discharge\s+pending)\b/i, m => {
+      // "BP stable", "vitals stable" describe one thing, not the patient's board status: leave those in Notes.
+      if (/^(?:bp|bps|pressures?|vitals|vss|hgb|h\/h|labs|fhr|fht|tracing|baby)$/i.test(dictPrevWord(m.input, m.index))) return false;
+      const v = DICT_STATUS[m[1].toLowerCase().replace(/\s+/g, " ")];
+      if (!v) return false;
+      result.applied.unit_status = v;
+      result.tokens.push("Status " + optionLabel("unit_status", v));
+    });
   }
-  // Everything not parsed goes to Notes (shown in the preview; saved only on confirm).
-  const rest = s.replace(/^[\s,;:.\-]+|[\s,;:\-]+$/g, "").trim();
+  // Diagnoses / reason for admission -> Indication.
+  const dxHits = DICT_DX.map(([re, label]) => { const m = s.match(re); return m ? { i: m.index, re: re, label: label || m[0].trim().toLowerCase() } : null; })
+    .filter(Boolean).sort((a, b) => a.i - b.i); // in the order they were said
+  for (const h of dxHits) take(h.re, () => { dx.push(h.label); });
+  if (dx.length) {
+    const ind = dx.join(", ");
+    const sc = PG ? PG.scrub(ind) : { text: ind, changed: false, removed: [] };
+    if (sc.text) { result.applied.indication = sc.text; result.tokens.push("Indication " + sc.text); }
+  }
+  // G/P written as 2/1 (after the exam has been taken).
+  if (!result.applied.gp) take(/\b(\d{1,2})\s*\/\s*(\d{1,2})\b(?!\s*\/)/, m => {
+    if (+m[1] > 20 || +m[2] > 20) return false;
+    result.applied.gp = (+m[1]) + "/" + (+m[2]);
+    result.tokens.push("G/P " + result.applied.gp);
+  });
+  // Provider: a type word (hospitalist, CNM or midwife, private) and/or a name matched to the selected site's roster.
+  result._s = s;
+  parseProvider(result);
+  s = result._s;
+  delete result._s;
+  // Initials not right after the room: the first word left, if it is 1-3 letters with an optional 1-2 digit suffix (e.g. CS2).
+  if (!result.initials) {
+    const initM = s.match(/^([A-Za-z]{1,3}\d{0,2})(?=\s|$)/);
+    if (initM && !DICT_FILLER.test(initM[1])) {
+      result.initials = initM[1].toUpperCase();
+      s = (s.slice(0, initM.index) + " " + s.slice(initM.index + initM[0].length)).replace(/\s+/g, " ").trim();
+    }
+  }
+  if (result.initials) result.tokens.unshift("Initials " + result.initials);
+  // Everything not parsed goes to Notes (shown in the preview; saved only on confirm). Filler words alone are dropped.
+  let restW = s.replace(/^[\s,;:.\-]+|[\s,;:\-]+$/g, "").split(" ").filter(Boolean);
+  while (restW.length && DICT_FILLER.test(restW[0])) restW.shift();
+  while (restW.length && DICT_FILLER.test(restW[restW.length - 1])) restW.pop();
+  const rest = extraNotes.concat(restW.length ? [restW.join(" ")] : []).join("; ");
   if (rest) {
     const sc = PG ? PG.scrub(rest) : { text: rest, changed: false, removed: [] };
     if (sc.text) { result.applied.notes = sc.text; result.tokens.push("Notes: “" + sc.text + "”"); }
@@ -699,7 +893,7 @@ function resolveUnitCode(code) {
     const tabC = compass(String(u.tab || "").toUpperCase().replace(/[&\/\s]/g, ""));
     let mode = null, ok = false;
     if (c === own || (tabC && c === tabC)) ok = true;
-    if ((c === "LD" || c === "LND") && u.kind === "ld") ok = true;
+    if ((c === "LD" || c === "LND" || c === "L") && u.kind === "ld") ok = true;
     if (c === "AP" && (u.kind === "ap" || u.kind === "appp")) { ok = true; mode = "antepartum"; }
     if (c === "PP" && (u.kind === "pp" || u.kind === "appp")) { ok = true; mode = "postpartum"; }
     if (c === "APPP" && u.kind === "appp") ok = true;
@@ -766,7 +960,14 @@ function applyParsed(parsed) {
   if (a.nurse) p.nurse = a.nurse;
   if (a.mode) p.mode = a.mode;
   if (a.modeExplicit) p.modeSet = true;
-  ["exam", "oxytocin", "misoprostol", "cook", "epidural", "gbs", "delivery_route", "ebl", "nitrous"].forEach(id => {
+  if (a.indication) {
+    // v67: dictated reason for admission (SROM 03:00, PPROM, preeclampsia, IOL...) fills Indication; an existing one is kept and added to.
+    const cur = String(p.indication || "").trim();
+    const generic = { "": 1, labor: 1, antepartum: 1, postpartum: 1, "unit board": 1 };
+    if (generic[cur.toLowerCase()]) p.indication = a.indication;
+    else if (cur.toLowerCase().indexOf(String(a.indication).toLowerCase()) < 0) p.indication = cur + "; " + a.indication;
+  }
+  ["exam", "oxytocin", "misoprostol", "cook", "epidural", "gbs", "delivery_route", "ebl", "nitrous", "magnesium", "ppd", "unit_status"].forEach(id => {
     if (a[id] != null && a[id] !== "") p.fields[id] = { value: a[id], updated: ts };
   });
   if (a.delivery_route) {
@@ -968,7 +1169,9 @@ function renderCard(room, p, now, forceOpen) {
           <label>Age <input name="age" maxlength="3" inputmode="numeric" autocomplete="off" placeholder="e.g. 32" aria-label="Age for room ${esc(label)}"></label>
           <label>G/P <input name="gp" maxlength="8" inputmode="text" autocomplete="off" placeholder="e.g. 2/1" aria-label="Gravida and para for room ${esc(label)}"></label>
           <label>GA <input name="ga" maxlength="12" autocomplete="off" placeholder="e.g. 39w2d or 39.2" aria-label="Gestational age for room ${esc(label)}"></label>
-          <label>${u && u.kind === "ld" ? "Mode" : "AP or PP"} <select name="mode" aria-label="Mode for room ${esc(label)}">${opts}</select></label>
+          ${u && u.kind !== "ld" && modes.length > 1
+            ? `<fieldset class="mode-chips"><legend>AP or PP</legend>${modes.map(m => `<label class="mchip"><input type="radio" name="mode" value="${m}"${m === defaultMode(u) ? " checked" : ""} aria-label="${m === "antepartum" ? "Antepartum" : "Postpartum"} for room ${esc(label)}"><span>${m === "antepartum" ? "AP" : "PP"}</span></label>`).join("")}</fieldset>`
+            : `<label>${u && u.kind === "ld" ? "Mode" : "AP or PP"} <select name="mode" aria-label="Mode for room ${esc(label)}">${opts}</select></label>`}
           <label>Nurse <input name="nurse" maxlength="40" autocomplete="off" placeholder="Nurse name" aria-label="Nurse for room ${esc(label)}"></label>
           <label class="ebl-field"${defaultMode(u) === "postpartum" ? "" : " hidden"}>EBL (mL) <input name="ebl" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="e.g. 450" aria-label="EBL in mL for room ${esc(label)}"></label>
           <button type="submit">Add to room</button>
@@ -1110,6 +1313,8 @@ function render() {
   document.getElementById("viewCheck").setAttribute("aria-pressed", view === "checkout" ? "true" : "false");
   const sw = document.getElementById("searchWrap");
   if (sw) sw.hidden = view === "checkout";
+  const apr = document.getElementById("addPtRow");
+  if (apr) apr.hidden = view === "checkout";
 
   const board = document.getElementById("board");
   const unW = document.getElementById("unassignedWrap");
@@ -1131,10 +1336,13 @@ function render() {
       const label = (layout.length > 1 ? u.name : (view === "all" ? "All rooms" : "Occupied rooms")) +
         " · " + ks.filter(k => patientAt(k)).length + " of " + ks.length + " occupied";
       let cards = occK.map(k => renderCard(k, patientAt(k), now, keepOpen.has(k))).join("");
+      // v67: "+ Add patient" from the Occupied view shows just the picked empty room's add form (no need to open All).
+      const addK = addRoomKey && ks.indexOf(addRoomKey) >= 0 && !patientAt(addRoomKey) && empK.indexOf(addRoomKey) < 0 ? addRoomKey : "";
       shown += occK.length + empK.length;
-      if (!cards && !empK.length && searchQ) continue;
+      if (!cards && !empK.length && !addK && searchQ) continue;
       html += `<section class="unit-sec unit-${esc(u.kind)}" data-unit="${esc(u.id)}"><p class="section-label">${esc(label)}</p>`;
-      html += `<div class="list">${cards || (empK.length || view === "all" ? "" : "<div class='checkout-empty quiet'>No occupied rooms.</div>")}</div>`;
+      if (addK) html += `<p class="section-label sub-label">Add patient · room ${esc(roomLabel(addK, false))}</p><div class="room-grid add-target">${renderCard(addK, null, now, true)}</div>`;
+      html += `<div class="list">${cards || (empK.length || addK || view === "all" ? "" : "<div class='checkout-empty quiet'>No occupied rooms.</div>")}</div>`;
       if (empK.length) {
         html += `<p class="section-label sub-label">Empty rooms (${empK.length}) · tap to add</p><div class="room-grid">` +
           empK.map(k => renderCard(k, null, now, keepOpen.has(k))).join("") + `</div>`;
@@ -1235,10 +1443,11 @@ function bindDynamic(root) {
     form.addEventListener("submit", ev => {
       ev.preventDefault(); ev.stopPropagation();
       addPatientToRoom(form.dataset.room, form.initials.value, form.mode.value, form.ga && form.ga.value, form.gp && form.gp.value,
-        { nurse: form.nurse && form.nurse.value, ebl: form.ebl && form.ebl.value, age: form.age && form.age.value });
+        { nurse: form.nurse && form.nurse.value, ebl: form.ebl && form.ebl.value, age: form.age && form.age.value, modeExplicit: true });
     });
-    const modeSel = form.querySelector("select[name=mode]"), eblWrap = form.querySelector(".ebl-field");
-    if (modeSel && eblWrap) modeSel.addEventListener("change", () => { eblWrap.hidden = modeSel.value !== "postpartum"; });
+    // v67: the form's AP/PP (or Mode) is an explicit choice, so a GA typed on the form never flips Postpartum to Antepartum.
+    const eblWrap = form.querySelector(".ebl-field");
+    if (eblWrap) form.querySelectorAll("[name=mode]").forEach(el => el.addEventListener("change", () => { eblWrap.hidden = form.mode.value !== "postpartum"; }));
   });
   root.querySelectorAll("button.move-room").forEach(btn => {
     btn.addEventListener("click", ev => {
@@ -1294,7 +1503,7 @@ function addPatientToRoom(room, initials, mode, ga, gp, extra) {
   const ageN = PG ? PG.safeAge(extra.age) : String(extra.age == null ? "" : extra.age).replace(/\D/g, "").slice(0, 3);
   if (ageN) p.age = ageN;
   p.mode = unitModes.indexOf(mode) >= 0 ? mode : defaultMode(unitOfKey(room));
-  if (p.mode !== defaultMode(unitOfKey(room))) p.modeSet = true;
+  if (p.mode !== defaultMode(unitOfKey(room)) || extra.modeExplicit) p.modeSet = true;
   inferAntepartum(p, String(room));
   p.updated = ts;
   p.fields = p.fields || {};
@@ -1302,6 +1511,7 @@ function addPatientToRoom(room, initials, mode, ga, gp, extra) {
   if (eblN && p.mode === "postpartum") p.fields.ebl = { value: eblN, updated: ts };
   forgetDischarge(init);
   state.patients[String(room)] = p;
+  if (addRoomKey === String(room)) addRoomKey = "";
   state.unassigned = (state.unassigned || []).filter(u => (u.initials || "").toUpperCase() !== init);
   state.example = false;
   saveState();
@@ -1614,10 +1824,20 @@ function showPreview(parsed) {
   const items = [];
   if (parsed.room) items.push("Room " + roomLabel(parsed.room, true) + (existing ? (" (now " + (existing.initials || "empty") + ")") : " (empty)"));
   items.push(...parsed.tokens);
+  /* v67: each parsed field on its own line with its label in bold; anything the parser corrected is highlighted so a
+     mishear ("heard 'happy' -> epidural") is caught before Confirm and save. */
+  const KEYS = /^(Room|Initials|Age|G\/P|GA|Exam|Oxytocin|Miso|Cook|Epidural|Delivery|Nurse|EBL|Nitrous|Indication|Magnesium|PPD\/POD|Status|Provider|Notes:)(?=\s)/;
+  const li = t => { const m = String(t).match(KEYS); return m ? `<li><span class="k">${esc(m[1])}</span>${esc(String(t).slice(m[1].length))}</li>` : `<li>${esc(t)}</li>`; };
+  const fx = parsed.corrections || [];
+  const fxWords = fx.filter(f => f.kind !== "number"), fxNums = fx.filter(f => f.kind === "number");
+  const fixHtml = fx.length ? `<div class="dict-fixes" role="note"><p class="fix-h">Auto-corrected. Check before saving:</p><ul>` +
+    fxWords.map(f => `<li><mark>heard “${esc(f.heard)}” → ${esc(f.as)}</mark></li>`).join("") +
+    (fxNums.length ? `<li><mark>spoken numbers: ${fxNums.map(f => "“" + esc(f.heard) + "” → " + esc(f.as)).join(", ")}</mark></li>` : "") + `</ul></div>` : "";
   box.innerHTML = `<h3>Parsed preview — confirm to save</h3>
     ${parsed.errors.length ? `<p class="err">${parsed.errors.map(esc).join(" ")}</p>` : ""}
     ${warn}
-    <ul>${items.map(t => `<li>${esc(t)}</li>`).join("")}</ul>
+    <ul class="dict-fields">${items.map(li).join("")}</ul>
+    ${fixHtml}
     ${overwriteNotes(parsed, existing).length ? `<p class="err">Replaces what is on the card: ${overwriteNotes(parsed, existing).map(esc).join("; ")}.</p>` : ""}
     <div class="actions">
       <button type="button" class="cancel" id="parseCancel">Cancel</button>
@@ -2237,6 +2457,10 @@ function boardLogInfo(key, p) {
     notes: p.notes || ""
   };
 }
+/* v67: "Don't ask again this shift" on the log question. Only the shift's id is stored on this device (no patient data);
+   a new shift asks again. */
+const LOGPROMPT_OFF_KEY = () => NS("ldb.logPromptOff.v1");
+function logPromptOffFor(shiftId) { try { return !!shiftId && localStorage.getItem(LOGPROMPT_OFF_KEY()) === String(shiftId); } catch (e) { return false; } }
 function offerLogPrompt(room) {
   const SL = typeof ShiftLog !== "undefined" ? ShiftLog : (self.ShiftLog || null);
   const mask = document.getElementById("logPromptMask");
@@ -2248,6 +2472,7 @@ function offerLogPrompt(room) {
   if (errs.length) return;
   const store = SL.Store();
   const sh = store.current();
+  if (logPromptOffFor(sh.id)) return;
   const sk = splitKey(room);
   const u = unitOfKey(room);
   const match = SL.findBoardLogMatch(sh.entries, sk.room, p.initials, u && u.code);
@@ -2269,6 +2494,12 @@ function offerLogPrompt(room) {
     if (yes) yes.textContent = "Yes";
   }
   if (no) { no.textContent = "Not now"; no.onclick = () => mask.classList.remove("show"); }
+  const skip = document.getElementById("logPromptSkip");
+  if (skip) skip.onclick = () => {
+    try { localStorage.setItem(LOGPROMPT_OFF_KEY(), String(sh.id)); } catch (e) {}
+    mask.classList.remove("show");
+    showToast("The patient log question is off until the next shift. You can still add patients from the Patient log.");
+  };
   if (yes) yes.onclick = () => {
     try {
       const latest = patientAt(room);
@@ -2599,6 +2830,30 @@ function placeRoomOptions(unitId, keepKey) {
   });
   return (keepKey ? "" : `<option value="">No room yet (unassigned)</option>`) + opts.join("");
 }
+/* v67: "+ Add patient" sheet. Lists the empty rooms of the units on screen; picking one opens that room's add form
+   right in the Occupied view, so nobody has to switch to All and scroll every room. */
+function openAddPatientSheet() {
+  const mask = document.getElementById("addPtMask"), box = document.getElementById("addPtRooms");
+  if (!mask || !box) return;
+  const units = activeUnit !== "all" && unitById(activeUnit) ? [unitById(activeUnit)] : layout;
+  let h = "";
+  for (const u of units) {
+    const empty = u.rooms.filter(r => !patientAt(keyOf(u.id, r)));
+    h += `<section class="addpt-unit"><p class="move-unit-name">${esc(u.name)} <span class="move-empty-n">${empty.length} empty</span></p><div class="move-rooms">` +
+      (empty.length ? empty.map(r => `<button type="button" class="addpt-room" data-add-room="${esc(keyOf(u.id, r))}" aria-label="Add patient to ${esc(u.code)} ${esc(r)}">${esc(r)}</button>`).join("") : `<span class="quiet">No empty rooms.</span>`) +
+      `</div></section>`;
+  }
+  box.innerHTML = h || `<p class="quiet">No rooms on this board. Open Rooms &amp; units to add some.</p>`;
+  box.querySelectorAll("button[data-add-room]").forEach(b => b.addEventListener("click", () => {
+    addRoomKey = b.dataset.addRoom;
+    mask.classList.remove("show");
+    if (view === "checkout") view = "occupied";
+    render();
+    const card = document.querySelector('article.card[data-room="' + CSS.escape(addRoomKey) + '"]');
+    if (card) { openCard(card); card.scrollIntoView({ block: "center" }); const inp = card.querySelector("input[name=initials]"); if (inp) inp.focus(); }
+  }));
+  mask.classList.add("show");
+}
 function openPlaceSheet(h) {
   const info = h.info || {};
   const existingKey = findOnBoard(info.initials);
@@ -2743,9 +2998,13 @@ async function init() {
   if (params.get("example") === "1") await seedExample();
   void status;
   if (!["all", "occupied", "checkout"].includes(view)) view = "occupied";
-  document.getElementById("viewAll").onclick = () => { view = "all"; render(); };
-  document.getElementById("viewOcc").onclick = () => { view = "occupied"; render(); };
-  document.getElementById("viewCheck").onclick = () => { view = "checkout"; render(); };
+  document.getElementById("viewAll").onclick = () => { view = "all"; addRoomKey = ""; render(); };
+  document.getElementById("viewOcc").onclick = () => { view = "occupied"; addRoomKey = ""; render(); };
+  document.getElementById("viewCheck").onclick = () => { view = "checkout"; addRoomKey = ""; render(); };
+  const addPtBtn = document.getElementById("addPatientBtn");
+  if (addPtBtn) addPtBtn.onclick = openAddPatientSheet;
+  const addPtCancel = document.getElementById("addPtCancel");
+  if (addPtCancel) addPtCancel.onclick = () => document.getElementById("addPtMask").classList.remove("show");
   document.getElementById("parseBtn").onclick = () => showPreview(parseDictation(document.getElementById("dictation").value));
   document.getElementById("dictation").addEventListener("keydown", ev => {
     if (ev.key === "Enter") { ev.preventDefault(); showPreview(parseDictation(ev.target.value)); }

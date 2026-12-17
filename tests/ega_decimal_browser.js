@@ -15,12 +15,12 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
   const errs=[]; p.on('pageerror',e=>errs.push(e.message));
   await p.goto(BASE+'board.html?unit=large'); await p.waitForSelector('#board');
   const dismissLog=async()=>{const no=p.locator('#logPromptMask.show #logPromptNo'); if(await no.count()){await no.click(); await p.waitForFunction(()=>!document.querySelector('#logPromptMask.show'));}};
-  const parse=t=>p.evaluate(t=>{const r=parseDictation(t);return {room:r.room,initials:r.initials,age:r.applied.age||'',ga:r.applied.ga||'',notes:r.applied.notes||'',exam:r.applied.exam||'',oxy:r.applied.oxytocin||'',ok:r.ok};},t);
+  const parse=t=>p.evaluate(t=>{const r=parseDictation(t);return {room:r.room,initials:r.initials,age:r.applied.age||'',ga:r.applied.ga||'',notes:r.applied.notes||'',ind:r.applied.indication||'',exam:r.applied.exam||'',oxy:r.applied.oxytocin||'',ok:r.ok};},t);
 
   const cases=[
-    ['LD 5 MW EGA40.1 IOL',{room:'ld:5',initials:'MW',ga:'40w1d',notes:'IOL'}],
-    ['LD 5 MW EGA 40.3 IOL',{ga:'40w3d',notes:'IOL'}],
-    ['LD 6 AB ega 36.2 PPROM',{initials:'AB',ga:'36w2d',notes:'PPROM'}],
+    ['LD 5 MW EGA40.1 IOL',{room:'ld:5',initials:'MW',ga:'40w1d',notes:'',ind:'IOL'}], // v67: IOL/PPROM fill Indication
+    ['LD 5 MW EGA 40.3 IOL',{ga:'40w3d',notes:'',ind:'IOL'}],
+    ['LD 6 AB ega 36.2 PPROM',{initials:'AB',ga:'36w2d',notes:'',ind:'PPROM'}],
     ['LD 7 CS 39.6 labor',{ga:'39w6d',notes:'labor'}],
     ['LD 8 QQ 24.0',{ga:'24w0d',notes:''}],
     ['LD 8 QQ 41.0',{ga:'41w0d',notes:''}],
@@ -29,7 +29,7 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     ['LD 8 QQ 44.6',{ga:'44w6d',notes:''}],
     ['LD 8 QQ EGA: 28.4',{ga:'28w4d',notes:''}],
     ['LD 8 QQ 40w4d',{ga:'40w4d',notes:''}],
-    ['LD 8 QQ 32yo EGA 40.1 4 cm pit 6 IOL',{age:'32',ga:'40w1d',exam:'4 cm',oxy:'6',notes:'IOL'}]
+    ['LD 8 QQ 32yo EGA 40.1 4 cm pit 6 IOL',{age:'32',ga:'40w1d',exam:'4 cm',oxy:'6',notes:'',ind:'IOL'}]
   ];
   for(const d of [0,1,2,3,4,5,6]) cases.push(['LD 8 QQ 39.'+d,{ga:'39w'+d+'d',notes:''}]);
   for(const [t,exp] of cases){

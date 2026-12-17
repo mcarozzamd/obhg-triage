@@ -58,6 +58,9 @@
     <button type="button" id="viewOcc" aria-pressed="true">Occupied <span class="count" id="occCount">0</span></button>
     <button type="button" id="viewCheck" aria-pressed="false">Checkout <span class="count" id="gapCount">0</span></button>
   </nav>
+  <div class="add-pt-row" id="addPtRow">
+    <button type="button" id="addPatientBtn" class="add-pt-btn">+ Add patient</button>
+  </div>
 
   <div class="search" id="searchWrap">
     <input id="boardSearch" type="search" placeholder="Find room or initials" aria-label="Find room or initials" autocomplete="off" autocapitalize="characters" enterkeyhint="search">
@@ -66,11 +69,11 @@
   <section class="dictate" aria-label="Dictation update">
     <label for="dictation">Dictation (confirm before saving)</label>
     <div class="row">
-      <input id="dictation" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="characters"
+      <input id="dictation" type="text" enterkeyhint="done" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"
         placeholder="N248 MW 6 cm Pit Cook out epi">
       <button type="button" class="go" id="parseBtn">Parse</button>
     </div>
-    <p class="hint">Room first (N248 or 2N 248; S220 or 2S 220 when room numbers repeat), then tokens. Phone mic types into this box — nothing is recorded or sent. Preview appears below; nothing is saved until you confirm.</p>
+    <p class="hint">Room first (N248 or 2N 248; S220 or 2S 220 when room numbers repeat), then tokens. Phone mic types into this box — nothing is recorded or sent. Say it the way you talk ("LD 7 J D 28 G2P1 thirty nine and two S rom six ninety minus one epi pit GBS positive"); anything the parser corrected is highlighted in the preview. Nothing is saved until you confirm.</p>
     <div id="preview" hidden></div>
   </section>
 
@@ -197,6 +200,17 @@
     </div>
   </div>
 
+  <div class="confirm-mask sheet" id="addPtMask" role="dialog" aria-labelledby="addPtQ">
+    <div class="confirm-box">
+      <h2 id="addPtQ">Add patient: pick an empty room</h2>
+      <p class="hint">Initials only. No names, MRNs, or DOBs.</p>
+      <div id="addPtRooms"></div>
+      <div class="actions sticky-actions">
+        <button type="button" class="no" id="addPtCancel">Cancel</button>
+      </div>
+    </div>
+  </div>
+
   <div class="confirm-mask sheet" id="placeMask" role="dialog" aria-labelledby="placeQ">
     <div class="confirm-box">
       <h2 id="placeQ">Add to Unit board</h2>
@@ -235,6 +249,7 @@
         <button type="button" class="yes" id="logPromptYes">Yes</button>
         <button type="button" class="no" id="logPromptNo">Not now</button>
       </div>
+      <button type="button" class="log-skip" id="logPromptSkip">Don't ask again this shift</button>
     </div>
   </div>
 

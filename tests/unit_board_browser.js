@@ -53,9 +53,9 @@ const IPHONE={viewport:{width:390,height:844},isMobile:true,hasTouch:true,device
     await p.click('#unitTabs button[data-unit="appp"]');
     await p.click('article.card.empty[data-room="appp:57"] .card-head');
     await p.fill('article[data-room="appp:57"] form.add-patient input[name="initials"]','PQ');
-    const opts=await p.locator('article[data-room="appp:57"] select[name="mode"] option').allInnerTexts();
-    ok(opts.join('|')==='Antepartum|Postpartum','AP/PP room offers Antepartum or Postpartum only');
-    await p.selectOption('article[data-room="appp:57"] select[name="mode"]','postpartum');
+    const opts=await p.locator('article[data-room="appp:57"] .mode-chips .mchip span').allInnerTexts(); // v67: AP / PP chips
+    ok(opts.join('|')==='AP|PP','AP/PP room offers AP or PP only');
+    await p.click('article[data-room="appp:57"] .mode-chips .mchip:has(input[value="postpartum"])');
     await p.click('article[data-room="appp:57"] form.add-patient button[type="submit"]'); await dismissLog(p);
     await p.waitForSelector('article.card[data-room="appp:57"]:not(.empty).open');
     ok(await p.locator('article[data-room="appp:57"] input[data-field="ppd"]').count()===1,'PP room shows PPD / POD');

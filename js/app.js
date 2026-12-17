@@ -38,6 +38,8 @@
     if (which === 'log') renderLog();
   }
   function markLast() {
+    const bt = $('start-board'); if (bt) bt.setAttribute('href', boardUrl()); // v67: open the board this phone uses
+
     let last = ''; try { last = localStorage.getItem(LAST_KEY) || ''; } catch (e) { /* storage unavailable */ }
     for (const t of document.querySelectorAll('.start-tile')) {
       const on = (t.dataset.go || t.dataset.last) === last; t.classList.toggle('last', on);
@@ -559,9 +561,19 @@
   };
   // ---------- Add a patient to the Unit board and/or Patient log (clinician screen) and Patient log -> Unit board ----------
   // The board is another page, so the carried fields wait in this site's storage for 30 minutes and the board asks where to put them.
+  /* v67: the board link keeps the unit board in use (?unit=large opens the Large unit, not the default board).
+     The active ?unit= on this page wins; otherwise the board the phone last opened (stored by board.html: a preset name, no patient data). */
+  function boardUrl() {
+    let u = '';
+    try { u = new URLSearchParams(location.search).get('unit') || ''; } catch (e) { u = ''; }
+    if (!u) { try { u = localStorage.getItem(self.OBSites ? self.OBSites.ns('obonc.board.unit.v1') : 'obonc.board.unit.v1') || ''; } catch (e) { u = ''; } }
+    u = String(u).toLowerCase().replace(/[^a-z0-9\-]/g, '');
+    return 'board.html' + (u && u !== 'unit' ? '?unit=' + encodeURIComponent(u) : '');
+  }
+  self.OBBoardUrl = boardUrl;
   function handToBoard(info, alsoLog, from) {
     try { localStorage.setItem(self.OBSites ? self.OBSites.ns('obonc.handoff.v1') : 'obonc.handoff.v1', JSON.stringify({ from: from, alsoLog: !!alsoLog, info: info, ts: Date.now() })); } catch (err) { toast('Could not carry the patient over'); return; }
-    location.href = 'board.html';
+    location.href = boardUrl();
   }
   function clinicianPatient() {
     const text = $('hpi').value.trim(), ps = SL.parseSummary(text, E);

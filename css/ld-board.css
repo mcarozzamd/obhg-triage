@@ -384,3 +384,25 @@
 /* v66 privacy guardrails */
 .privacy-hint { font-size: 12px; color: var(--muted, #567); margin: 4px 2px 0; }
 .privacy-note { background: #FFF3CD; border: 1px solid #E0B44C; color: #6b4e00; border-radius: 8px; padding: 6px 10px; font-size: 13px; margin: 6px 0; }
+
+/* v67 (17 Dec 2026): + Add patient, AP/PP chips on the add form, log-question skip, dictation preview labels and corrections */
+.add-pt-row { padding: 8px 12px 0; }
+.add-pt-row[hidden] { display: none; }
+.add-pt-btn { width: 100%; min-height: var(--tap); border: 1px dashed var(--navy); background: #fff; color: var(--navy); border-radius: 10px; font-weight: 700; font-size: 15px; }
+.addpt-room { min-width: 56px; min-height: var(--tap); border: 1px solid var(--line); border-radius: 10px; background: #fff; font-weight: 700; }
+.mode-chips { border: 0; padding: 0; margin: 0; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.mode-chips legend { padding: 0; margin-right: 6px; float: left; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.mode-chips .mchip { display: inline-flex; }
+.mode-chips .mchip input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.mode-chips .mchip span { display: inline-block; min-width: 56px; min-height: 40px; line-height: 40px; text-align: center; border-radius: 999px; border: 1px solid var(--line); background: var(--chip); font-weight: 700; }
+.mode-chips .mchip input:checked + span { background: var(--navy); color: #fff; border-color: var(--navy); }
+.mode-chips .mchip input:focus-visible + span { outline: 3px solid var(--labor); outline-offset: 2px; }
+.confirm-box .log-skip { display: block; width: 100%; margin-top: 8px; min-height: 40px; background: transparent; border: 0; color: var(--muted); font-weight: 600; text-decoration: underline; }
+.preview .dict-fields { list-style: none; padding-left: 0; }
+.preview .dict-fields li { padding: 2px 0; }
+.preview .dict-fields .k { font-weight: 700; margin-right: 2px; }
+.preview .dict-fixes { margin: 8px 0 0; padding: 8px 10px; border-radius: 8px; background: #fff8e1; border: 1px solid #f0c36d; font-size: 13px; }
+.preview .dict-fixes .fix-h { margin: 0 0 4px; font-weight: 700; }
+.preview .dict-fixes ul { padding-left: 18px; font-size: 13px; }
+.preview .dict-fixes mark { background: #ffe08a; color: inherit; padding: 0 2px; border-radius: 3px; }
+@media print { .add-pt-row { display: none !important; } }

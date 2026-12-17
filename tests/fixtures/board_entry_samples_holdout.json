@@ -1,0 +1,13 @@
+[
+ {"kind":"holdout-typed", "text":"LD 5 AB 31 G4P3 38w4 4/60/-2 pit 6 epi GBS+", "expect":{"room":"ld:5", "initials":"AB", "age":"31", "gp":"4/3", "ga":"38w4d", "exam":"4/60/-2", "oxytocin":"6", "epidural":"yes", "gbs":"pos"}},
+ {"kind":"holdout-typed", "text":"PP 30 LM CS POD 2 watch", "expect":{"room":"appp:30", "initials":"LM", "mode":"postpartum", "delivery_route":"CS", "ppd":"POD 2", "unit_status":"watch"}},
+ {"kind":"holdout-typed", "text":"AP 9 DK 34w GHTN BP stable", "expect":{"room":"appp:9", "initials":"DK", "ga":"34w", "mode":"antepartum", "indication":"gestational hypertension", "notes":"BP stable"}},
+ {"kind":"holdout-spoken", "text":"LD twelve RS G three P two thirty seven and five SROM at 1 AM 5 centimeters 80 percent minus 2", "expect":{"room":"ld:12", "initials":"RS", "gp":"3/2", "ga":"37w5d", "indication":"SROM 1 AM", "exam":"5/80/-2"}},
+ {"kind":"holdout-spoken", "text":"Postpartum 18 JH SVD EBL 300", "expect":{"room":"appp:18", "initials":"JH", "mode":"postpartum", "delivery_route":"SVD", "ebl":"300"}},
+ {"kind":"holdout-mishear", "text":"LD 6 KP gee won pee oh 40 weeks pre e mag", "expect":{"room":"ld:6", "initials":"KP", "gp":"1/0", "ga":"40w", "indication":"preeclampsia", "magnesium":"yes"}},
+ {"kind":"holdout-mishear", "text":"LD 18 TW epidural please 2 cm", "expect":{"room":"ld:18", "initials":"TW", "exam":"2 cm", "notes":"epidural please"}},
+ {"kind":"holdout-mishear", "text":"AP 14 HG 26 yo 26 weeks pee prom", "expect":{"room":"appp:14", "initials":"HG", "age":"26", "ga":"26w", "mode":"antepartum", "indication":"PPROM"}},
+ {"kind":"holdout-mishear", "text":"PP 33 VC c section EBL 800 PPH", "expect":{"room":"appp:33", "initials":"VC", "mode":"postpartum", "delivery_route":"CS", "ebl":"800", "notes":"PPH"}},
+ {"kind":"holdout-mishear", "text":"LD 1 CS2 happy requested", "expect":{"room":"ld:1", "initials":"CS2", "epidural":"requested"}},
+ {"kind":"holdout-mishear", "text":"LD 10 BJ 39 weeks induction cook balloon out pit at 12", "expect":{"room":"ld:10", "initials":"BJ", "ga":"39w", "indication":"IOL", "cook":"out", "oxytocin":"12"}}
+]

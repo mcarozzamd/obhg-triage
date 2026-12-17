@@ -1,0 +1,356 @@
+[
+ {
+  "kind": "typed",
+  "text": "L7 JD 28 G2P1 39w2 SROM 0300 6/90/-1 epi pit GBS+",
+  "expect": {
+   "room": "ld:7",
+   "initials": "JD",
+   "age": "28",
+   "gp": "2/1",
+   "ga": "39w2d",
+   "indication": "SROM 03:00",
+   "exam": "6/90/-1",
+   "epidural": "yes",
+   "oxytocin": "on",
+   "gbs": "pos"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "LD 7 JD 28yo G2P1 39w2d 6/90/-1 epi pit GBS+",
+  "expect": {
+   "room": "ld:7",
+   "initials": "JD",
+   "age": "28",
+   "gp": "2/1",
+   "ga": "39w2d",
+   "exam": "6/90/-1",
+   "epidural": "yes",
+   "oxytocin": "on",
+   "gbs": "pos"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "AP 12 KL 31w PPROM",
+  "expect": {
+   "room": "appp:12",
+   "initials": "KL",
+   "ga": "31w",
+   "mode": "antepartum",
+   "indication": "PPROM"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "PP 20 TR SVD EBL 350",
+  "expect": {
+   "room": "appp:20",
+   "initials": "TR",
+   "mode": "postpartum",
+   "delivery_route": "SVD",
+   "ebl": "350"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "PP 25 XY SVD PPD 2 stable",
+  "expect": {
+   "room": "appp:25",
+   "initials": "XY",
+   "mode": "postpartum",
+   "delivery_route": "SVD",
+   "ppd": "PPD 2",
+   "unit_status": "stable"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "PP 21 QQ repeat C-section POD 1",
+  "expect": {
+   "room": "appp:21",
+   "initials": "QQ",
+   "mode": "postpartum",
+   "delivery_route": "CS",
+   "repeat": true,
+   "ppd": "POD 1"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "AP 30 ZZ 29 G1P0 32w pre-e on mag",
+  "expect": {
+   "room": "appp:30",
+   "initials": "ZZ",
+   "age": "29",
+   "gp": "1/0",
+   "ga": "32w",
+   "mode": "antepartum",
+   "indication": "preeclampsia",
+   "magnesium": "yes"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "LD 11 TR G3P2 40w1 IOL cook in epi requested GBS-",
+  "expect": {
+   "room": "ld:11",
+   "initials": "TR",
+   "gp": "3/2",
+   "ga": "40w1d",
+   "indication": "IOL",
+   "cook": "in",
+   "epidural": "requested",
+   "gbs": "neg"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "LD 9 CS 4 cm",
+  "expect": {
+   "room": "ld:9",
+   "initials": "CS",
+   "exam": "4 cm"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "PP 44 CS SVD",
+  "expect": {
+   "room": "appp:44",
+   "initials": "CS",
+   "mode": "postpartum",
+   "delivery_route": "SVD"
+  }
+ },
+ {
+  "kind": "typed",
+  "text": "7 JD 6 cm",
+  "unitHint": "ld",
+  "expect": {
+   "room": "ld:7",
+   "initials": "JD",
+   "exam": "6 cm"
+  }
+ },
+ {
+  "kind": "spoken",
+  "text": "LD 7 JD 28 year old G2 P1 39 weeks 2 days SROM at 3 AM 6 centimeters 90 percent minus 1 epidural pitocin GBS positive",
+  "expect": {
+   "room": "ld:7",
+   "initials": "JD",
+   "age": "28",
+   "gp": "2/1",
+   "ga": "39w2d",
+   "indication": "SROM 3 AM",
+   "exam": "6/90/-1",
+   "epidural": "yes",
+   "oxytocin": "on",
+   "gbs": "pos"
+  }
+ },
+ {
+  "kind": "spoken",
+  "text": "room 7 J D G two P one thirty nine and two SROM six ninety minus one epi pit GBS positive",
+  "unitHint": "ld",
+  "expect": {
+   "room": "ld:7",
+   "initials": "JD",
+   "gp": "2/1",
+   "ga": "39w2d",
+   "indication": "SROM",
+   "exam": "6/90/-1",
+   "epidural": "yes",
+   "oxytocin": "on",
+   "gbs": "pos"
+  }
+ },
+ {
+  "kind": "spoken",
+  "text": "Antepartum 12 KL thirty one weeks PPROM on magnesium",
+  "expect": {
+   "room": "appp:12",
+   "initials": "KL",
+   "ga": "31w",
+   "mode": "antepartum",
+   "indication": "PPROM",
+   "magnesium": "yes"
+  }
+ },
+ {
+  "kind": "spoken",
+  "text": "Postpartum 22 RR SVD EBL 450 PPD 1 stable",
+  "expect": {
+   "room": "appp:22",
+   "initials": "RR",
+   "mode": "postpartum",
+   "delivery_route": "SVD",
+   "ebl": "450",
+   "ppd": "PPD 1",
+   "unit_status": "stable"
+  }
+ },
+ {
+  "kind": "spoken",
+  "text": "LD 14 SS 6 over 90 over minus 1",
+  "expect": {
+   "room": "ld:14",
+   "initials": "SS",
+   "exam": "6/90/-1"
+  }
+ },
+ {
+  "kind": "spoken",
+  "text": "LD 15 TT six centimeters ninety percent minus one",
+  "expect": {
+   "room": "ld:15",
+   "initials": "TT",
+   "exam": "6/90/-1"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 7 JD G to P one 39 and 2 S rom six ninety minus one happy pit GBS pause",
+  "expect": {
+   "room": "ld:7",
+   "initials": "JD",
+   "gp": "2/1",
+   "ga": "39w2d",
+   "indication": "SROM",
+   "exam": "6/90/-1",
+   "epidural": "yes",
+   "oxytocin": "on",
+   "gbs": "pos"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 8 AB gee too pee one 38 weeks strong at 2 am pit taken epidural",
+  "expect": {
+   "room": "ld:8",
+   "initials": "AB",
+   "gp": "2/1",
+   "ga": "38w",
+   "indication": "SROM 2 AM",
+   "oxytocin": "on",
+   "epidural": "yes"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 9 MW pre e on mag 34 weeks",
+  "expect": {
+   "room": "ld:9",
+   "initials": "MW",
+   "ga": "34w",
+   "indication": "preeclampsia",
+   "magnesium": "yes"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "AP 5 KL pre eclampsia on magnesium sulfate 32 weeks",
+  "expect": {
+   "room": "appp:5",
+   "initials": "KL",
+   "ga": "32w",
+   "mode": "antepartum",
+   "indication": "preeclampsia",
+   "magnesium": "yes"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 11 TR cook balloon in",
+  "expect": {
+   "room": "ld:11",
+   "initials": "TR",
+   "cook": "in"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 16 UU pitted at 8",
+  "expect": {
+   "room": "ld:16",
+   "initials": "UU",
+   "oxytocin": "8"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD seven JD 6 cm",
+  "expect": {
+   "room": "ld:7",
+   "initials": "JD",
+   "exam": "6 cm"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "labor 7 WW 4 cm",
+  "expect": {
+   "room": "ld:7",
+   "initials": "WW",
+   "exam": "4 cm"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "PP 21 QQ repeat see section pod one",
+  "expect": {
+   "room": "appp:21",
+   "initials": "QQ",
+   "mode": "postpartum",
+   "delivery_route": "CS",
+   "repeat": true,
+   "ppd": "POD 1"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 3 VV 39.2 GBS neg",
+  "expect": {
+   "room": "ld:3",
+   "initials": "VV",
+   "ga": "39w2d",
+   "gbs": "neg"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 4 KM G one P zero 41 and 3 cervix 3 over 50 over minus 2 pit at 4",
+  "expect": {
+   "room": "ld:4",
+   "initials": "KM",
+   "gp": "1/0",
+   "ga": "41w3d",
+   "exam": "3/50/-2",
+   "oxytocin": "4"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "AP 8 BN 30 yo 28 weeks preterm labor steroids",
+  "expect": {
+   "room": "appp:8",
+   "initials": "BN",
+   "age": "30",
+   "ga": "28w",
+   "mode": "antepartum",
+   "indication": "preterm labor",
+   "notes": "steroids"
+  }
+ },
+ {
+  "kind": "mishear",
+  "text": "LD 2 PL epi in 5 cm GBS pause",
+  "expect": {
+   "room": "ld:2",
+   "initials": "PL",
+   "epidural": "yes",
+   "exam": "5 cm",
+   "gbs": "pos"
+  }
+ }
+]

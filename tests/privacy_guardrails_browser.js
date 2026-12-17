@@ -35,8 +35,8 @@ const FAKE='pt name is Jane Doe DOB 1/2/1990 MRN 12345678 call 903-555-0100 epid
  ok(/No dates/.test(await card('ld:3').locator('.privacy-hint').first().innerText()),'Notes has the persistent no-identifiers hint');
  await p.screenshot({path:path.join(SHOTS,'v66-notes-scrubbed.png')});
  // 3) Dictation fallback to Notes goes through the same filter
- const d=await p.evaluate(()=>{const r=parseDictation('LD 4 AB Mrs. Smith DOB 3/4/1991 acct 7654321 here for IOL');return {ok:r.ok,initials:r.initials,notes:r.applied.notes||'',privacy:r.privacy||''};});
- ok(d.ok && d.initials==='AB' && !/Smith|1991|7654321/.test(d.notes) && /IOL/.test(d.notes),'dictation Notes fallback is scrubbed ('+d.notes+')');
+ const d=await p.evaluate(()=>{const r=parseDictation('LD 4 AB Mrs. Smith DOB 3/4/1991 acct 7654321 here for IOL');return {ok:r.ok,initials:r.initials,notes:r.applied.notes||'',ind:r.applied.indication||'',privacy:r.privacy||''};});
+ ok(d.ok && d.initials==='AB' && !/Smith|1991|7654321/.test(d.notes) && d.ind==='IOL','dictation Notes fallback is scrubbed ('+d.notes+')');
  ok(/Removed/.test(d.privacy),'dictation preview says what was removed');
  await p.fill('#dictation','LD 4 AB Mrs. Smith DOB 3/4/1991 here for IOL'); await p.click('#parseBtn');
  ok(/Removed/.test(await p.locator('#preview').innerText()),'dictation preview shows the removal notice');
