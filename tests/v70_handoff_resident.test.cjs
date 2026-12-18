@@ -75,3 +75,15 @@ test('v70: board has the Handoff button, view and js/handoff.js; handoff uses th
   assert.match(h, /B\.openQrShare\(\)/);
   assert.match(rd('js/ld-board.js'), /self\.OBBoard = \{/);
 });
+
+test('v70.1: Doc sign-off edits applied verbatim to js/resident.js', () => {
+  const js = rd('js/resident.js');
+  for (const str of [
+    ": 'indirect: resident evaluates and gives the disposition after discussion with the laborist; no laborist bedside evaluation required. A PGY3 formally signed off by the supervising laborist or site director may manage low-risk triage under indirect supervision; the disposition is still discussed with the laborist before the patient leaves.'",
+    "'Patients of private (non-OBHG) physicians: residents may help with their care only when that physician wants resident involvement and gives permission; the private physician then supervises that care.'",
+    "'<b>Direct</b>: PGY2 SVD stays direct, including after sign-off; indirect supervision for normal SVD is only for a PGY3 formally signed off. Any SVD that is not low-risk stays direct.'",
+    "Medicare also requires the teaching physician to be present for the key or critical portions of E/M services and procedures, with presence documented. The Primary Care Exception does not apply to inpatient L&D services. Supervision by a CNM does not support physician teaching-physician billing.",
+    "Symptomatic influenza after cesarean counts under the major systemic-infection item: prophylaxis until discharge (in hospital only); the ≥10-day post-discharge extension is COVID-19 only."
+  ]) assert.ok(js.includes(str), 'present: ' + str.slice(0, 60));
+  assert.ok(!js.includes('direct supervision default until formally signed off'));
+});

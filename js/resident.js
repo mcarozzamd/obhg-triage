@@ -161,7 +161,7 @@
   function svdText() {
     if (pgy === 'pgy3' && signedOff) return '<b>Indirect</b> for <b>normal SVD</b> (PGY3, formally signed off): supervising clinician immediately available and able to provide direct supervision; laborist notified of every delivery.<br><b>Direct</b> for any SVD that is not low-risk.';
     if (pgy === 'pgy3') return '<b>Direct</b> until formally signed off (until sign-off, the PGY3 is supervised as a PGY2 for SVD). After sign-off: indirect for normal SVD only.';
-    return '<b>Direct</b>: PGY2 SVD stays direct until formally signed off. After sign-off, the table level applies; any SVD that is not low-risk stays direct.';
+    return '<b>Direct</b>: PGY2 SVD stays direct, including after sign-off; indirect supervision for normal SVD is only for a PGY3 formally signed off. Any SVD that is not low-risk stays direct.';
   }
   function triageText() {
     if (pgy === 'pgy3' && signedOff) return '<b>PGY3 formally signed off:</b> may manage <b>low-risk triage</b> under <b>indirect supervision</b> (supervising clinician immediately available). The disposition is still discussed with the laborist before the patient leaves.';
@@ -193,7 +193,7 @@
         '<b>Return to direct supervision:</b> if the patient becomes higher risk, an immediate call trigger occurs, or the resident or supervisor is concerned, supervision returns to direct and the laborist is called immediately.',
         'Every procedure, including IUPC and FSE placement, is directly supervised until the resident is signed off as competent for that procedure. The only exception for SVD is a PGY3 formally signed off for normal SVD.',
         'CNM-supervised tasks still require laborist notification for every immediate call trigger and laborist discussion before every disposition and discharge. At least half of resident tasks are expected to be supervised by a physician (laborist).',
-        '<b>Teaching-physician documentation</b> of the laborist\'s presence and participation follows CMS teaching physician rules and hospital compliance policy. Educational supervision levels do not change Medicare teaching-physician billing requirements: the teaching physician must be present for the delivery to bill.',
+        '<b>Teaching-physician documentation</b> of the laborist\'s presence and participation follows CMS teaching physician rules and hospital compliance policy. Educational supervision levels do not change Medicare teaching-physician billing requirements: the teaching physician must be present for the delivery to bill. Medicare also requires the teaching physician to be present for the key or critical portions of E/M services and procedures, with presence documented. The Primary Care Exception does not apply to inpatient L&D services. Supervision by a CNM does not support physician teaching-physician billing.',
         'Final scope is set by hospital privileging and graduate medical education policy, program policy, and the affiliation agreement.'
       ]), '', '6');
   }
@@ -202,7 +202,7 @@
     panel.querySelectorAll('[data-pgy]').forEach(b => b.setAttribute('aria-pressed', b.dataset.pgy === pgy ? 'true' : 'false'));
     $('signoffWrap').hidden = pgy !== 'pgy3';
     let s = '<p class="res-sum-h">' + (pgy === 'pgy3' ? 'PGY3' : 'PGY2') + (pgy === 'pgy3' ? (signedOff ? ' · signed off' : ' · not yet signed off') : '') + '</p><ul>' +
-      '<li><b>Low-risk OB triage:</b> ' + (pgy === 'pgy3' && signedOff ? 'indirect supervision allowed (direct supervision immediately available); disposition still discussed with the laborist before the patient leaves.' : 'direct supervision default until formally signed off.') + '</li>' +
+      '<li><b>Low-risk OB triage:</b> ' + (pgy === 'pgy3' && signedOff ? 'indirect supervision allowed (direct supervision immediately available); disposition still discussed with the laborist before the patient leaves.' : 'indirect: resident evaluates and gives the disposition after discussion with the laborist; no laborist bedside evaluation required. A PGY3 formally signed off by the supervising laborist or site director may manage low-risk triage under indirect supervision; the disposition is still discussed with the laborist before the patient leaves.') + '</li>' +
       '<li><b>Normal SVD:</b> ' + (pgy === 'pgy3' && signedOff ? 'indirect supervision allowed (direct supervision immediately available); laborist notified of every delivery.' : 'direct supervision until formally signed off.') + '</li>' +
       '<li><b>All other procedures:</b> direct supervision until signed off for that procedure.</li>' +
       '<li><b>Cesarean:</b> attending physician always present for resident-assisted cesareans.</li></ul>';
@@ -323,7 +323,7 @@
     ['Intraamniotic infection and maternal sepsis', ['LND-04', 'FD-LND-04', 'FD-SYS-03', 'SYS-01'], 'Fever is not required for intraamniotic infection or for a positive sepsis screen.'],
     ['Decreased fetal movement', ['FD-ED-OB', 'ANT-09', 'LND-01'], 'Confirm the FHR promptly. Follow the hospital OB ED protocol for decreased fetal movement.'],
     ['Obstetric emergencies', ['LND-09', 'FD-LND-09', 'LND-06', 'FD-LND-06', 'LND-10', 'FD-LND-10', 'ANT-11', 'FD-ANT-11', 'SYS-04', 'FD-SYS-04', 'SYS-05', 'FD-SYS-05', 'SYS-01'], 'Call for help and call the laborist immediately for every emergency. First actions are on the card.'],
-    ['Postpartum care', ['SYS-02', 'FD-SYS-02', 'PP-02', 'ANT-04', 'FORMULARY', 'ANT-SYPH'], 'VTE: assess every postpartum patient with the house tree on SYS-02; prophylaxis only when the tree calls for it. On the cesarean branch, a COVID-19-positive patient after cesarean continues prophylaxis for at least 10 days after discharge (cesarean only, not after vaginal birth). Discharge is discussed with the laborist.'],
+    ['Postpartum care', ['SYS-02', 'FD-SYS-02', 'PP-02', 'ANT-04', 'FORMULARY', 'ANT-SYPH'], 'VTE: assess every postpartum patient with the house tree on SYS-02; prophylaxis only when the tree calls for it. On the cesarean branch, a COVID-19-positive patient after cesarean continues prophylaxis for at least 10 days after discharge (cesarean only, not after vaginal birth). Symptomatic influenza after cesarean counts under the major systemic-infection item: prophylaxis until discharge (in hospital only); the ≥10-day post-discharge extension is COVID-19 only. Discharge is discussed with the laborist.'],
     ['Other cards residents should know', ['ANT-10', 'LND-07', 'ANT-CSABX', 'ANT-05', 'FD-ANT-05', 'ANT-SUDSC', 'ANT-SUD', 'ANT-STI', 'ANT-SYPH', 'ANT-UTI', 'ANT-TRAUMA', 'ANT-07', 'ANT-08', 'GYN-01', 'GYN-02', 'SYS-01'], '']
   ];
   function panelCards() {
@@ -342,7 +342,8 @@
       'Shifts are 12 hours: <b>DAY 08:00–20:00</b>, <b>NIGHT 20:00–08:00</b>. One resident per shift.',
       'L&D time stays within <b>24 hours per week</b> (two 12-hour shifts).',
       'A day shift is <b>never followed by a night shift</b>; back-to-back day and night shifts are not scheduled.',
-      'An OBHG laborist is in house 24 hours on every rotation day, day and night.'
+      'An OBHG laborist is in house 24 hours on every rotation day, day and night.',
+      'Patients of private (non-OBHG) physicians: residents may help with their care only when that physician wants resident involvement and gives permission; the private physician then supervises that care.'
     ]), '', '2.1');
     h += box('Day timeline (08:00–20:00)', table(['Time', 'Activity'], DAY, 'res-time'), '', '2.4');
     h += box('Night timeline (20:00–08:00)', table(['Time', 'Activity'], NIGHT, 'res-time'), '', '4.6');

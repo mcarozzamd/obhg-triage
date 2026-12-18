@@ -165,7 +165,7 @@ const IPHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch
   ok(/PGY2/.test(sum) && /Normal SVD:\s*direct/i.test(sum), 'Supervision: PGY2 default direct for SVD');
   await s.click('[data-pgy="pgy3"]'); await s.waitForTimeout(100);
   sum = await s.locator('#supSummary').innerText();
-  ok(/not yet signed off/.test(sum) && /Low-risk OB triage:\s*direct/i.test(sum), 'PGY3 before sign-off: supervised as PGY2');
+  ok(/not yet signed off/.test(sum) && /Low-risk OB triage:\s*indirect: resident evaluates and gives the disposition after discussion with the laborist/i.test(sum) && !/Low-risk OB triage:\s*direct/i.test(sum), 'PGY3 before sign-off: triage stays indirect (resident evaluates and gives disposition after discussion with the laborist)');
   await s.check('#signoffChk'); await s.waitForTimeout(100);
   sum = await s.locator('#supSummary').innerText();
   console.log(sum);
@@ -188,6 +188,7 @@ const IPHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch
   await s.click('#tab-shift'); await s.waitForTimeout(100);
   ok((await s.getAttribute('#openBoardHandoff', 'href')) === 'board.html?unit=large#handoff', 'Open Unit Board Handoff links to board.html?unit=large#handoff');
   const shift = await s.locator('#panel-shift').innerText();
+  ok(shift.includes('Patients of private (non-OBHG) physicians: residents may help with their care only when that physician wants resident involvement and gives permission; the private physician then supervises that care.'), 'Shift basics includes the private-physician permission rule (manual Scope)');
   ok(/physician workroom/i.test(shift) && /24 hours per week/.test(shift) && /never followed by a night shift/.test(shift) && !/I-PASS/i.test(shift), 'Shift & Handoff: workroom handoff, ≤24 h/week, no day-to-night turnaround, no I-PASS');
   await s.click('#openBoardHandoff'); await s.waitForSelector('#handoffView:not([hidden])');
   ok(/large/i.test(await s.locator('.ho-meta').innerText()), 'Resident Mode handoff button opens the large-unit board Handoff Summary');
