@@ -135,6 +135,6 @@ test('outside lookup URLs: Grok ?q=, PubMed ?term= guideline, ACOG ?q=, OpenEvid
   for (const id of ['nm-topic', 'nm-grok', 'nm-oe', 'nm-pubmed', 'nm-acog', 'nm-suggest']) assert.match(html, new RegExp('id="' + id + '"'));
 });
 
-test('service worker cache name stays v69-2026-12-18-vte-covid-flu (same unpushed v67 release)', () => {
-  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /v69-2026-12-18-vte-covid-flu/);
+test('service worker cache name stays v70-2026-12-18-handoff-resident (same unpushed v67 release)', () => {
+  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /v70-2026-12-18-handoff-resident/);
 });

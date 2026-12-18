@@ -1,0 +1,58 @@
+/* v70: Shift-End Handoff Summary (Unit board). Uses the board's colors. */
+.handoff-btn { background: #fff !important; color: var(--navy) !important; border-color: #fff !important; }
+.handoff-view { position: fixed; inset: 0; z-index: 35; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.handoff-view[hidden] { display: none; }
+body.handoff-open { overflow: hidden; }
+.ho-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; background: var(--navy); color: #fff;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+.ho-bar h2 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.2; }
+.ho-close { flex: none; min-height: 40px; padding: 6px 12px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.6); background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 700; font-size: 14px; }
+.ho-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 10px 12px 4px; }
+.ho-actions button { min-height: 46px; border-radius: 10px; border: 1.5px solid var(--navy); background: var(--navy); color: #fff; font: inherit; font-weight: 800; font-size: 15px; padding: 6px 4px; }
+.ho-actions button.done { background: var(--pp); border-color: var(--pp); }
+.ho-body { padding: 6px 12px 40px; max-width: 900px; margin: 0 auto; }
+.ho-meta { margin: 6px 2px 8px; font-size: 13px; color: var(--muted); font-weight: 600; }
+.ho-watch { background: #fff8e6; border: 2px solid var(--amber); border-radius: 12px; padding: 8px 10px; margin: 4px 0 12px; }
+.ho-body h3 { margin: 0 0 6px; font-size: 14px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--navy); }
+.ho-watch h3 { color: #7a4e00; }
+.ho-body h3 .count { display: inline-block; min-width: 22px; text-align: center; border-radius: 11px; background: var(--navy); color: #fff; font-size: 12px; padding: 1px 6px; margin-left: 4px; }
+.ho-watch h3 .count { background: var(--amber); }
+.ho-watch-list { list-style: none; margin: 0; padding: 0; }
+.ho-watch-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 5px 0; border-top: 1px solid #f0dcb0; }
+.ho-watch-list li:first-child { border-top: 0; }
+.ho-w-who { font-size: 15px; min-width: 84px; }
+.ho-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.ho-chip { display: inline-block; font-size: 12px; font-weight: 800; padding: 2px 8px; border-radius: 10px; background: #fbe6bd; color: #6b4400; border: 1px solid #e2b965; }
+.ho-chip.pri1 { background: #b3261e; color: #fff; border-color: #b3261e; }
+.ho-chip.pri2 { background: #f6c667; color: #4a3000; border-color: #d9a23a; }
+.ho-group { margin: 0 0 12px; }
+.ho-row { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--labor); border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; }
+.ho-group[data-group="ap"] .ho-row { border-left-color: var(--ante); }
+.ho-group[data-group="pp"] .ho-row { border-left-color: var(--pp); }
+.ho-group[data-group="triage"] .ho-row { border-left-color: var(--amber); }
+.ho-row.ho-urgent { border-left-color: #b3261e; }
+.ho-line1 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.ho-room { font-weight: 800; color: var(--navy); font-size: 16px; }
+.ho-init { font-weight: 800; font-size: 17px; }
+.ho-det { font-size: 14px; color: var(--ink); }
+.ho-line2 { font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
+.ho-row .ho-chips { margin-top: 5px; }
+.ho-note { display: block; margin-top: 7px; }
+.ho-note span { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
+.ho-note-in { width: 100%; min-height: 42px; font: inherit; font-size: 15px; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 8px; background: #fbfcfe; color: var(--ink); }
+.ho-note-in:focus { outline: none; border-color: var(--navy); background: #fff; }
+.ho-note-msg { margin: 4px 0 0; font-size: 12px; color: #8a5a00; font-weight: 700; }
+.ho-none { margin: 2px 0; font-size: 14px; color: var(--muted); }
+.ho-foot { font-size: 12px; color: var(--muted); text-align: center; margin-top: 14px; }
+
+@media print {
+  body.print-handoff #printView .ho-print h1 { font-size: 16px; margin: 0 0 2px; }
+  body.print-handoff #printView .ho-p-watch { margin: 2px 0 4px; }
+  body.print-handoff #printView th:nth-child(1), body.print-handoff #printView td:nth-child(1) { width: 9%; }
+  body.print-handoff #printView th:nth-child(2), body.print-handoff #printView td:nth-child(2) { width: 7%; }
+  body.print-handoff #printView th:nth-child(3), body.print-handoff #printView td:nth-child(3) { width: 17%; }
+  body.print-handoff #printView th:nth-child(5), body.print-handoff #printView td:nth-child(5) { width: 15%; }
+  body.print-handoff #printView th:nth-child(6), body.print-handoff #printView td:nth-child(6) { width: 24%; }
+}
+@page hoPortrait { size: letter portrait; margin: 0.4in; }
+@media print { body.print-handoff { page: hoPortrait; } }

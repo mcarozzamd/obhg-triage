@@ -3058,6 +3058,7 @@ async function init() {
     });
   }
   render();
+  self.OBBoardReady = true; try { document.dispatchEvent(new CustomEvent("obboard-ready")); } catch (e) {} // v70: handoff deep link waits for the saved board
   if (params.get("dialog") === "share") openShareDialog();
   if (params.get("dialog") === "rooms") openRooms();
   await hashImport();
@@ -3065,4 +3066,13 @@ async function init() {
   const handoff = readHandoff();
   if (handoff) openPlaceSheet(handoff);
 }
+/* v70: read/save bridge for the Shift-End Handoff Summary (js/handoff.js). No behavior change to the board itself. */
+self.OBBoard = {
+  state: () => state,
+  layout: () => layout,
+  patientAt, unitKeys, roomLabel, fget, fieldSummary, optionLabel, defaultMode, boardTitle, plain, fmtTime, render, saveState, showToast, openQrShare,
+  safeAge: a => (PG ? PG.safeAge(a) : a),
+  sharePayload, decodeBoardHash, encodeBoardHash
+};
+
 init();

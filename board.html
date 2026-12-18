@@ -14,6 +14,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OB OnCall">
 <link rel="stylesheet" href="css/ld-board.css">
+<link rel="stylesheet" href="css/handoff.css">
 <script data-goatcounter="https://obhgtriage.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
 <body>
@@ -33,6 +34,7 @@
     </div>
     <div class="top-links">
       <a class="board-link" id="board-log" href="index.html#log">Patient log</a>
+      <button type="button" class="board-link handoff-btn" id="handoffBtn">Handoff</button>
       <button type="button" class="board-link" id="roomsBtn">Rooms &amp; units</button>
       <button type="button" class="board-link" id="backToRooms">Back to rooms</button>
     </div>
@@ -282,6 +284,20 @@
 
   <div id="printView" class="print-view" aria-hidden="true"></div>
 
+  <!-- v70: Shift-End Handoff Summary (js/handoff.js). Initials only. -->
+  <div id="handoffView" class="handoff-view" role="dialog" aria-modal="true" aria-labelledby="handoffTitle" hidden>
+    <div class="ho-bar">
+      <button type="button" class="ho-close" id="handoffClose" aria-label="Close handoff summary">← Board</button>
+      <h2 id="handoffTitle">Shift-End Handoff Summary</h2>
+    </div>
+    <div class="ho-actions" role="toolbar" aria-label="Handoff outputs">
+      <button type="button" id="handoffCopy">Copy text</button>
+      <button type="button" id="handoffPrint">Print / PDF</button>
+      <button type="button" id="handoffQr">QR handoff</button>
+    </div>
+    <div id="handoffBody" class="ho-body"></div>
+  </div>
+
 <script src="js/sites-config.js"></script>
 <script src="js/site.js"></script>
 <script src="js/privacy-guard.js"></script>
@@ -292,5 +308,6 @@
 <script src="js/fill-empty.js"></script>
 <script src="js/ld-board-sites.js"></script>
 <script src="js/ld-board.js"></script>
+<script src="js/handoff.js"></script>
 </body>
 </html>

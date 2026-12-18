@@ -25,7 +25,9 @@
   const SECTIONS = { clinician: { view: 'triage', title: 'Clinician triage' }, browse: { view: 'browse', title: 'Browse guidelines', back: 'Back to guideline list' }, log: { view: 'log', title: 'Patient log', back: 'Back to patient log' }, coder: { view: 'coder', title: 'Super Coder' } };
   const LAST_KEY = 'obhg_start_last';
   let section = 'start';
-  const hashSection = () => { const h = decodeURIComponent(location.hash.replace(/^#/, '')); return SECTIONS[h] ? h : 'start'; };
+  // v70: #card=<ID> (Resident Mode card links) opens that guideline card in Browse guidelines.
+  const hashCard = () => { const m = /^#card=([A-Za-z0-9_-]{1,32})$/.exec(location.hash); return m ? m[1] : ''; };
+  const hashSection = () => { if (hashCard()) return 'browse'; const h = decodeURIComponent(location.hash.replace(/^#/, '')); return SECTIONS[h] ? h : 'start'; };
   function tab(which) {
     for (const v of ['triage', 'browse', 'log', 'coder']) $('view-' + v).hidden = v !== which;
     // Outside the clinician section the triage view only shows an opened card (no HPI form) with a way back.
@@ -39,6 +41,7 @@
   }
   function markLast() {
     const bt = $('start-board'); if (bt) bt.setAttribute('href', boardUrl()); // v67: open the board this phone uses
+  const rt = $('start-resident'); if (rt) { const bu = boardUrl(); rt.setAttribute('href', 'resident.html' + (bu.indexOf('?') >= 0 ? bu.slice(bu.indexOf('?')) : '')); } // v70: keep ?unit=
 
     let last = ''; try { last = localStorage.getItem(LAST_KEY) || ''; } catch (e) { /* storage unavailable */ }
     for (const t of document.querySelectorAll('.start-tile')) {
@@ -56,6 +59,8 @@
     $('section-title').textContent = SECTIONS[section].title;
     remember(section);
     tab(SECTIONS[section].view);
+    const cid = hashCard();
+    if (cid) { const it = byId(cid) || C.items.find(i => i.id.toUpperCase() === cid.toUpperCase()); if (it) openItem(it); }
   }
   function go(s) {
     if (s === 'start') { if (location.hash) history.pushState(null, '', location.pathname + location.search); }
@@ -68,6 +73,7 @@
   $('sec-back').onclick = () => { if (SECTIONS[section]) tab(SECTIONS[section].view); };
   $('start-nurse').addEventListener('click', () => remember('nurse'));
   const boardTile = $('start-board'); if (boardTile) boardTile.addEventListener('click', () => remember('board'));
+  const residentTile = $('start-resident'); if (residentTile) residentTile.addEventListener('click', () => remember('resident'));
   self.OBHGStart = { go, section: () => section, SECTIONS };
 
   // ---------- rendering ----------
