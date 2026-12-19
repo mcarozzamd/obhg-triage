@@ -211,7 +211,7 @@ const IPHONE = { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch
 
   // Offline: resident.html cached by the service worker under its own key
   await s.goto(BASE + 'index.html'); await s.waitForSelector('#start-clinician');
-  const sw = await s.evaluate(async () => { await navigator.serviceWorker.ready; for (let i = 0; i < 30; i++) { const ks = await caches.keys(); const k = ks.find(x => /v72-2026-12-19-obhg-hub/.test(x)); if (k) { const c = await caches.open(k); const keys = (await c.keys()).map(r => new URL(r.url).pathname); if (keys.some(x => /resident\.html$/.test(x))) return { k, keys }; } await new Promise(r => setTimeout(r, 200)); } return { k: null }; });
+  const sw = await s.evaluate(async () => { await navigator.serviceWorker.ready; for (let i = 0; i < 30; i++) { const ks = await caches.keys(); const k = ks.find(x => /v73-2026-12-19-compact-start/.test(x)); if (k) { const c = await caches.open(k); const keys = (await c.keys()).map(r => new URL(r.url).pathname); if (keys.some(x => /resident\.html$/.test(x))) return { k, keys }; } await new Promise(r => setTimeout(r, 200)); } return { k: null }; });
   ok(sw.k && sw.keys.some(x => /js\/resident\.js$/.test(x)) && sw.keys.some(x => /js\/handoff\.js$/.test(x)), 'SW v70 precaches resident.html, js/resident.js and js/handoff.js');
   await s.goto(BASE + 'resident.html'); await s.waitForSelector('#panel-call .res-red'); await s.waitForTimeout(500);
   await ctx2.setOffline(true);
