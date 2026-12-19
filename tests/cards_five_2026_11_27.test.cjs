@@ -7,9 +7,9 @@ const get = id => C.items.find(i => i.id === id);
 const banned = /\b(Dean|Doc|Deacon|Dinero|Mel|Mike|Michael|reviewed by|DRAFT|Haycock|OBHG)\b/;
 const bothFields = c => c.html + '\n' + c.text;
 
-test('v47 item and card counts unchanged (77 items, 50 cards)', () => {
-  assert.equal(C.items.length, 77);
-  assert.equal(C.items.filter(i => i.kind === 'card').length, 50);
+test('v47 item and card counts (78 items, 51 cards since ANT-VP, v71)', () => {
+  assert.equal(C.items.length, 78);
+  assert.equal(C.items.filter(i => i.kind === 'card').length, 51);
 });
 
 test('syphilis: discordant serology additions on STIs on Labor and Delivery, no CSM branding or card codes added', () => {

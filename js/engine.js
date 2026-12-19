@@ -547,7 +547,6 @@
     vasaAcute: /bleed|hemorrhag|\bROM\b|\bSROM\b|\bAROM\b|rupture of (?:the )?membranes|water broke|bradycard|decel|category\s*(?:II|III|2|3)\b|\bcat\s*(?:II|III|2|3)\b|acute|gush|emergenc/i,
     vasaFhr: /bradycard|decel|category\s*(?:II|III|2|3)\b|\bcat\s*(?:II|III|2|3)\b|\bFHR\b|fetal heart|tracing|sinusoidal/i,
   };
-  const VASA_NOTE = 'Vasa previa: this is the delivery timing card (planned / antepartum timing). There is no dedicated vasa previa card. Acute bleeding at rupture of membranes or fetal bradycardia belongs on the tracing (LND-01) or hemorrhage pathway.';
   function dedicatedRoute(f, ranked) {
     const t = String(f.raw || '');
     if (DR.cord.test(t)) return { id: 'LND-09', why: 'Cord prolapse / prolapsed cord / funic presentation: dedicated cord prolapse card (LND-09)' };
@@ -556,13 +555,14 @@
     if (DR.arrest.test(t)) return { id: 'SYS-04', why: 'Maternal cardiac arrest / code blue / CPR / perimortem cesarean / resuscitative hysterotomy: dedicated cardiac arrest card (SYS-04)' };
     const ew = DR.eclampWord.test(t);
     if (ew || (DR.seizure.test(t) && f.obContext && !!f.kw.seizure)) return { id: 'ANT-11', why: ew ? 'Eclampsia / eclamptic: dedicated eclamptic seizure card (ANT-11)' : 'Seizure in pregnancy or postpartum: treat as eclampsia, dedicated eclamptic seizure card (ANT-11)' };
+    // v71 (19 Dec 2026): dedicated vasa previa card ANT-VP (planned and acute pathways on one card).
     if (DR.vasa.test(t)) {
       if (DR.vasaAcute.test(t)) {
-        if (DR.vasaFhr.test(t)) return { id: 'LND-01', why: 'Vasa previa with fetal bradycardia / tracing change: acute fetal emergency, tracing card (LND-01); hemorrhage readiness (PP-01)', force: true };
-        if (f.postpartum) return { id: 'PP-01', why: 'Vasa previa with bleeding after birth: hemorrhage card (PP-01)', force: !ranked.some(r => r.id === 'PP-01') };
-        return null; // acute bleeding: existing placental bleeding / hemorrhage ranking (ANT-07, PP-01) stands
+        if (DR.vasaFhr.test(t)) return { id: 'ANT-VP', why: 'Vasa previa with fetal bradycardia / tracing change: dedicated vasa previa card (ANT-VP), acute pathway; tracing card (LND-01) and hemorrhage readiness (PP-01) listed alongside', force: true, also: ['LND-01', 'PP-01'] };
+        if (f.postpartum) return { id: 'ANT-VP', why: 'Vasa previa with bleeding after birth: dedicated vasa previa card (ANT-VP); hemorrhage card (PP-01) listed alongside', force: true, also: ['PP-01'] };
+        return { id: 'ANT-VP', why: 'Vasa previa with bleeding / rupture of membranes: dedicated vasa previa card (ANT-VP), acute pathway; hemorrhage readiness (PP-01) listed alongside', force: true, also: ['PP-01'] };
       }
-      return { id: 'ANT-10', why: 'Vasa previa, planned / antepartum: delivery timing card (ANT-10). Not a dedicated vasa previa card.', note: VASA_NOTE, force: true };
+      return { id: 'ANT-VP', why: 'Vasa previa, planned / antepartum: dedicated vasa previa card (ANT-VP); delivery timing (ANT-10) listed alongside', force: true, also: ['ANT-10'] };
     }
     return null;
   }
@@ -578,6 +578,12 @@
     hit.score = Math.round((Math.max(max, hit.score) + 2) * 10) / 10;
     hit.why.unshift(d.why + ' [dedicated route]');
     out.sort((a, b) => b.score - a.score);
+    if (d.also && d.also.length) {
+      // v71: keep the companion cards (e.g. LND-01 / PP-01 / ANT-10 for vasa previa) listed right after the dedicated card.
+      const also = d.also.filter(id => id !== d.id).map(id => out.find(r => r.id === id) || { id, score: 0, why: ['Companion card for ' + d.id] });
+      const rest = out.filter(r => r.id !== d.id && !d.also.includes(r.id));
+      return { ranked: [out.find(r => r.id === d.id)].concat(also, rest), route: d };
+    }
     return { ranked: out, route: d };
   }
 

@@ -36,7 +36,6 @@
       "FGR",
       "cholestasis",
       "ICP",
-      "vasa previa",
       "delivery timing"
     ],
     "codes": [
@@ -1108,6 +1107,21 @@
     ],
     "codes": [
       "ANT-GLP1"
+    ]
+  },
+  {
+    "id": "ANT-VP",
+    "old": "Vasa previa (SMFM CS #37 + ACOG CO 831)",
+    "name": "Vasa previa",
+    "review": "Card released 19 Dec 2026",
+    "aliases": [
+      "Vasa previa (SMFM CS #37 + ACOG CO 831)",
+      "vasa previa",
+      "vasa praevia",
+      "ANT-VP"
+    ],
+    "codes": [
+      "ANT-VP"
     ]
   },
   {

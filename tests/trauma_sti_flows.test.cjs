@@ -148,7 +148,8 @@ test('STI flow is a router with the stated hard stops and peds handoff', () => {
 });
 
 test('flow nodes do not duplicate dose text; doses stay on the cards', () => {
-  const dose = /\b\d[\d,]*\s*(?:mcg|µg|ug|mg|g|mL|ml|units?)\b|\bmillion units\b/i;
+  // v71: lab concentration units (mg/dL, e.g. "fibrinogen <200 mg/dL") are not drug doses.
+  const dose = /\b\d[\d,]*\s*(?:mcg|µg|ug|mg|g|mL|ml|units?)\b(?!\s*\/\s*dL)|\bmillion units\b/i;
   for (const [name, item] of [['trauma', trauma], ['sti', sti]]) {
     const hit = flowText(item).match(dose);
     assert.equal(hit, null, name + ' flow has dose text: ' + (hit && hit[0]));
@@ -232,7 +233,7 @@ test('algorithm images exist, display copies are precached, and index loads the 
     assert.ok(fs.existsSync(path.join(root, 'assets/display-diagrams/' + it.id + '.png')), it.id);
     assert.ok(sw.includes('./assets/display-diagrams/' + it.id + '.png'), it.id);
   }
-  assert.ok(sw.includes('v70-2026-12-18-handoff-resident'));
+  assert.ok(sw.includes('v71-2026-12-19-ant-vp-trauma'));
   assert.ok(sw.includes('./js/flow-cues.js'));
   assert.match(html, /js\/flow-cues\.js/);
 });

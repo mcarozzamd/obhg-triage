@@ -14,7 +14,7 @@ test('Doc card ids exist in js/content.js (verified at c84d474)', () => {
   const want = { 'LND-09': /cord prolapse/i, 'LND-10': /uterine rupture/i, 'SYS-05': /amniotic fluid embolism/i, 'SYS-04': /cardiac arrest/i, 'ANT-11': /eclamp/i, 'ANT-10': /delivery/i, 'LND-08': /TOLAC/i, 'SYS-02': /thrombo/i, 'ANT-04': /preeclampsia/i };
   for (const [id, re] of Object.entries(want)) { const it = C.items.find(i => i.kind === 'card' && i.id === id); assert.ok(it, id); assert.match(it.title, re, id + ' ' + it.title); }
   // Approved SYS-02 COVID VTE edit (7d31d05) is the only js/content.js change since c84d474.
-  const approved = '1d26bcc0fad8d50aea32465d7e364a485f4c242b';
+  const approved = '9dde7142bf28cb988bdad999aff995f740454c09';
   const head = execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
   assert.equal(head, approved, 'js/content.js matches approved SYS-02 COVID VTE version');
 });
@@ -78,16 +78,22 @@ test('Doc route 5: eclampsia -> ANT-11; preeclampsia family stays on ANT-04', ()
   for (const q of ['preeclampsia', 'pre-eclampsia', 'PEC', 'severe features', 'HELLP', 'severe-range BP', 'pre-eclampsia 34 weeks', '28 yo G1P0 at 34w2d BP 168/112 asymptomatic', '32 yo G3P2 at 36 weeks BP 146/94 with blurry vision and RUQ pain']) assert.equal(top(q), 'ANT-04', q);
 });
 
-test('Doc route 6: vasa previa -> ANT-10 only for planned / antepartum queries; acute stays on tracing / hemorrhage', () => {
-  for (const q of ['vasa previa', 'vasa previa delivery timing', 'vasa previa scheduled cesarean 35 weeks', 'vasa previa planned cesarean']) {
-    const r = res(q); assert.equal(r.top.id, 'ANT-10', q); assert.match(r.routeNote || '', /delivery timing card/); assert.match(r.routeNote, /no dedicated vasa previa card/);
+test('Doc route 6 (v71): vasa previa -> dedicated ANT-VP card for planned and acute queries; companions listed alongside', () => {
+  for (const q of ['vasa previa', 'vasa previa delivery timing', 'vasa previa scheduled cesarean 35 weeks', 'vasa previa planned cesarean', 'vasa praevia']) {
+    const r = res(q); assert.equal(r.top.id, 'ANT-VP', q); assert.equal(r.routeNote, undefined, q + ' has no "no dedicated card" note');
+    assert.ok(r.alternates.some(a => a.id === 'ANT-10'), q + ' lists delivery timing ANT-10 alongside');
   }
-  assert.equal(top('vasa previa fetal bradycardia'), 'LND-01');
-  assert.equal(top('G2 at 37 weeks vasa previa, bleeding after ROM, fetal bradycardia'), 'LND-01');
-  const b = top('vasa previa bleeding at ROM'); assert.ok(['ANT-07', 'PP-01', 'LND-01'].includes(b), 'bleeding at ROM stays on hemorrhage/tracing path, got ' + b);
-  const b2 = top('vasa previa with vaginal bleeding'); assert.notEqual(b2, 'ANT-10');
+  for (const q of ['vasa previa fetal bradycardia', 'G2 at 37 weeks vasa previa, bleeding after ROM, fetal bradycardia']) {
+    const r = res(q); assert.equal(r.top.id, 'ANT-VP', q);
+    assert.ok(r.alternates.some(a => a.id === 'LND-01'), q + ' lists tracing card LND-01 alongside');
+    assert.ok(r.alternates.some(a => a.id === 'PP-01'), q + ' lists hemorrhage card PP-01 alongside');
+  }
+  for (const q of ['vasa previa bleeding at ROM', 'vasa previa with vaginal bleeding', 'vasa previa bleeding after delivery']) {
+    const r = res(q); assert.equal(r.top.id, 'ANT-VP', q); assert.ok(r.alternates.some(a => a.id === 'PP-01'), q + ' lists PP-01 alongside');
+  }
   assert.equal(top('29 yo G3P2 at 33 weeks with complete placenta previa and vaginal bleeding'), 'ANT-07');
 });
+
 
 test('Browse All: chorio and OB shorthand find their cards; hyphen, plural and minor typos tolerated', () => {
   const hits = q => C.items.filter(it => D.browseMatch(it, q)).map(it => it.id);
@@ -135,6 +141,6 @@ test('outside lookup URLs: Grok ?q=, PubMed ?term= guideline, ACOG ?q=, OpenEvid
   for (const id of ['nm-topic', 'nm-grok', 'nm-oe', 'nm-pubmed', 'nm-acog', 'nm-suggest']) assert.match(html, new RegExp('id="' + id + '"'));
 });
 
-test('service worker cache name stays v70-2026-12-18-handoff-resident (same unpushed v67 release)', () => {
-  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /v70-2026-12-18-handoff-resident/);
+test('service worker cache name stays v71-2026-12-19-ant-vp-trauma (same unpushed v67 release)', () => {
+  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /v71-2026-12-19-ant-vp-trauma/);
 });

@@ -8,9 +8,9 @@ const get = id => C.items.find(i => i.id === id);
 const banned = /\b(Dean|Doc|Deacon|Dinero|Mel|Mike|Michael|reviewed by|DRAFT|Haycock|OBHG|CSM)\b/;
 const both = c => c.html + '\n' + c.text;
 
-test('item and card counts unchanged (77 items, 50 cards)', () => {
-  assert.equal(C.items.length, 77);
-  assert.equal(C.items.filter(i => i.kind === 'card').length, 50);
+test('item and card counts (78 items, 51 cards since ANT-VP, v71)', () => {
+  assert.equal(C.items.length, 78);
+  assert.equal(C.items.filter(i => i.kind === 'card').length, 51);
 });
 
 test('post-cesarean nausea: anesthesia orders neuraxial-morphine rescue; one Still-vomiting line', () => {

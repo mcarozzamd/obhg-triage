@@ -39,11 +39,12 @@ const SHOTS=process.env.SHOTS||'/workspace/clinician-search-v67/shots';fs.mkdirS
  for (const [q,re] of routes){await run(q); const tt=await p.locator('#top .t').first().innerText().catch(()=>topText()); ok(re.test(tt), 'route "'+q+'" -> '+tt);}
  await run('nuchal cord'); ok(!/cord prolapse/i.test(await p.locator('#top .t').first().innerText().catch(()=>'')),'"nuchal cord" does not open the cord prolapse card');
  await run('vasa previa');
- ok(/delivery/i.test(await p.locator('#top .t').first().innerText()),'"vasa previa" opens the delivery timing card');
- ok(await p.locator('#route-note').isVisible() && /delivery timing card/.test(await p.locator('#route-note').innerText()) && /no dedicated vasa previa card/.test(await p.locator('#route-note').innerText()),'vasa previa is labeled as delivery timing, not a dedicated vasa previa card');
+ ok(/vasa previa/i.test(await p.locator('#top .t').first().innerText()),'"vasa previa" opens the dedicated vasa previa card (ANT-VP): '+await p.locator('#top .t').first().innerText());
+ ok(!(await p.locator('#route-note').isVisible().catch(()=>false)),'vasa previa no longer shows the "no dedicated vasa previa card" note');
  await p.screenshot({path:path.join(SHOTS,'02-vasa-previa-note.png'),fullPage:true});
- await run('vasa previa fetal bradycardia'); ok(/fetal heart/i.test(await p.locator('#top .t').first().innerText()),'vasa previa with fetal bradycardia -> fetal heart rate monitoring (LND-01)');
- await run('vasa previa bleeding at ROM'); ok(!/delivery timing/i.test(await p.locator('#top .t').first().innerText()),'vasa previa bleeding at ROM does not go to delivery timing ('+await p.locator('#top .t').first().innerText()+')');
+ await run('vasa previa fetal bradycardia'); ok(/vasa previa/i.test(await p.locator('#top .t').first().innerText()),'vasa previa with fetal bradycardia -> dedicated vasa previa card (ANT-VP): '+await p.locator('#top .t').first().innerText());
+ ok(/fetal heart/i.test(await p.locator('#alts').innerText().catch(()=>'')),'vasa previa with fetal bradycardia lists fetal heart rate monitoring (LND-01) alongside');
+ await run('vasa previa bleeding at ROM'); ok(/vasa previa/i.test(await p.locator('#top .t').first().innerText()),'vasa previa bleeding at ROM -> dedicated vasa previa card (ANT-VP) ('+await p.locator('#top .t').first().innerText()+')');
 
  // 3) Browse All
  await p.goto(BASE+'index.html?skipgc=1#browse'); await p.waitForSelector('#q');

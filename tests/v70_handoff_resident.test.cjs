@@ -8,9 +8,9 @@ const { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v70: service worker cache is v70-2026-12-18-handoff-resident and precaches the new files', () => {
+test('v70: service worker cache is v71-2026-12-19-ant-vp-trauma and precaches the new files', () => {
   const sw = rd('sw.js');
-  assert.match(sw, /const CACHE = PREFIX \+ 'v70-2026-12-18-handoff-resident';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v71-2026-12-19-ant-vp-trauma';/);
   for (const a of ['./resident.html', './css/resident.css', './js/resident.js', './js/handoff.js', './css/handoff.css']) assert.ok(sw.includes("'" + a + "'"), a + ' precached');
 });
 test('v70: sw.js caches resident.html under its own navigation key (like board.html and nurse.html)', () => {
@@ -19,11 +19,11 @@ test('v70: sw.js caches resident.html under its own navigation key (like board.h
   assert.match(sw, /path\.endsWith\('\/board\.html'\) \? '\.\/board\.html'/);
   assert.match(sw, /path\.endsWith\('\/nurse\.html'\) \? '\.\/nurse\.html'/);
 });
-test('v70: js/content.js is byte-identical to 54c4d38 (Doc owns clinical cards)', () => {
+test('v71: js/content.js is the approved ANT-VP + FD-ANT-TRAUMA version (Doc owns clinical cards)', () => {
   const now = execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
-  const base = execFileSync('git', ['rev-parse', '54c4d38:js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
-  assert.equal(now, base);
-  assert.equal(crypto.createHash('md5').update(fs.readFileSync(path.join(root, 'js/content.js'))).digest('hex'), 'b815cd14f4af123b7ef2685adc6d51de');
+  // v71 (19 Dec 2026): content changed by the approved ANT-VP card + FD-ANT-TRAUMA patch; pinned to the v71 blob.
+  assert.equal(now, '9dde7142bf28cb988bdad999aff995f740454c09');
+  assert.equal(crypto.createHash('md5').update(fs.readFileSync(path.join(root, 'js/content.js'))).digest('hex'), 'f2a235f61202915baf0853472fe5d357');
 });
 test('v70: start page has a Resident Mode tile (no UAMS branding) linking to resident.html', () => {
   const html = rd('index.html');
