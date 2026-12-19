@@ -271,21 +271,150 @@
     html += '<p class="pv-note">Initials only. Not the medical record. Destroy after checkout.</p></div>';
     el.innerHTML = html;
   }
+  function isIOS() {
+    const ua = navigator.userAgent || '';
+    return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  }
+  function handoffPdfName() {
+    const hhmm = (PG ? PG.tod(new Date()) : (B.fmtTime(new Date().toISOString()) || '0000')).replace(':', '');
+    return 'handoff-summary-' + new Date().getFullYear() + '-' + hhmm + '.pdf'; // year + time only (no calendar month/day)
+  }
+  function downloadBlob(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  }
+  // Pure-JS Letter portrait PDF 1.4 generator (zero dependencies, works offline and in iOS PWA / WebViews where window.print() is a no-op).
+  function handoffPDF() {
+    const W = 612, H = 792, M = 32;
+    const cols = [['Room', 50], ['Pt', 34], ['Age, G/P, GA / PPD', 92], ['Status and key fields', 162], ['Watch', 82], ['Sign-out / If-Then', 128]];
+    const scrubPlain = s => { let t = B.plain(s == null ? '' : s); if (PG && t) t = PG.scrub(t).text; return t; };
+    const esc2 = s => '(' + scrubPlain(s).replace(/\\/g, '\\\\').replace(/\(/g, '\\(').replace(/\)/g, '\\)') + ')';
+    const charW = 0.52;
+    const wrap = (text, width, size) => {
+      const max = Math.max(1, Math.floor(width / (size * charW)));
+      const out = []; let line = '';
+      for (const w0 of scrubPlain(text).split(/\s+/).filter(Boolean)) {
+        let w = w0;
+        while (w.length > max) { if (line) { out.push(line); line = ''; } out.push(w.slice(0, max)); w = w.slice(max); }
+        if (!line) line = w; else if ((line + ' ' + w).length <= max) line += ' ' + w; else { out.push(line); line = w; }
+      }
+      if (line) out.push(line);
+      return out.length ? out : [''];
+    };
+    const pages = []; let ops = [], y = 0;
+    const T = (x, yy, s, size, bold) => ops.push('BT /' + (bold ? 'F2' : 'F1') + ' ' + size + ' Tf ' + x.toFixed(1) + ' ' + yy.toFixed(1) + ' Td ' + esc2(s) + ' Tj ET');
+    const L = (x1, y1, x2, y2, w) => ops.push((w || 0.5) + ' w ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + ' m ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + ' l S');
+    const list = entries(), h = heading(), wl = watchList(list);
+    const FOOT = 'Initials only. Not the medical record. Destroy after checkout.';
+    const footer = n => { L(M, 36, W - M, 36, 0.5); T(M, 24, FOOT, 7.5, true); T(W - M - 46, 24, 'Page ' + n, 7.5, false); };
+    const colHead = () => {
+      let x = M;
+      for (const [c, w] of cols) { T(x + 2, y, c, 7.2, true); x += w; }
+      y -= 4; L(M, y, W - M, y, 0.8); y -= 9;
+    };
+    const newPage = () => {
+      if (ops.length) { footer(pages.length + 1); pages.push(ops); }
+      ops = []; y = H - M - 4;
+      T(M, y, h.title + ' - ' + h.year, 13.5, true); y -= 14;
+      T(M, y, h.board + ' - ' + h.when + ' - ' + list.length + ' patient' + (list.length === 1 ? '' : 's'), 8.5, false); y -= 15;
+    };
+    newPage();
+    // Watch list summary
+    T(M, y, 'WATCH LIST (' + wl.length + ')', 9.5, true); y -= 11;
+    if (!wl.length) {
+      T(M + 2, y, 'None.', 8, false); y -= 13;
+    } else {
+      const watchStr = wl.map(e => roomText(e) + ' ' + (e.p.initials || '-') + ': ' + e.watch.map(w => w.label).join(', ')).join('  |  ');
+      for (const ln of wrap(watchStr, W - 2 * M - 4, 8)) { T(M + 2, y, ln, 8, false); y -= 10; }
+      y -= 5;
+    }
+    // Patient groups
+    for (const [g, label] of GROUPS) {
+      const rows = list.filter(e => e.group === g);
+      if (!rows.length) continue;
+      const gTitle = label.replace(/&amp;/g, '&').toUpperCase() + ' (' + rows.length + ')';
+      if (y < 90) newPage();
+      T(M, y, gTitle, 9.5, true); y -= 12;
+      colHead();
+      for (const e of rows) {
+        const vals = [roomText(e), e.p.initials || '-', detailBits(e).join(' - '), statusBits(e).join(' - '), e.watch.map(w => w.label).join(', '), noteOf(e)];
+        const cells = vals.map((v, i) => wrap(v, cols[i][1] - 4, 7.6));
+        const lines = Math.max(...cells.map(c => c.length));
+        const rowH = lines * 9.5 + 4;
+        if (y - rowH < 48) { newPage(); T(M, y, gTitle + ' (continued)', 9.5, true); y -= 12; colHead(); }
+        let x = M;
+        cells.forEach((c, i) => { c.forEach((ln, j) => T(x + 2, y - j * 9.5, ln, 7.6, i < 2)); x += cols[i][1]; });
+        y -= rowH; L(M, y + 6.5, W - M, y + 6.5, 0.2);
+      }
+      y -= 8;
+    }
+    footer(pages.length + 1); pages.push(ops);
+    const objs = []; const add = s => { objs.push(s); return objs.length; };
+    add('<< /Type /Catalog /Pages 2 0 R >>'); add('PAGES');
+    add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+    add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+    const kids = [];
+    for (const pg of pages) {
+      const stream = pg.join('\n');
+      const c = add('<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream');
+      kids.push(add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + W + ' ' + H + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ' + c + ' 0 R >>'));
+    }
+    objs[1] = '<< /Type /Pages /Kids [' + kids.map(k => k + ' 0 R').join(' ') + '] /Count ' + kids.length + ' >>';
+    let out = '%PDF-1.4\n'; const offs = [];
+    objs.forEach((o, i) => { offs.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });
+    const xref = out.length;
+    out += 'xref\n0 ' + (objs.length + 1) + '\n0000000000 65535 f \n' + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('');
+    out += 'trailer\n<< /Size ' + (objs.length + 1) + ' /Root 1 0 R /Info << /Title (Handoff Summary ' + h.year + ') >> >>\nstartxref\n' + xref + '\n%%EOF\n';
+    const bytes = new Uint8Array(out.length);
+    for (let i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 0xff;
+    return bytes;
+  }
+
   let savedTitle = '';
-  function printHandoff() {
+  function cleanupPrint() {
+    if (document.body.classList.contains('print-handoff')) document.body.classList.remove('print-handoff');
+    if (savedTitle) { document.title = savedTitle; savedTitle = ''; }
+  }
+  async function printHandoff() {
     const act = document.activeElement;
     if (act && act.classList && act.classList.contains('ho-note-in')) saveNote(act);
     renderPrint();
     document.body.classList.add('print-handoff');
-    savedTitle = document.title;
-    document.title = 'Handoff Summary ' + new Date().getFullYear(); // year only in the Save-as-PDF file name
+    if (!savedTitle) savedTitle = document.title;
+    const yr = String(new Date().getFullYear());
+    document.title = 'Handoff Summary ' + yr; // year only in the Save-as-PDF file name
+    // On iOS (Safari, Home Screen PWA, in-app WebViews), window.print() is a silent no-op in standalone/WebView
+    // and hides Save-as-PDF behind a gesture in Safari. Share or download a real portrait PDF instead.
+    if (isIOS()) {
+      const pdf = new Blob([handoffPDF()], { type: 'application/pdf' });
+      const name = handoffPdfName();
+      let shared = false;
+      try {
+        if (navigator.share) {
+          const file = new File([pdf], name, { type: 'application/pdf' });
+          const canFiles = !navigator.canShare || navigator.canShare({ files: [file] });
+          if (canFiles) {
+            await navigator.share({ title: 'Handoff Summary ' + yr, files: [file] });
+            shared = true;
+          }
+        }
+      } catch (e) {
+        if (e && e.name === 'AbortError') { cleanupPrint(); return; }
+      }
+      if (!shared) {
+        downloadBlob(pdf, name);
+        B.showToast('Handoff PDF saved (' + name + '). Open from Files or Downloads to view or print.');
+      }
+      cleanupPrint();
+      return;
+    }
     window.print();
   }
-  window.addEventListener('afterprint', () => {
-    if (!document.body.classList.contains('print-handoff')) return;
-    document.body.classList.remove('print-handoff');
-    if (savedTitle) document.title = savedTitle;
-  });
+  window.addEventListener('afterprint', cleanupPrint);
   window.addEventListener('beforeprint', () => {
     if (isOpen()) { renderPrint(); document.body.classList.add('print-handoff'); }
   });
@@ -308,6 +437,7 @@
     if (!v || v.hidden) return;
     const act = document.activeElement;
     if (act && act.classList && act.classList.contains('ho-note-in')) saveNote(act);
+    cleanupPrint();
     v.hidden = true;
     document.body.classList.remove('handoff-open');
     if (!fromHistory && location.hash === '#handoff') {
@@ -341,5 +471,5 @@
     }
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
-  self.OBHandoff = { entries, groupOf, watchItems, handoffText, renderView, renderPrint, open: openHandoff, close: closeHandoff };
+  self.OBHandoff = { entries, groupOf, watchItems, handoffText, renderView, renderPrint, handoffPDF, handoffPdfName, print: printHandoff, open: openHandoff, close: closeHandoff };
 })();

@@ -46,6 +46,8 @@ body.handoff-open { overflow: hidden; }
 .ho-foot { font-size: 12px; color: var(--muted); text-align: center; margin-top: 14px; }
 
 @media print {
+  html, body, body.handoff-open { overflow: visible !important; height: auto !important; position: static !important; }
+  body.print-handoff #handoffView { display: none !important; }
   body.print-handoff #printView .ho-print h1 { font-size: 16px; margin: 0 0 2px; }
   body.print-handoff #printView .ho-p-watch { margin: 2px 0 4px; }
   body.print-handoff #printView th:nth-child(1), body.print-handoff #printView td:nth-child(1) { width: 9%; }

@@ -8,9 +8,9 @@ const { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v70: service worker cache is v73-2026-12-19-compact-start and precaches the new files', () => {
+test('v70: service worker cache is v74-2026-12-19-handoff-print and precaches the new files', () => {
   const sw = rd('sw.js');
-  assert.match(sw, /const CACHE = PREFIX \+ 'v73-2026-12-19-compact-start';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v74-2026-12-19-handoff-print';/);
   for (const a of ['./resident.html', './css/resident.css', './js/resident.js', './js/handoff.js', './css/handoff.css']) assert.ok(sw.includes("'" + a + "'"), a + ' precached');
 });
 test('v70: sw.js caches resident.html under its own navigation key (like board.html and nurse.html)', () => {

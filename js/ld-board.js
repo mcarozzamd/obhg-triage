@@ -2186,8 +2186,14 @@ function renderPrintView() {
   h += `<p class="pv-note">${esc(PRINT_NOTE)}</p>`;
   el.innerHTML = h;
 }
-function printBoard() { renderPrintView(); window.print(); }
-window.addEventListener("beforeprint", renderPrintView);
+function printBoard() {
+  const iosStandalone = (/iPad|iPhone|iPod/.test(navigator.userAgent || "") || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1)) &&
+    !!(navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches));
+  if (iosStandalone) { doShare(); return; }
+  renderPrintView();
+  window.print();
+}
+window.addEventListener("beforeprint", () => { if (!document.body.classList.contains("print-handoff")) renderPrintView(); });
 
 /* ---------- One-tap board link: #board=<base64 JSON> or #board=z.<deflate-raw> (or #bundle=).
    The hash never reaches the web server; it is cleared from the address bar before the confirm. ---------- */
