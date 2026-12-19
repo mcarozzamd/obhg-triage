@@ -28,7 +28,8 @@ const PREFIX = 'obhg-triage-';
 // v64 (14 Dec 2026): restore the GoatCounter privacy-friendly visit counter in index.html and its CSP allowances (dropped by the v43 rebrand). count.js is cross-origin and never precached; the service worker ignores cross-origin requests.
 // v63 (11 Dec 2026): Super Coder section (women's health CPT + ICD-10-CM quick reference with the Jan 2027 maternity CPT changes; static offline data, no storage, no network).
 // v62 (11 Dec 2026): Patient log -> Unit board reverse transfer made easy to reach: a To board button under each current-shift entry number, plus Add to log + Unit board on the new-entry form. The placement sheet lists every room as empty or occupied (occupied rooms cannot be picked), warns when the logged room is taken, asks before adding with no room, and notes when the same initials are already unassigned. No clinical content changed.
-const CACHE = PREFIX + 'v71-2026-12-19-ant-vp-trauma';
+// v72 (19 Dec 2026): Clinician Hub (hub.html) with Corporate & Division calendars, curated Ob Exchange Quick Links and Who to Call, driven by js/org-config.js; one-line brand switch (activeBrand) and ?brand=obhg preview for the OBHG rebrand. hub.html is cached under its own navigation key. No clinical content changed; js/content.js untouched.
+const CACHE = PREFIX + 'v72-2026-12-19-obhg-hub';
 const ASSETS = [
   './',
   './index.html',
@@ -63,6 +64,10 @@ const ASSETS = [
   './nurse.html',
   './resident.html',
   './css/resident.css',
+  './hub.html',
+  './css/hub.css',
+  './js/org-config.js',
+  './js/hub.js',
   './js/resident.js',
   './css/nurse.css',
   './js/nurse-safety-vocabulary.js',
@@ -117,6 +122,7 @@ self.addEventListener('fetch', e => {
     const page = path.endsWith('/nurse.html') ? './nurse.html'
       : path.endsWith('/board.html') ? './board.html'
       : path.endsWith('/resident.html') ? './resident.html'
+      : path.endsWith('/hub.html') ? './hub.html'
       : './index.html';
     e.respondWith(fetch(e.request).then(resp => { const copy = resp.clone(); caches.open(CACHE).then(c => c.put(page, copy)); return resp; })
       .catch(() => caches.open(CACHE).then(c => c.match(page))));

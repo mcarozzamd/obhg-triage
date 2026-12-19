@@ -1,0 +1,54 @@
+/* v72 (19 Dec 2026): Clinician Hub (hub.html), start-page Hub link, and the OBHG brand preset (html[data-brand="obhg"]). */
+
+/* Start page: slim Hub link under the seven section tiles (tiles and order unchanged). */
+.start-hub{display:flex;align-items:center;gap:12px;margin:12px 0 0;padding:12px 14px;min-height:64px;border:1.5px dashed var(--navy);border-radius:12px;background:#fff;color:var(--navy);text-decoration:none}
+.start-hub .sh-ico{flex:none;width:34px;height:34px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.start-hub .sh-txt{display:flex;flex-direction:column;min-width:0}
+.start-hub .sh-name{font-size:18px;font-weight:800;line-height:1.15}
+.start-hub .sh-sub{font-size:13px;color:#456;margin-top:2px}
+.start-hub:active{background:#E6EEF2}
+.start-hub:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+
+/* Hub page */
+.hub-nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.hub-nav-btn{display:inline-block;color:#fff;font-weight:700;font-size:15px;text-decoration:none;border:1.5px solid rgba(255,255,255,.7);border-radius:10px;padding:8px 14px;min-height:44px;line-height:26px}
+.hub-main{padding-top:8px}
+.hub-intro{margin:4px 2px 8px;font-size:14px;color:#456}
+.hub-jump{position:sticky;top:0;z-index:4;display:flex;gap:6px;background:var(--bg);padding:6px 0}
+.hub-jump button{flex:1;min-height:44px;border:1.5px solid var(--navy);border-radius:10px;background:#fff;color:var(--navy);font:inherit;font-weight:700;font-size:14px}
+.hub-sec{margin-top:14px;scroll-margin-top:60px}
+.hub-sec>h2{font-size:14px;letter-spacing:.06em;text-transform:uppercase;color:var(--navy);margin:0 2px 8px}
+.hub-stack{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:700px){.hub-stack{grid-template-columns:1fr 1fr}}
+.hub-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px}
+.hub-card h3{margin:0 0 8px;font-size:16px;color:var(--navy)}
+.hub-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 14px;border:1.5px solid var(--navy);border-radius:10px;background:#fff;color:var(--navy);font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap}
+.hub-btn-primary{background:var(--navy);color:#fff;width:100%}
+.hub-note{font-size:13px;color:#456;margin:6px 0}
+.hub-config{background:#F5EDE0;border-left:4px solid var(--gold);padding:6px 10px;border-radius:4px}
+.hub-events,.hub-links,.hub-calls{list-style:none;margin:8px 0 0;padding:0}
+.hub-events li{display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.hub-when{flex:none;min-width:74px;font-weight:800;color:var(--teal);font-size:13px;padding-top:2px}
+.hub-ev{display:flex;flex-direction:column;min-width:0}
+.hub-example{opacity:.85}
+.hub-tag{display:inline-block;align-self:flex-start;font-size:11px;font-weight:800;border:1px solid var(--line);border-radius:6px;padding:0 5px;color:#567;margin-left:4px;vertical-align:middle}
+.hub-sub{display:block;font-size:13px;color:#567;margin-top:2px}
+.hub-links li{padding:8px 0;border-top:1px solid var(--line)}
+.hub-links li:first-child,.hub-calls li:first-child{border-top:0}
+.hub-link-a{font-weight:800;font-size:16px;color:var(--navy);text-decoration:underline;text-underline-offset:2px}
+.hub-guide{display:inline-block;margin-top:6px;font-size:14px;font-weight:700;color:var(--teal)}
+.hub-calls{background:#fff;border:1px solid var(--line);border-radius:12px;padding:4px 12px}
+.hub-calls li{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line)}
+.hub-link-main{min-width:0;flex:1}
+.hub-call{background:var(--navy);color:#fff}
+.hub-reminders{margin-top:10px}
+.hub-reminders ul{margin:0;padding-left:18px;font-size:14px}
+.hub-reminders li{margin:4px 0}
+.brand-logo{display:block;height:32px;width:auto;margin-bottom:4px}
+
+/* OBHG brand preset: applied only when activeBrand is 'obhg' or ?brand=obhg (colors come from js/org-config.js). */
+html[data-brand="obhg"] .hdr{border-bottom-color:var(--brand-accent,#38BDF8)}
+html[data-brand="obhg"] .hub-btn-primary,html[data-brand="obhg"] .hub-call{background:linear-gradient(180deg,var(--navy2,#123A6B),var(--navy,#0B2A4A))}
+html[data-brand="obhg"] .hub-card,html[data-brand="obhg"] .hub-calls,html[data-brand="obhg"] .start-hub,html[data-brand="obhg"] .start-tile{background:#fff}
+html[data-brand="obhg"] .hub-config{background:#FFF9EF}
+html[data-brand="obhg"] .pearl{background:#FFF9EF}

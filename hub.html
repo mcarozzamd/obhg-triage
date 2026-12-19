@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B3D5C">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://obhgtriage.goatcounter.com; style-src 'self'; script-src 'self' https://gc.zgo.at; connect-src 'self' https://obhgtriage.goatcounter.com; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow">
+<title>Clinician Hub · OB OnCall</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OB OnCall">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/hub.css">
+<script src="js/org-config.js"></script>
+<script data-goatcounter="https://obhgtriage.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+</head>
+<body class="hub">
+<header class="hdr hub-hdr">
+  <div class="hdr-org">CLINICAL DECISION SUPPORT</div>
+  <h1 data-hub-name>Clinician Hub</h1>
+  <nav class="hub-nav" aria-label="Clinician Hub navigation">
+    <a class="hub-nav-btn" id="hub-start" href="index.html" data-keep-brand>← Start</a>
+    <a class="hub-nav-btn" id="hub-clinician" href="index.html#clinician" data-keep-brand>Clinician triage</a>
+  </nav>
+</header>
+
+<main class="hub-main">
+  <p id="hub-intro" class="hub-intro"></p>
+  <nav class="hub-jump" aria-label="Jump to section">
+    <button type="button" data-jump="hub-calendars">Calendars</button>
+    <button type="button" data-jump="hub-links">Quick Links</button>
+    <button type="button" data-jump="hub-call">Who to Call</button>
+  </nav>
+
+  <section class="hub-sec" id="hub-calendars" aria-labelledby="hub-calendars-h">
+    <h2 id="hub-calendars-h">Corporate &amp; Division Calendars</h2>
+    <div id="hub-calendars-body" class="hub-stack"></div>
+  </section>
+
+  <section class="hub-sec" id="hub-links" aria-labelledby="hub-links-h">
+    <h2 id="hub-links-h">Clinician Quick Links</h2>
+    <div id="hub-links-body" class="hub-stack"></div>
+  </section>
+
+  <section class="hub-sec" id="hub-call" aria-labelledby="hub-call-h">
+    <h2 id="hub-call-h">Who to Call</h2>
+    <div id="hub-call-body"></div>
+  </section>
+
+  <p class="foot"><b>Administrative links only · enter no PHI.</b> OBHG tools open in your browser and use your OBHG sign-in.</p>
+  <p class="foot brand-footer" data-brand-footer hidden></p>
+</main>
+
+<script src="js/hub.js"></script>
+</body>
+</html>
