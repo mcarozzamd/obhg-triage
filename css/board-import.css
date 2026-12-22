@@ -1,0 +1,58 @@
+/* v75 prototype: Scan / Import Board (Unit board). Uses the board's colors. */
+.board-import-btn { background: #fff !important; color: var(--navy) !important; border-color: #fff !important; }
+.bi-view { position: fixed; inset: 0; z-index: 36; background: var(--bg); overflow-y: auto; -webkit-overflow-scrolling: touch; display: flex; flex-direction: column; }
+.bi-view[hidden] { display: none; }
+body.bi-open { overflow: hidden; }
+.bi-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 10px; background: var(--navy); color: #fff;
+  padding: calc(8px + env(safe-area-inset-top)) 12px 8px; }
+.bi-bar h2 { margin: 0; font-size: 18px; font-weight: 800; line-height: 1.2; flex: 1; }
+.bi-step { font-size: 12px; font-weight: 700; opacity: .9; white-space: nowrap; }
+.bi-close { flex: none; min-height: 40px; padding: 6px 12px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,.6); background: rgba(255,255,255,.1); color: #fff; font: inherit; font-weight: 700; font-size: 14px; }
+.bi-body { padding: 10px 12px 24px; max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; flex: 1 0 auto; }
+.bi-privacy { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #1d5c3a; background: #e8f5ee; border: 1px solid #9fd3b5; border-radius: 10px; padding: 8px 10px; }
+.bi-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+.bi-tabs button { min-height: 44px; border-radius: 10px; border: 1.5px solid var(--navy); background: #fff; color: var(--navy); font: inherit; font-weight: 800; font-size: 15px; }
+.bi-tabs button[aria-selected="true"] { background: var(--navy); color: #fff; }
+.bi-tip { margin: 0 0 10px; font-size: 14px; line-height: 1.35; background: #fff8e6; border: 1px solid #e2b965; border-radius: 10px; padding: 8px 10px; color: #4a3000; }
+.bi-badge { display: inline-block; margin: 0 0 10px; font-size: 13px; font-weight: 800; color: #1d5c3a; background: #e8f5ee; border: 1.5px solid #3c8d62; border-radius: 999px; padding: 6px 12px; }
+.bi-lab { display: block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 6px 0 4px; }
+.bi-view textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 10px; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); resize: vertical; }
+.bi-view textarea:focus { outline: none; border-color: var(--navy); }
+.bi-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.bi-primary, .bi-secondary { min-height: 46px; border-radius: 10px; font: inherit; font-weight: 800; font-size: 15px; padding: 8px 14px; cursor: pointer; }
+.bi-primary { flex: 1 1 auto; border: 1.5px solid var(--navy); background: var(--navy); color: #fff; }
+.bi-secondary { border: 1.5px solid var(--navy); background: #fff; color: var(--navy); }
+.bi-msg { margin: 8px 0 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.bi-msg.warn { color: #7a4e00; background: #fff8e6; border: 1px solid #e2b965; border-radius: 10px; padding: 8px 10px; }
+.bi-file { display: flex; align-items: center; justify-content: center; min-height: 48px; border: 2px dashed var(--navy); border-radius: 12px; color: var(--navy); font-weight: 800; background: #fff; cursor: pointer; position: relative; overflow: hidden; margin-bottom: 8px; }
+.bi-file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 16px; }
+.bi-photo { margin: 6px 0; text-align: center; }
+.bi-photo img { max-width: 100%; max-height: 220px; border-radius: 10px; border: 1px solid var(--line); }
+.bi-banner { margin: 0 0 10px; font-size: 14px; font-weight: 700; line-height: 1.35; color: #1d5c3a; background: #e8f5ee; border: 2px solid #3c8d62; border-radius: 10px; padding: 8px 10px; }
+.bi-mode { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 6px 10px 8px; margin: 0 0 10px; }
+.bi-mode legend { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 0 4px; }
+.bi-mode label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 6px 0; }
+.bi-mode input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+.bi-row { background: #fff; border: 1px solid var(--line); border-left: 5px solid var(--navy); border-radius: 10px; padding: 8px 10px; margin: 0 0 10px; }
+.bi-row.occupied { border-left-color: var(--amber); }
+.bi-row.skipped { opacity: .55; }
+.bi-row-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.bi-inc { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; color: var(--navy); }
+.bi-inc input { width: 20px; height: 20px; }
+.bi-row-n { font-size: 12px; color: var(--muted); font-weight: 700; }
+.bi-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }
+.bi-f { display: block; min-width: 0; }
+.bi-f > span { display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin-bottom: 2px; }
+.bi-f input, .bi-f select { width: 100%; box-sizing: border-box; min-height: 40px; font: inherit; font-size: 15px; padding: 6px 8px; border: 1.5px solid var(--line); border-radius: 8px; background: #fbfcfe; color: var(--ink); }
+.bi-f input:focus, .bi-f select:focus { outline: none; border-color: var(--navy); background: #fff; }
+.bi-room { grid-column: span 2; }
+.bi-f input[data-f="initials"] { text-transform: uppercase; font-weight: 800; }
+.bi-modes { grid-column: span 3; }
+.bi-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.bi-seg button { min-height: 38px; border-radius: 8px; border: 1.5px solid var(--line); background: #fff; color: var(--navy); font: inherit; font-weight: 700; font-size: 14px; }
+.bi-seg button[aria-pressed="true"] { background: var(--navy); color: #fff; border-color: var(--navy); }
+.bi-sum { margin-top: 6px; }
+.bi-flags { margin: 6px 0 0; padding: 6px 8px 6px 22px; font-size: 13px; font-weight: 600; color: #7a4e00; background: #fff8e6; border-radius: 8px; }
+.bi-foot { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; }
+.bi-foot[hidden] { display: none; }
+@media print { .bi-view, .board-import-btn { display: none !important; } }

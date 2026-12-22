@@ -3078,7 +3078,21 @@ self.OBBoard = {
   layout: () => layout,
   patientAt, unitKeys, roomLabel, fget, fieldSummary, optionLabel, defaultMode, boardTitle, plain, fmtTime, render, saveState, showToast, openQrShare,
   safeAge: a => (PG ? PG.safeAge(a) : a),
-  sharePayload, decodeBoardHash, encodeBoardHash
+  sharePayload, decodeBoardHash, encodeBoardHash,
+  /* v75 prototype: Scan / Import Board (js/board-import.js). Writes only when the clinician taps Apply to Board. */
+  importRows: (rows, mode, validKeys) => {
+    const BI = self.OBBoardImport;
+    if (!BI) return { applied: 0, skipped: 0 };
+    const units = layout.map(u => ({ id: u.id, code: u.code, name: u.name, tab: u.tab, kind: u.kind, rooms: u.rooms }));
+    const base = { patients: state.patients || {}, unassigned: state.unassigned || [] };
+    const res = BI.applyRows(base, rows, mode === "replace" ? "replace" : "merge", { units: units, validKeys: validKeys || roomList() });
+    state.patients = res.state.patients;
+    state.unassigned = res.state.unassigned;
+    state.example = false;
+    saveState();
+    render();
+    return { applied: res.applied, skipped: res.skipped };
+  }
 };
 
 init();

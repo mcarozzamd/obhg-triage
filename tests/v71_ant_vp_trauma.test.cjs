@@ -61,6 +61,6 @@ test('v71: FD-ANT-TRAUMA images are Doc\'s patched files and the manifest matche
   assert.equal(crypto.createHash('md5').update(fs.readFileSync(path.join(root, 'assets/display-diagrams/FD-ANT-TRAUMA.png'))).digest('hex'), 'f50fb1b0e721c5462d03be45bdd0beb5');
 });
 
-test('v71: service worker cache is v74-2026-12-19-handoff-print', () => {
-  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /const CACHE = PREFIX \+ 'v74-2026-12-19-handoff-print';/);
+test('v71: service worker cache is v75-2026-12-21-board-scan', () => {
+  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /const CACHE = PREFIX \+ 'v75-2026-12-21-board-scan';/);
 });

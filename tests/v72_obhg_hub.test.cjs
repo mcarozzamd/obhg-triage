@@ -110,7 +110,7 @@ test('start page keeps its seven tiles and adds a slim Clinician Hub link; every
 
 test('service worker v72 precaches the Hub files and caches hub.html under its own navigation key', () => {
   const sw = rd('sw.js');
-  assert.match(sw, /const CACHE = PREFIX \+ 'v74-2026-12-19-handoff-print';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v75-2026-12-21-board-scan';/);
   for (const a of ['./hub.html', './css/hub.css', './js/org-config.js', './js/hub.js']) assert.ok(sw.includes("'" + a + "'"), a);
   assert.match(sw, /path\.endsWith\('\/hub\.html'\) \? '\.\/hub\.html'/);
 });
