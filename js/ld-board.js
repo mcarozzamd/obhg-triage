@@ -1219,7 +1219,7 @@ function renderCard(room, p, now, forceOpen) {
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
   body += roomMovesHtml(p);
-  body += `<div class="card-actions"><button type="button" class="move-room" data-move-room="${esc(room)}" aria-label="Move ${esc(p.initials || "")} from room ${esc(label)} to another room">Move room</button><button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
+  body += `<div class="card-actions"><button type="button" class="move-room" data-move-room="${esc(room)}" aria-label="Move ${esc(p.initials || "")} from room ${esc(label)} to another room">Move room</button><button type="button" class="ap-note-btn" data-ap-note-room="${esc(room)}">A&amp;P / Note</button><button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
   const cls = ["card", mode, due ? "due" : "", stale && !due ? "stale" : "", open ? "open" : ""].filter(Boolean).join(" ");
   return `<article class="${cls}" data-room="${esc(room)}">
     <div class="card-bar"></div>
@@ -1368,7 +1368,7 @@ function render() {
             </div>
             <div class="card-body">${p.next_step ? `<div class="field">${esc(p.next_step)}</div>` : ""}
               ${gaps.length ? `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>` : ""}
-              <div class="card-actions"><button type="button" class="discharge" data-discharge-un="${i}" aria-label="Discharge ${esc(p.initials || "")} (no room)">Discharge</button></div></div>
+              <div class="card-actions"><button type="button" class="ap-note-btn" data-ap-note-un="${i}">A&amp;P / Note</button><button type="button" class="discharge" data-discharge-un="${i}" aria-label="Discharge ${esc(p.initials || "")} (no room)">Discharge</button></div></div>
           </article>`;
         }).join("") + `</div>`;
     } else unW.innerHTML = "";
@@ -1453,6 +1453,15 @@ function bindDynamic(root) {
     btn.addEventListener("click", ev => {
       ev.preventDefault(); ev.stopPropagation();
       openMoveSheet(btn.dataset.moveRoom);
+    });
+  });
+  root.querySelectorAll("button.ap-note-btn").forEach(btn => {
+    btn.addEventListener("click", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      // Test build 23 Dec 2026: pass only non-identifying clinical fields, in memory, to the A&P / note composer. Never initials or room.
+      const p = btn.hasAttribute("data-ap-note-un") ? (state.unassigned || [])[Number(btn.dataset.apNoteUn)] : patientAt(btn.dataset.apNoteRoom); if (!p || !window.NotesUI) return;
+      const fv = k => { try { const x = fget(p, k); return x && x.value ? String(x.value) : ""; } catch (_) { return ""; } };
+      window.NotesUI.openList({ age: p.age || "", gp: p.gp || "", ga: p.ga || "", indication: p.indication || "", status: p.status || "", notes: p.notes || "", mode: p.mode || "", ppd: fv("ppd_pod") || fv("ppd") || "" });
     });
   });
   root.querySelectorAll("button.discharge").forEach(btn => {

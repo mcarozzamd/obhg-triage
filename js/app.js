@@ -143,14 +143,14 @@
     const warns = E.privacyCheck(text);
     $('privacy-warn').hidden = !warns.length;
     $('privacy-warn').innerHTML = warns.length ? '<b>Check for identifiers:</b> ' + warns.map(esc).join(' ') + ' Remove them before continuing.' : '';
-    if (!text) { $('result').hidden = true; hideNoMatchFallback(); return; }
+    if (!text) { $('result').hidden = true; hideNoMatchFallback(); renderClinAP(null, ''); return; }
     const r = E.triage(text, C, T, V); current = r;
     lastRun = { text: text, title: r.top ? label(r.top.diagram || r.top.card) : '' };
     $('result').hidden = false;
     if (!r.top) {
       $('flags').innerHTML = ''; $('top').innerHTML = '<div class="th"><div class="t">No confident match</div></div><div class="cardtext"><p>Try adding GA or postpartum status, vitals, or a key symptom. Or use Browse all.</p></div>';
       $('alts').innerHTML = ''; $('why').innerHTML = factsHTML(r.facts); $('coding').innerHTML = '';
-      showNoMatchFallback(text); return;
+      showNoMatchFallback(text); renderClinAP(r, text); return;
     }
     hideNoMatchFallback();
     setBox('coding-box', true);
@@ -165,6 +165,7 @@
     $('why').innerHTML = factsHTML(r.facts) + '<div class="subh">Rules fired for ' + esc(r.top.id) + ' (score ' + r.top.score + ')</div><ul class="rules">' + r.top.why.map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>' +
       '<div class="subh">All candidates</div><ul class="rules">' + r.ranked.slice(0, 8).map(x => '<li>' + esc(x.id) + ' — ' + x.score + '</li>').join('') + '</ul>';
     $('coding').innerHTML = codingHTML(r.coding, r.top.id);
+    renderClinAP(r, text);
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   // ---------- v67 clinician search (17 Dec 2026): topic match label + scrubbed no-match fallback ----------
@@ -183,6 +184,7 @@
     $('why').innerHTML = '<div class="subh">Topic match</div><ul class="rules">' + (r.top.why || []).map(w => '<li>' + esc(w) + '</li>').join('') + '</ul>';
     $('coding').innerHTML = '';
     setBox('coding-box', false);
+    renderClinAP(r, ($('hpi').value || '').trim());
     $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
   function hideNoMatchFallback() { const el = $('nm-fallback'); if (el) el.hidden = true; }
@@ -315,9 +317,9 @@
   $('hpi-form').addEventListener('submit', e => e.preventDefault());
   $('hpi').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); run(); } });
   $('hpi').addEventListener('input', () => { const w = E.privacyCheck($('hpi').value); $('privacy-warn').hidden = !w.length; $('privacy-warn').innerHTML = w.length ? '<b>Check for identifiers:</b> ' + w.map(esc).join(' ') : ''; });
-  $('clear').onclick = () => { $('hpi').value = ''; current = null; $('result').hidden = true; hideNoMatchFallback(); $('privacy-warn').hidden = true; $('hpi').focus(); };
+  $('clear').onclick = () => { $('hpi').value = ''; current = null; $('result').hidden = true; renderClinAP(null, ''); if ($('clin-ap')) $('clin-ap').value = ''; hideNoMatchFallback(); $('privacy-warn').hidden = true; $('hpi').focus(); };
   // Do not let the browser restore the HPI from page cache.
-  window.addEventListener('pagehide', () => { ['hpi', 'lg-hpi', 'lg-hpi2', 'lg-ap', 'lg-apentry', 'lg-ap-sel'].forEach(id => { $(id).value = ''; }); });
+  window.addEventListener('pagehide', () => { ['hpi', 'lg-hpi', 'lg-hpi2', 'lg-ap', 'lg-apentry', 'lg-ap-sel', 'clin-ap'].forEach(id => { $(id).value = ''; }); });
   window.addEventListener('pageshow', () => { $('hpi').value = ''; });
 
 
@@ -546,6 +548,40 @@
     $('lg-coderes').innerHTML = hits.map(h => '<button type="button" data-addcode="' + esc(h.code) + '" data-kind="' + h.kind + '"><span class="k">' + h.kind + ' ' + esc(h.code) + '</span>' + esc(h.label) + ' <span class="alt-tag">' + esc(h.src) + '</span></button>').join('') || ($('lg-codeq').value.trim().length > 1 ? '<p class="alt-tag">No matches.</p>' : '');
   });
   showSvc();
+
+  // ---------- clean clinical A&P + note templates (test build, 23 Dec 2026) ----------
+  let lastClean = null, clinClean = null;
+  function showRef(detId, sumId, bodyId, ap) {
+    const det = $(detId); if (!det) return;
+    if (ap && ap.reference && ap.reference.html) { det.hidden = false; det.open = false; $(sumId).textContent = 'Reference: ' + (ap.referenceTitle || 'guideline'); $(bodyId).innerHTML = ap.reference.html; }
+    else { det.hidden = true; $(bodyId).innerHTML = ''; }
+  }
+  function refHtml(ap) { return ap && ap.reference && ap.reference.html ? ap.reference.html : ''; }
+  function renderClinAP(r, text) {
+    const box = $('clin-ap-box'); if (!box || !self.APClinical) return;
+    if (!text) { box.hidden = true; clinClean = null; return; }
+    clinClean = self.APClinical.build(r || {}, { hpi: text }, null, C);
+    $('clin-ap').value = clinClean.text; box.hidden = false;
+    showRef('clin-ap-ref', 'clin-ap-ref-sum', 'clin-ap-ref-body', clinClean);
+    if (self.NotesUI) self.NotesUI.setDraft({ text: clinClean.text, referenceTitle: clinClean.referenceTitle, referenceHtml: refHtml(clinClean) });
+  }
+  function copyPlain(t, statusEl) {
+    const done = ok => { if (statusEl) statusEl.textContent = ok ? 'Copied A&P' : 'Copy not available; press and hold the text to copy.'; };
+    const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.className = 'copybuf';
+    document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} ta.remove();
+    if (ok) return done(true);
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false);
+  }
+  document.addEventListener('click', ev => {
+    const b = ev.target.closest('button'); if (!b) return;
+    if (b.id === 'clin-ap-copy') { copyPlain($('clin-ap').value, $('clin-ap-status')); return; }
+    if (b.id === 'clin-ap-note' && self.NotesUI) { self.NotesUI.setDraft({ text: $('clin-ap').value, referenceTitle: clinClean && clinClean.referenceTitle, referenceHtml: clinClean && refHtml(clinClean) }); self.NotesUI.openList(null); return; }
+    if (b.id === 'lg-ap-note' && self.NotesUI) { self.NotesUI.setDraft({ text: $('lg-ap').value, referenceTitle: lastClean && lastClean.referenceTitle, referenceHtml: lastClean && refHtml(lastClean) }); self.NotesUI.openList(null); return; }
+  });
+  document.addEventListener('input', ev => {
+    if (ev.target && ev.target.id === 'lg-ap' && self.NotesUI) self.NotesUI.setDraft({ text: $('lg-ap').value, referenceTitle: lastClean && lastClean.referenceTitle, referenceHtml: lastClean && refHtml(lastClean) });
+  });
+
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 1800); }
   function flash(ids) { ids.forEach(id => { const el = $(id); if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }); }
   // Re-runs triage + DDx/codes from structured fields. carry=true parses the summary into fields first.
@@ -572,7 +608,11 @@
     if (!r.top && rt) { const rf = applyRoutine(rt, false); $('lg-sugg').innerHTML = '<p><b>No card match. Routine encounter suggested: ' + esc(rf.set.label) + '</b> (codes filled where empty; provider verifies before billing). Tap a routine button to change.</p>'; }
     else if (r.top && rt) $('lg-sugg').innerHTML += '<p class="alt-tag">Routine encounter? <button type="button" class="small" data-rt="' + esc(rt) + '">' + esc(RC.sets.find(x => x.id === rt).label) + '</button></p>';
     lastAP = SL.assessPlan(r, fl, rt && !r.top ? RC.sets.find(x => x.id === rt) : null, C, routineDos());
-    $('lg-triage').hidden = false; $('lg-ap').value = lastAP.text; $('lg-flow-reference').hidden = !lastAP.text.includes('FLOW BRANCH REFERENCE:');
+    // Clean clinical A&P (test build 23 Dec 2026): paste-ready wording; the card source draft (lastAP) stays internal.
+    const cleanAP = self.APClinical ? self.APClinical.build(r, Object.assign({}, fl, { summary: text }), rt && !r.top ? RC.sets.find(x => x.id === rt) : null, C) : { text: lastAP.text };
+    lastClean = cleanAP;
+    $('lg-triage').hidden = false; $('lg-ap').value = cleanAP.text; $('lg-flow-reference').hidden = true;
+    showRef('lg-ap-ref', 'lg-ap-ref-sum', 'lg-ap-ref-body', cleanAP);
     $('lg-using').textContent = 'Using HPI: ' + (fl.hpi || '(none)') + ' · ' + [fl.age && fl.age + ' yo', fl.gp, fl.ga].filter(Boolean).join(' ');
     $('lg-tri-cards').innerHTML = !r.top ? '' : (r.flags.length ? '<div class="chips">' + r.flags.map(fl2 => '<span class="chip ' + (fl2.level === 'amber' ? 'amber' : '') + '">' + esc(fl2.text) + '</span>').join('') + '</div>' : '') +
       '<details class="companion"><summary>Top match: ' + esc(label(r.top.card || r.top.diagram)) + '</summary>' + itemHTML(r.top.diagram || r.top.card, r.top.diagram ? r.top.card : null) + '</details>' +
@@ -586,7 +626,7 @@
     if (lastR && !lastR.top && lgCard.startsWith('RT-')) { applyRoutine(lgCard.slice(3), true); $('lg-apentry').value = $('lg-ap').value; $('lg-plan').value = SL.summarizePlan($('lg-apentry').value); flash(['lg-apentry', 'lg-plan']); toast('Inserted'); return; }
     if (!lastR || !lastR.top) { toast('Nothing to insert yet'); return; } const sg = SL.suggest(lastR, routineDos());
     for (const k of ['diagnosis', 'icd', 'cpt']) if (sg[k]) { $('lg-' + k).value = sg[k]; auto.add('lg-' + k); }
-    lgCard = sg.card; $('lg-apentry').value = SL.assessPlan(lastR, fieldsNow(), null, C, routineDos()).text;
+    lgCard = sg.card; $('lg-apentry').value = $('lg-ap').value || SL.assessPlan(lastR, fieldsNow(), null, C, routineDos()).text;
     $('lg-plan').value = SL.summarizePlan($('lg-apentry').value);
     flash(['lg-diagnosis', 'lg-icd', 'lg-cpt', 'lg-apentry', 'lg-plan']); $('lg-diagnosis').scrollIntoView({ behavior: 'smooth', block: 'center' }); toast('Inserted');
   }

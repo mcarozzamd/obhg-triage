@@ -1,0 +1,37 @@
+/* Note templates + clean A&P (test build, 23 Dec 2026) */
+.notes-sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1200;display:flex;align-items:flex-end;justify-content:center}
+.notes-sheet[hidden]{display:none}
+.notes-panel{background:#fff;color:#14202b;width:100%;max-width:760px;max-height:94vh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:14px 14px 0 0;padding:0 14px 18px}
+@media (min-width:700px){.notes-sheet{align-items:center}.notes-panel{border-radius:14px;max-height:90vh}}
+.notes-head{position:sticky;top:0;background:#fff;display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid #d6dee6;z-index:2}
+.notes-head h2{flex:1;font-size:1.05rem;margin:0;color:#0B3D5C}
+.notes-head button{min-height:40px;padding:6px 10px}
+.notes-banner{background:#fff4d6;border:1px solid #e2c46a;border-radius:8px;padding:6px 8px;font-size:.85rem;margin:10px 0}
+.notes-ctx{font-size:.88rem;background:#eef5fa;border-radius:8px;padding:6px 8px}
+.notes-draft{font-size:.85rem;color:#0B3D5C;font-weight:600}
+.notes-q{width:100%;box-sizing:border-box;min-height:42px;margin:6px 0}
+.notes-cats{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 8px}
+.notes-cats button{border-radius:16px;padding:6px 10px;min-height:36px}
+.notes-cats button.on{background:#0B3D5C;color:#fff}
+.notes-grp{font-weight:700;font-size:.8rem;letter-spacing:.04em;text-transform:uppercase;color:#4a5b6a;margin:12px 0 4px}
+.notes-item{display:block;width:100%;text-align:left;margin:4px 0;min-height:44px;padding:8px 10px}
+.notes-doctitle{font-weight:700;margin:10px 0 4px}
+.notes-h{font-size:.85rem;letter-spacing:.04em;color:#0B3D5C;border-bottom:1px solid #e3e9ee;padding-bottom:2px;margin:14px 0 6px}
+.notes-lab{display:block;margin:6px 0}
+.notes-lab>span:first-child{display:block;font-size:.85rem;font-weight:600;margin-bottom:2px}
+.notes-parts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.notes-parts input{flex:1 1 120px;min-width:90px;min-height:40px;box-sizing:border-box}
+.notes-parts select{min-height:40px;max-width:100%}
+.notes-fixed{font-size:.85rem;color:#4a5b6a}
+.notes-ap{border:1px solid #c9d7e2;border-radius:10px;padding:8px;margin:8px 0;background:#f8fbfd}
+.notes-ap-btns,.notes-actions{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.notes-ap textarea,.notes-lab textarea{width:100%;box-sizing:border-box}
+.notes-chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.notes-chips button{border-radius:14px;padding:4px 9px;min-height:34px;font-size:.85rem}
+.notes-preview{white-space:pre-wrap;word-wrap:break-word;background:#f4f6f8;border:1px solid #d6dee6;border-radius:8px;padding:8px;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.notes-foot{font-size:.78rem;color:#4a5b6a}
+.notes-warn{color:#8a4b00}
+.notes-ref-body{font-size:.9rem;max-height:40vh;overflow:auto}
+.ap-clean-btns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
+.ap-ref summary{cursor:pointer}
+.board-notes-btn,.ap-note-btn{min-height:40px}

@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/super-coder.css">
 <link rel="stylesheet" href="css/hub.css">
+<link rel="stylesheet" href="css/notes.css">
 <script src="js/org-config.js"></script>
 <script data-goatcounter="https://obhgtriage.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -99,6 +100,14 @@
       <div id="coding"></div>
     </section>
   </div>
+  <section class="box" id="clin-ap-box" aria-labelledby="clin-ap-h" hidden>
+    <h3 id="clin-ap-h">Draft A&amp;P — assessment &amp; plan</h3>
+    <textarea id="clin-ap" rows="12" spellcheck="false" autocomplete="off" aria-label="Assessment and plan draft (editable, not saved)"></textarea>
+    <div class="ap-clean-btns"><button type="button" id="clin-ap-copy" class="primary">Copy A&amp;P</button><button type="button" id="clin-ap-note">Use in note</button><button type="button" data-notes-launch>Note templates</button></div>
+    <details class="ap-ref" id="clin-ap-ref" hidden><summary id="clin-ap-ref-sum">Reference</summary><div id="clin-ap-ref-body"></div></details>
+    <p class="alt-tag">Clean clinical draft, on-device, no AI. Edit before use. Not saved. Decision support only; clinician must verify.</p>
+    <p class="alt-tag" id="clin-ap-status" role="status"></p>
+  </section>
   <section id="nm-fallback" class="box ask nm-fallback" aria-labelledby="nm-h" hidden>
     <h3 id="nm-h">No card matched. Look it up outside the app</h3>
     <label for="nm-topic" class="lbl">Clinical topic only — no patient details</label>
@@ -130,6 +139,7 @@
 </section>
 
 <section id="view-browse" hidden>
+  <div class="notes-browse-link"><button type="button" class="primary" data-notes-launch>Note templates (28) — H&amp;P, progress, delivery, operative notes</button></div>
   <input id="q" type="search" placeholder="Search every card and diagram (e.g. magnesium, JADA, torsion)" autocomplete="off" spellcheck="false">
   <div id="list"></div>
 </section>
@@ -181,10 +191,13 @@
         <h3>TRIAGE · DECISION SUPPORT ONLY · CLINICIAN MUST VERIFY</h3>
         <div id="lg-using" class="alt-tag"></div>
         <div id="lg-tri-cards"></div>
-        <div class="subh">ASSESSMENT AND PLAN DRAFT (rule-based from card content, on-device, no AI)</div>
+        <div class="subh">ASSESSMENT AND PLAN DRAFT (clean clinical wording, on-device, no AI)</div>
+        <p id="lg-ap-edit-hint" class="alt-tag">Edit before copying. The matched guideline stays below as a collapsed reference and is not copied.</p>
         <p id="lg-flow-reference" class="privacy-warn" hidden>This flow has conditional branches. The draft reproduces its source reference, not simultaneous orders. Select the relevant actions and enter the short Plan manually.</p>
-        <textarea id="lg-ap" rows="14" readonly spellcheck="false" autocomplete="off"></textarea>
+        <textarea id="lg-ap" rows="14" spellcheck="false" autocomplete="off"></textarea>
         <div class="btns"><button id="lg-ap-insert" data-act="ap-insert" class="primary" type="button">Insert A&amp;P + codes into entry ↓</button><button id="lg-ap-copy" data-act="ap-copy" type="button">Copy A&amp;P to clipboard</button></div>
+        <div class="ap-clean-btns"><button type="button" id="lg-ap-note">Use in note</button><button type="button" data-notes-launch>Note templates</button></div>
+        <details class="ap-ref" id="lg-ap-ref" hidden><summary id="lg-ap-ref-sum">Reference</summary><div id="lg-ap-ref-body"></div></details>
         <div id="lg-ap-fallback" hidden><p class="privacy-warn">Copy not available here. Press and hold the text below, then Select All and Copy.</p><textarea id="lg-ap-sel" rows="8" spellcheck="false"></textarea></div>
         <p class="alt-tag">Insert fills Diagnosis / ICD / CPT / Disposition (saved) and places the A&amp;P text in the entry's A&amp;P box (on screen only, cleared on save, never stored). A short Plan excerpt is saved in the log; review it before saving. Ellipses mark omitted text.</p>
       </div>
@@ -266,10 +279,13 @@
 <script src="js/sites-config.js"></script>
 <script src="js/site.js"></script>
 <script src="js/privacy-guard.js"></script>
+<script src="js/ap-clinical.js"></script>
 <script src="js/shiftlog.js"></script>
 <script src="js/flow-cues.js"></script>
 <script src="super-coder-data.js"></script>
 <script src="super-coder.js"></script>
+<script src="js/note-templates.js"></script>
+<script src="js/notes-ui.js"></script>
 <script src="js/app.js"></script>
 <script src="js/ask.js"></script>
 </body>

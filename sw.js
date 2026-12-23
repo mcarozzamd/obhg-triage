@@ -1,3 +1,4 @@
+// v76 TEST BUILD (23 Dec 2026, test site only): clean clinical A&P (js/ap-clinical.js) in Patient log + Clinician; 28 note templates with on-screen fill-in and A&P merge (js/note-templates.js, js/notes-ui.js, css/notes.css); Unit board A&P / Note button. PROVISIONAL clinical wording awaiting clinical review.
 // v75 prototype (21 Dec 2026, staged locally, not pushed): Scan / Import Board on the Unit board (js/board-import.js + css/board-import.css): paste board text (iPhone Live Text) or a photo, on-device only; names -> initials and identifiers stripped before a mandatory Review & Confirm step; Merge or Replace. SW cache v75-2026-12-21-board-scan. No clinical content changed; js/content.js untouched.
 // v74 (19 Dec 2026): Handoff Print / PDF fix for iPhone Safari, Home Screen PWA and in-app WebViews (pure-JS portrait PDF + native iOS Share Sheet / download fallback; @media print overflow & beforeprint guard fixes). No clinical content changed; js/content.js untouched.
 // v67 (17 Dec 2026): Unit board entry fixes (mechanics only). Patient log "To board" (and the start page Unit board tile) keep the board in use (?unit=large opens the Large unit). Dictation: initials are taken first (initials "CS" are no longer read as cesarean); spoken numbers, spelled initials, spoken room words (LD seven, labor 7, Antepartum 12, Postpartum 22), trailing GBS+/GBS-, pitocin, bare age, C-section, cook balloon and common OB mishears are read; Indication, Magnesium, PPD/POD and Status are filled instead of Notes; the confirm preview shows each field and highlights every auto-correction; the privacy scrub still runs on all free text; the box no longer forces capitals. AP/PP add form: AP/PP chips, and the chosen mode is kept when a GA is entered (Postpartum no longer flips to Antepartum). "+ Add patient" from the Occupied view. "Don't ask again this shift" on the Add to patient log question. Text only: no audio, no new network calls. No clinical content changed.
@@ -32,7 +33,7 @@ const PREFIX = 'obhg-triage-';
 // v63 (11 Dec 2026): Super Coder section (women's health CPT + ICD-10-CM quick reference with the Jan 2027 maternity CPT changes; static offline data, no storage, no network).
 // v62 (11 Dec 2026): Patient log -> Unit board reverse transfer made easy to reach: a To board button under each current-shift entry number, plus Add to log + Unit board on the new-entry form. The placement sheet lists every room as empty or occupied (occupied rooms cannot be picked), warns when the logged room is taken, asks before adding with no room, and notes when the same initials are already unassigned. No clinical content changed.
 // v72 (19 Dec 2026): Clinician Hub (hub.html) with Corporate & Division calendars, curated Ob Exchange Quick Links and Who to Call, driven by js/org-config.js; one-line brand switch (activeBrand) and ?brand=obhg preview for the OBHG rebrand. hub.html is cached under its own navigation key. No clinical content changed; js/content.js untouched.
-const CACHE = PREFIX + 'v75-2026-12-21-board-scan';
+const CACHE = PREFIX + 'v76-test-2026-12-23-notes-ap';
 const ASSETS = [
   './',
   './index.html',
@@ -47,6 +48,7 @@ const ASSETS = [
   './js/sites-config.js',
   './js/site.js',
   './js/privacy-guard.js',
+  './js/ap-clinical.js',
   './js/shiftlog.js',
   './js/app.js',
   './js/flow-cues.js',
@@ -65,6 +67,9 @@ const ASSETS = [
   './js/handoff.js',
   './css/handoff.css',
   './js/board-import.js',
+  './js/note-templates.js',
+  './js/notes-ui.js',
+  './css/notes.css',
   './css/board-import.css',
   './nurse.html',
   './resident.html',
