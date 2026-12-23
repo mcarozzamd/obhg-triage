@@ -12,6 +12,17 @@
   let ctx = null;          // non-identifying clinical context (Unit board), memory only
   let sheet = null, current = null, filter = '', cat = '';
 
+  // Non-identifying clinical context keys accepted from the Unit board, Patient log and Clinician (in memory only).
+  const CTX_KEYS = ['source', 'age', 'gp', 'ga', 'indication', 'status', 'notes', 'mode', 'ppd', 'next_step', 'hpi', 'diagnosis', 'disposition', 'plan',
+    'exam', 'oxytocin', 'misoprostol', 'cook', 'epidural', 'epidural_time', 'nitrous', 'gbs', 'abx', 'delivery_route', 'delivery_time',
+    'ebl', 'pph', 'rh', 'rhig', 'rubella', 'bp_plan', 'vte', 'infant', 'discharge_plan', 'magnesium', 'steroids', 'surveillance', 'issues', 'labs', 'unit_status'];
+  function cleanCtx(c) {
+    if (!c || typeof c !== 'object') return null;
+    const out = {};
+    for (const k of CTX_KEYS) { const v = c[k]; if (v == null) continue; const t = scrub(String(v)).replace(/\s+/g, ' ').trim(); if (t) out[k] = t; }
+    return Object.keys(out).some(k => k !== 'source') ? out : null;
+  }
+
   // Privacy guard plus titled names ("Dr. Smith"), which the shared guard does not target.
   function scrub(v) {
     v = String(v == null ? '' : v); if (PG && v) { try { v = PG.scrub(v).text; } catch (_) {} }
@@ -51,16 +62,18 @@
   function ctxLine() {
     if (!ctx) return '';
     const bits = [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && 'GA ' + ctx.ga, ctx.ppd && 'PPD/POD ' + ctx.ppd, ctx.indication, ctx.status].filter(Boolean);
-    return bits.length ? '<p class="notes-ctx">From the Unit board (not saved): ' + esc(bits.join(' · ')) + '</p>' : '';
+    const src = ctx.source === 'log' ? 'Patient log' : ctx.source === 'clinician' ? 'Clinician' : 'Unit board';
+    const extra = ctxFieldsSummary();
+    return bits.length || extra.length ? '<p class="notes-ctx">From the ' + src + ' (not saved): ' + esc(bits.concat(extra).join(' · ')) + '</p>' : '';
   }
   // Build a clean A&P from the Unit board context (non-identifying fields only), in memory.
   function draftFromCtx() {
     if (!ctx || !AP || !self.TriageEngine || !self.CONTENT) return;
     const pp = /postpartum/i.test(ctx.mode || '') || !!ctx.ppd;
-    const q = [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && !pp ? 'at ' + ctx.ga : '', pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', ctx.indication, ctx.status, ctx.notes].filter(Boolean).join(', ');
+    const q = [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && !pp ? 'at ' + ctx.ga : '', pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).join(', ');
     if (!q.trim()) return;
     let r; try { r = self.TriageEngine.triage(scrub(q), self.CONTENT, self.CODE_TABLES, self.CODE_VALIDATION); } catch (_) { r = {}; }
-    const ap = AP.build(r, { age: ctx.age, gp: ctx.gp, ga: ctx.ga, hpi: [ctx.indication, ctx.status, ctx.notes].filter(Boolean).join(', ') }, null, self.CONTENT);
+    const ap = AP.build(r, { age: ctx.age, gp: ctx.gp, ga: ctx.ga, hpi: [ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).join(', ') }, null, self.CONTENT);
     drafted = { text: ap.text, referenceTitle: ap.referenceTitle, referenceHtml: ap.reference && ap.reference.html ? ap.reference.html : '' };
   }
   function showList() {
@@ -89,11 +102,65 @@
 
   // ---------- template editor ----------
   function key(ti, si) { return ti + ':' + si; }
-  function prefillFor(label) {
+  // Summary of extra populated context fields (for the context line).
+  const CTX_LABELS = { exam: 'exam', oxytocin: 'oxytocin', epidural: 'epidural', gbs: 'GBS', delivery_route: 'delivery', ebl: 'EBL', rh: 'Rh', rubella: 'rubella', vte: 'VTE', issues: 'issues/meds', labs: 'labs', hpi: 'HPI', bp_plan: 'BP plan' };
+  function ctxFieldsSummary() {
+    if (!ctx) return [];
+    return Object.keys(CTX_LABELS).filter(k => ctx[k]).map(k => CTX_LABELS[k] + ' ' + ctx[k]);
+  }
+  function gpText(v) { v = blank(v); const m = v.match(/^(\d{1,2})\s*\/\s*(\d{1,2})$/); return m ? 'G' + m[1] + 'P' + m[2] : v; }
+  const blank = v => (v == null ? '' : String(v).trim());
+  function gbsText(v) { v = blank(v).replace(/^GBS\s*/i, ''); if (!v) return ''; if (/^(pos|\+|positive)$/i.test(v)) return 'positive'; if (/^(neg|−|-|negative)$/i.test(v)) return 'negative'; if (/^unknown$/i.test(v)) return 'unknown'; return v; }
+  function rhText(v) { v = blank(v); if (!v) return ''; if (/^(pos|\+|positive|rh\+|rh positive)$/i.test(v)) return 'Rh positive'; if (/^(neg|−|-|negative|rh−|rh-|rh negative)$/i.test(v)) return 'Rh negative'; return v; }
+  function ynText(v) { v = blank(v); return /^yes$/i.test(v) ? 'yes' : /^no$/i.test(v) ? 'no' : v; }
+  function routeText(v) { v = blank(v); if (/^(svd|nsvd|vaginal|spontaneous vaginal)/i.test(v)) return 'vaginal delivery'; if (/^(cs|c\/s|cesarean|c-section|ltcs|rcs|pcs)/i.test(v)) return 'cesarean delivery'; if (/^(vbac)/i.test(v)) return 'VBAC'; if (/^(vacuum|kiwi|forceps|ovd|oper)/i.test(v)) return 'operative vaginal delivery'; return v; }
+  // Parse a board cervical exam "5/60/-1" or "5/60/-1, LOT" into [dilation, effacement, station, position].
+  function examParts(v) {
+    v = blank(v); if (!v) return ['', '', '', ''];
+    const m = v.match(/^\s*(\d{1,2}(?:\.\d)?)\s*(?:cm)?\s*\/\s*(\d{1,3}%?|[a-z]+)?\s*\/?\s*([+-]?\d)?\s*(.*)$/i);
+    if (!m) { const d = v.match(/^\s*(\d{1,2}(?:\.\d)?)\s*(?:cm)?\s*$/i); return d ? [d[1], '', '', ''] : [v, '', '', '']; }
+    return [m[1] || '', (m[2] || '').replace('%', ''), m[3] || '', (m[4] || '').replace(/^[,\s]+/, '')];
+  }
+  function bpFrom(text) { const m = String(text || '').match(/\b(?:BP\s*)?(\d{2,3}\/\d{2,3})\b/i); return m ? m[1] : ''; }
+  // Map populated context to one template blank: returns '' when nothing was entered (blank stays blank).
+  // label: field label; si: 0-based index among the fill-in segments of that line; seg: {pick|blank}; t: template.
+  function prefillSeg(label, si, seg, t) {
     if (!ctx) return '';
-    if (/^Patient$/.test(label)) return [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && 'at ' + ctx.ga].filter(Boolean).join(' ');
-    if (/^Indication$/.test(label) && ctx.indication) return ctx.indication;
-    return '';
+    const c = ctx, cat = t.cat, pp = /postpartum/i.test(c.mode || '') || !!c.ppd;
+    const complaint = blank(c.indication) || blank(c.diagnosis) || blank(c.hpi);
+    const hpiText = [c.hpi, c.indication && c.indication !== c.hpi ? c.indication : '', c.status, c.issues, c.notes].map(blank).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join('; ');
+    const pickHas = o => seg.pick && seg.pick.some(x => x.toLowerCase() === o.toLowerCase());
+    let v = '';
+    if (label === 'Patient') v = si === 0 ? (c.age ? c.age.replace(/\s*(yo|y\/o)\s*$/i, '') : '') : si === 1 ? gpText(c.gp) : si === 2 ? blank(c.ga) : '';
+    else if (label === 'Reason for admission') v = si === 0 ? complaint : '';
+    else if (label === 'Chief complaint') v = complaint;
+    else if (label === 'History of present illness') v = hpiText;
+    else if (label === 'Indication') v = seg.pick ? '' : blank(c.indication);
+    else if (label === 'Cervical exam') { const e = examParts(c.exam); v = cat === 'hp' ? (e[si] || '') : si === 0 ? e[0] : si === 1 ? e[1] : si === 2 ? e[2] : si === 3 ? e[3] : ''; }
+    else if (label === 'Oxytocin') { const o = blank(c.oxytocin); v = seg.pick ? (/^(none|no|off|0)$/i.test(o) && pickHas('none') ? 'none' : o) : ''; }
+    else if (label === 'Prenatal care') { if (si === 7) v = gbsText(c.gbs); else if (si === 1 && c.rh) v = rhText(c.rh); else if (si === 3 && c.rubella) v = blank(c.rubella); }
+    else if (label === 'Vitals') { if (si === 0) v = bpFrom([c.hpi, c.notes, c.issues, c.status, c.indication].filter(Boolean).join(' ; ')); }
+    else if (label === 'Anesthesia') { if (seg.pick && /^yes$/i.test(blank(c.epidural)) && pickHas('epidural')) v = 'epidural'; }
+    else if (label === 'Postpartum day') { if (si === 0) v = blank(c.ppd); else if (si === 1 && c.delivery_route) v = ''; }
+    else if (label === 'Days postpartum') { if (si === 0) v = blank(c.ppd); else if (si === 1 && seg.pick && c.delivery_route) { const r = routeText(c.delivery_route); v = r === 'vaginal delivery' ? 'vaginal' : r === 'cesarean delivery' ? 'cesarean' : ''; } }
+    else if (label === 'VTE prophylaxis') v = blank(c.vte);
+    else if (label === 'Rh status / RhIG') v = [c.rh ? rhText(c.rh) : '', c.rhig ? 'RhIG ' + ynText(c.rhig) : ''].filter(Boolean).join('; ');
+    else if (label === 'RhIG') v = c.rhig ? ynText(c.rhig) : '';
+    else if (label === 'Rubella immunity / MMR') { if (si === 0) v = blank(c.rubella); }
+    else if (label === 'Anticipated discharge') v = blank(c.discharge_plan);
+    else if (label === 'Labs') { if (si === 0 && c.labs && cat === 'progress') v = ''; }
+    else if (label === 'Gestational age') { if (si === 0) v = blank(c.ga); }
+    else if (label === 'QBL' || label === 'Estimated blood loss' || label === 'Preprocedure QBL (cumulative)' || label === 'QBL at placement') { if (si === 0 && c.ebl) v = String(c.ebl).replace(/\s*mL\s*$/i, ''); }
+    else if (label === 'Pre-delivery diagnosis' || label === 'Preoperative diagnosis') v = blank(c.indication) || blank(c.diagnosis);
+    else if (label === 'Fetal heart rate / monitoring' || label === 'Fetal heart rate / resuscitation') v = blank(c.surveillance) && si === 0 ? blank(c.surveillance) : '';
+    else if (label === 'Prior cesarean(s)') { if (si === 0 && /\b(\d)\s*(?:prior\s*)?(?:c\/s|cs|cesareans?)\b/i.test(blank(c.indication) + ' ' + blank(c.notes))) v = ''; }
+    if (v && seg.pick && !pickHas(v) && !(label === 'Oxytocin' && seg.pick.some(o => o === ''))) v = '';
+    return v;
+  }
+  function inlineSeed() {
+    if (!ctx || drafted) return '';
+    const pp = /postpartum/i.test(ctx.mode || '') || !!ctx.ppd;
+    return [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && !pp ? 'at ' + ctx.ga : '', pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
   }
   function showTemplate(id) {
     const t = NT.byId(id); if (!t) return;
@@ -109,20 +176,20 @@
       if (it.t === 'ap') {
         h += '<div class="notes-ap"><div class="notes-ap-btns"><button type="button" class="primary" data-notes-merge>Add / merge A&amp;P</button><button type="button" data-notes-apclear>Clear A&amp;P</button></div>' +
           '<p class="notes-draft" data-notes-draft-state hidden></p>' +
-          '<details class="notes-inline" id="notes-inline"><summary>Or draft an A&amp;P here</summary><textarea id="notes-hpi" rows="2" placeholder="Short HPI, no identifiers (e.g. 32 yo G2P1 at 36w2d, BP 165/115, headache)" autocomplete="off" spellcheck="false"></textarea><div class="notes-chips">' +
+          '<details class="notes-inline" id="notes-inline"><summary>Or draft an A&amp;P here</summary><textarea id="notes-hpi" rows="2" placeholder="Short HPI, no identifiers (e.g. 32 yo G2P1 at 36w2d, BP 165/115, headache)" autocomplete="off" spellcheck="false">' + esc(inlineSeed()) + '</textarea><div class="notes-chips">' +
           TOPIC_CHIPS.map(c => '<button type="button" data-notes-chip="' + esc(c[1]) + '">' + esc(c[0]) + '</button>').join('') + '</div><button type="button" data-notes-build>Draft A&amp;P</button></details>' +
           '<label class="notes-lab">Assessment &amp; plan for this note<textarea data-notes-ap rows="8" spellcheck="false" autocomplete="off" placeholder="Tap Add / merge A&amp;P, draft one here, or type.">' + esc(vals.ap || '') + '</textarea></label>' +
           (drafted && drafted.referenceHtml ? '<details class="notes-ref"><summary>Reference: ' + esc(drafted.referenceTitle) + '</summary><div class="notes-ref-body">' + drafted.referenceHtml + '</div></details>' : '') + '</div>';
         return;
       }
       let si = 0; const parts = [];
-      const pf = prefillFor(it.label);
       it.segs.forEach(sg => {
         if (sg.s != null) { if (sg.s.trim()) parts.push('<span class="notes-fixed">' + esc(sg.s.trim()) + '</span>'); return; }
-        const k = key(ti, si++);
+        const k = key(ti, si);
         let v = vals[k];
-        if (v == null && pf && si === 1) v = pf;
-        if (sg.pick) parts.push('<select data-notes-k="' + k + '" aria-label="' + esc(it.label) + '"><option value="">—</option>' + sg.pick.map(o => '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select>');
+        if (v == null) v = prefillSeg(it.label, si, sg, t);
+        si++;
+        if (sg.pick) parts.push('<select data-notes-k="' + k + '" aria-label="' + esc(it.label) + '"><option value="">—</option>' + sg.pick.map(o => '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + (v && !sg.pick.includes(v) ? '<option selected>' + esc(v) + '</option>' : '') + '</select>');
         else parts.push('<input type="text" data-notes-k="' + k + '" value="' + esc(v || '') + '" placeholder="' + esc(sg.hint || '') + '" autocomplete="off" spellcheck="false" aria-label="' + esc(it.label) + '">');
       });
       const multi = it.segs.some(sg => sg.blank) && it.label.length > 40;
@@ -149,11 +216,11 @@
       if (it.t === 'ap') { const ap = (vals.ap || '').replace(/^\s*ASSESSMENT AND PLAN\s*\n+/i, '').trim(); out.push(ap || 'ASSESSMENT\n[ ]\n\nPLAN\n- [Plan: ___]'); return; }
       let si = 0; let s = it.label + ':';
       if (it.segs.length && !(it.segs[0].s != null && /^\s/.test(it.segs[0].s))) s += ' ';
-      const pf = prefillFor(it.label);
       it.segs.forEach(sg => {
         if (sg.s != null) { s += sg.s; return; }
-        const k = key(ti, si++);
-        let v = vals[k]; if (v == null && pf && si === 1) v = pf;
+        const k = key(ti, si);
+        let v = vals[k]; if (v == null) v = prefillSeg(it.label, si, sg, t);
+        si++;
         s += v ? v : (sg.pick ? '[' + sg.pick.join(' / ') + ']' : '[' + (sg.hint || ' ') + ']');
       });
       out.push(s);
@@ -224,8 +291,9 @@
   window.addEventListener('pagehide', () => { drafted = null; close(); });
 
   self.NotesUI = {
-    openList: (context) => { ctx = context || null; filter = ''; if (ctx) draftFromCtx(); showList(); },
-    openTemplate: (id, context) => { ctx = context || null; showTemplate(id); },
+    openList: (context) => { ctx = cleanCtx(context); filter = ''; if (ctx) draftFromCtx(); showList(); },
+    openTemplate: (id, context) => { ctx = cleanCtx(context); showTemplate(id); },
+    _ctx: () => ctx,
     setDraft, getDraft: () => drafted, close,
     _compose: id => compose(NT.byId(id)), _store: store
   };

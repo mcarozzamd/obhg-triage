@@ -1219,7 +1219,7 @@ function renderCard(room, p, now, forceOpen) {
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
   body += roomMovesHtml(p);
-  body += `<div class="card-actions"><button type="button" class="move-room" data-move-room="${esc(room)}" aria-label="Move ${esc(p.initials || "")} from room ${esc(label)} to another room">Move room</button><button type="button" class="ap-note-btn" data-ap-note-room="${esc(room)}">A&amp;P / Note</button><button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
+  body += `<div class="card-actions"><button type="button" class="move-room" data-move-room="${esc(room)}" aria-label="Move ${esc(p.initials || "")} from room ${esc(label)} to another room">Move room</button><button type="button" class="ap-note-btn" data-ap-note-room="${esc(room)}">A&amp;P / Note</button>${addToLogBtnHtml(room, p)}<button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
   const cls = ["card", mode, due ? "due" : "", stale && !due ? "stale" : "", open ? "open" : ""].filter(Boolean).join(" ");
   return `<article class="${cls}" data-room="${esc(room)}">
     <div class="card-bar"></div>
@@ -1368,7 +1368,7 @@ function render() {
             </div>
             <div class="card-body">${p.next_step ? `<div class="field">${esc(p.next_step)}</div>` : ""}
               ${gaps.length ? `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>` : ""}
-              <div class="card-actions"><button type="button" class="ap-note-btn" data-ap-note-un="${i}">A&amp;P / Note</button><button type="button" class="discharge" data-discharge-un="${i}" aria-label="Discharge ${esc(p.initials || "")} (no room)">Discharge</button></div></div>
+              <div class="card-actions"><button type="button" class="ap-note-btn" data-ap-note-un="${i}">A&amp;P / Note</button>${addToLogBtnHtml("", p, i)}<button type="button" class="discharge" data-discharge-un="${i}" aria-label="Discharge ${esc(p.initials || "")} (no room)">Discharge</button></div></div>
           </article>`;
         }).join("") + `</div>`;
     } else unW.innerHTML = "";
@@ -1460,8 +1460,7 @@ function bindDynamic(root) {
       ev.preventDefault(); ev.stopPropagation();
       // Test build 23 Dec 2026: pass only non-identifying clinical fields, in memory, to the A&P / note composer. Never initials or room.
       const p = btn.hasAttribute("data-ap-note-un") ? (state.unassigned || [])[Number(btn.dataset.apNoteUn)] : patientAt(btn.dataset.apNoteRoom); if (!p || !window.NotesUI) return;
-      const fv = k => { try { const x = fget(p, k); return x && x.value ? String(x.value) : ""; } catch (_) { return ""; } };
-      window.NotesUI.openList({ age: p.age || "", gp: p.gp || "", ga: p.ga || "", indication: p.indication || "", status: p.status || "", notes: p.notes || "", mode: p.mode || "", ppd: fv("ppd_pod") || fv("ppd") || "" });
+      window.NotesUI.openList(notesContextFor(p));
     });
   });
   root.querySelectorAll("button.discharge").forEach(btn => {
@@ -2993,6 +2992,66 @@ function commitBoardToLog(room) {
   } catch (e) { return { ok: false, err: (e && e.message) || "Could not update the log." }; }
 }
 
+
+/* Test build 23 Dec 2026 (Mike): full in-memory note pre-fill from the board. Non-identifying clinical fields only; never initials, room, names, MRN or DOB. */
+function notesContextFor(p) {
+  const fv = k => { try { const x = fget(p, k); return x && x.value ? String(x.value).trim() : ""; } catch (_) { return ""; } };
+  const ctx = { source: "board" };
+  const put = (k, v) => { v = String(v == null ? "" : v).trim(); if (v) ctx[k] = v; };
+  put("age", p.age); put("gp", p.gp); put("ga", p.ga); put("indication", p.indication); put("status", p.status);
+  put("notes", p.notes); put("mode", p.mode); put("next_step", p.next_step);
+  put("ppd", fv("ppd_pod") || fv("ppd"));
+  for (const k of ["exam", "oxytocin", "misoprostol", "epidural_time", "abx", "delivery_time", "ebl", "bp_plan", "vte", "infant", "discharge_plan", "steroids", "surveillance", "issues", "labs"]) put(k, fv(k));
+  for (const k of ["epidural", "nitrous", "pph", "rhig", "magnesium", "cook"]) { const v = fv(k); if (v) put(k, optionLabel(k, v)); }
+  if (fv("gbs")) put("gbs", optionLabel("gbs", fv("gbs")));
+  if (fv("rh")) put("rh", optionLabel("rh", fv("rh")));
+  if (fv("rubella")) put("rubella", optionLabel("rubella", fv("rubella")));
+  if (fv("delivery_route")) put("delivery_route", fv("delivery_route"));
+  if (fv("unit_status")) put("unit_status", optionLabel("unit_status", fv("unit_status")));
+  return ctx;
+}
+
+/* Test build 23 Dec 2026 (Mike): add an existing board patient to the Patient log later (e.g. care taken over after initially declining). */
+function logMatchForBoard(room, p) {
+  try {
+    const SL = self.ShiftLog; if (!SL || !SL.Store) return null;
+    const sh = SL.Store().current(); if (!sh) return null;
+    const init = String(p.initials || "").trim().toUpperCase(); if (!init) return null;
+    if (room) { const sk = splitKey(room), u = unitOfKey(room); return SL.findBoardLogMatch(sh.entries, sk.room, p.initials, u && u.code); }
+    return (sh.entries || []).find(e => !e.voided && String(e.initials || "").toUpperCase() === init && !String(e.clinic || "").trim()) || null;
+  } catch (e) { return null; }
+}
+function addToLogBtnHtml(room, p, unIdx) {
+  if (!self.ShiftLog || !String(p.initials || "").trim()) return "";
+  const logged = !!logMatchForBoard(room, p);
+  const who = esc(p.initials || "");
+  if (logged) return '<button type="button" class="add-to-log in-log" disabled aria-label="' + who + ' is already in today\'s patient log">✓ In Log</button>';
+  return room ? '<button type="button" class="add-to-log" data-add-log-room="' + esc(room) + '" aria-label="Add ' + who + ' to the patient log">Add to Log</button>'
+    : '<button type="button" class="add-to-log" data-add-log-un="' + Number(unIdx) + '" aria-label="Add ' + who + ' to the patient log">Add to Log</button>';
+}
+function addBoardPatientToLog(room, unIdx) {
+  const SL = self.ShiftLog;
+  try {
+    const p = room ? patientAt(room) : (state.unassigned || [])[Number(unIdx)];
+    if (!SL || !p) { showToast("That patient is no longer on the board."); return; }
+    if (logMatchForBoard(room, p)) { showToast(String(p.initials || "").toUpperCase() + " is already in today's patient log."); render(); return; }
+    const info = room ? boardLogInfo(room, p) : Object.assign(boardLogInfo("", p), { room: "", unitCode: "" });
+    const next = SL.fromBoardPatient(info);
+    const v = SL.validateEntry(next);
+    if (v.length) { showToast("Not added to the log: " + v.join(" ")); return; }
+    SL.Store().add(next);
+    render();
+    showToast("Added " + String(p.initials || "").toUpperCase() + " to today's patient log.");
+  } catch (e) { showToast((e && e.message) || "Could not add to the log."); }
+}
+function wireAddToLogButtons() {
+  document.querySelectorAll("button.add-to-log[data-add-log-room], button.add-to-log[data-add-log-un]").forEach(btn => {
+    btn.addEventListener("click", ev => {
+      ev.preventDefault(); ev.stopPropagation();
+      addBoardPatientToLog(btn.dataset.addLogRoom || "", btn.dataset.addLogUn);
+    });
+  });
+}
 function updateBanner() {
   const b = document.getElementById("exampleBanner");
   if (!b) return;
@@ -3003,6 +3062,7 @@ const _render = render;
 render = function() {
   updateBanner();
   _render();
+  wireAddToLogButtons();
 };
 
 async function init() {

@@ -137,7 +137,7 @@ test('wiring: scripts and styles loaded on index and board; SW precaches them; b
   assert.match(ix, /id="clin-ap-box"/); assert.match(ix, /id="clin-ap-note"/); assert.match(ix, /id="lg-ap-note"/);
   assert.match(ix, /data-notes-launch>Note templates/);
   const lb = rd('js/ld-board.js');
-  const call = /window\.NotesUI\.openList\(\{([^}]*)\}\)/.exec(lb);
+  const call = /window\.NotesUI\.openList\((\{[^}]*\}|notesContextFor\(p\))\)/.exec(lb);
   assert.ok(call, 'board opens composer'); assert.doesNotMatch(call[1], /initials|room/i);
   assert.match(bd, /data-notes-launch>Note templates/);
 });

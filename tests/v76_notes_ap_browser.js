@@ -39,7 +39,7 @@ const BAD = /\b(ANT|LND|PP|SYS|GYN|GYNB|FD)-[A-Z0-9]+\b|from card|from flow|Most
   await p.click('[data-notes-open="NT-HP-PEC"]');
   await p.waitForSelector('#notes-preview');
   let prev = await p.locator('#notes-preview').innerText();
-  ok(/ADMISSION H&P — PREECLAMPSIA/.test(prev) && /Chief complaint: \[ \]/.test(prev), 'preeclampsia H&P opens blank');
+  ok(/ADMISSION H&P — PREECLAMPSIA/.test(prev) && /Fetal movement: \[present \/ decreased \/ absent\]/.test(prev) && /Cervical exam: dilation \[ \] cm/.test(prev), 'preeclampsia H&P opens with unentered fields blank (Clinician context pre-fills only entered fields)');
   const sels = await p.$$eval('#notes-sheet select', els => els.map(e => e.value));
   ok(sels.length > 0 && sels.every(v => v === ''), 'all pick-lists start unselected');
   await p.screenshot({ path: SHOTS + '/04-hp-preeclampsia-blank.png' });

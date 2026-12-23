@@ -572,11 +572,33 @@
     if (ok) return done(true);
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false);
   }
+  // Test build 23 Dec 2026 (Mike): non-identifying clinical fields from the active Patient log entry / Clinician HPI, in memory, for note pre-fill. Never initials.
+  function notesFacts(text) {
+    try { const r = E.triage(text, C, CODE_TABLES, CODE_VALIDATION); return r && r.facts || {}; } catch (_) { return {}; }
+  }
+  function logNotesCtx() {
+    const fl = fieldsNow();
+    const summary = $('lg-hpi') ? $('lg-hpi').value.trim() : '';
+    const hpi = fl.hpi || summary;
+    const f = notesFacts([hpi, $('lg-diagnosis') ? $('lg-diagnosis').value : ''].filter(Boolean).join(' ; '));
+    const dx = $('lg-diagnosis') ? $('lg-diagnosis').value.trim() : '';
+    const plan = $('lg-plan') ? $('lg-plan').value.trim() : '';
+    return { source: 'log', age: fl.age || '', gp: fl.gp || '', ga: fl.ga || '', hpi: hpi, diagnosis: dx, disposition: fl.disposition || '', plan: plan,
+      mode: f.postpartum ? 'postpartum' : '', ppd: f.postpartum && f.ppText ? f.ppText : '', ebl: f.qbl != null ? String(f.qbl) : '' };
+  }
+  function clinNotesCtx() {
+    const text = $('hpi') ? $('hpi').value.trim() : '';
+    if (!text) return null;
+    let ps = {}; try { ps = SL.parseSummary(text, E) || {}; } catch (_) { ps = {}; }
+    const f = notesFacts(text);
+    return { source: 'clinician', age: ps.age || (f.age != null ? String(f.age) : ''), gp: ps.gp || (f.G != null ? 'G' + f.G + 'P' + (f.P == null ? 0 : f.P) : ''), ga: ps.ga || (f.gaWeeks != null ? f.gaWeeks + 'w' + (f.gaDays || 0) + 'd' : ''),
+      hpi: ps.hpi || text, mode: f.postpartum ? 'postpartum' : '', ppd: f.postpartum && f.ppText ? f.ppText : '', ebl: f.qbl != null ? String(f.qbl) : '' };
+  }
   document.addEventListener('click', ev => {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.id === 'clin-ap-copy') { copyPlain($('clin-ap').value, $('clin-ap-status')); return; }
-    if (b.id === 'clin-ap-note' && self.NotesUI) { self.NotesUI.setDraft({ text: $('clin-ap').value, referenceTitle: clinClean && clinClean.referenceTitle, referenceHtml: clinClean && refHtml(clinClean) }); self.NotesUI.openList(null); return; }
-    if (b.id === 'lg-ap-note' && self.NotesUI) { self.NotesUI.setDraft({ text: $('lg-ap').value, referenceTitle: lastClean && lastClean.referenceTitle, referenceHtml: lastClean && refHtml(lastClean) }); self.NotesUI.openList(null); return; }
+    if (b.id === 'clin-ap-note' && self.NotesUI) { self.NotesUI.setDraft({ text: $('clin-ap').value, referenceTitle: clinClean && clinClean.referenceTitle, referenceHtml: clinClean && refHtml(clinClean) }); self.NotesUI.openList(clinNotesCtx()); return; }
+    if (b.id === 'lg-ap-note' && self.NotesUI) { self.NotesUI.setDraft({ text: $('lg-ap').value, referenceTitle: lastClean && lastClean.referenceTitle, referenceHtml: lastClean && refHtml(lastClean) }); self.NotesUI.openList(logNotesCtx()); return; }
   });
   document.addEventListener('input', ev => {
     if (ev.target && ev.target.id === 'lg-ap' && self.NotesUI) self.NotesUI.setDraft({ text: $('lg-ap').value, referenceTitle: lastClean && lastClean.referenceTitle, referenceHtml: lastClean && refHtml(lastClean) });
