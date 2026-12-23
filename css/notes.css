@@ -42,3 +42,13 @@
 .notes-sample-sub{font-size:.85rem;color:#4a5b6a;margin:4px 0 6px}
 .notes-sample-item{border-left:4px solid #b5533c}
 .notes-sample-text{width:100%;box-sizing:border-box;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.start-secondary{text-align:center;margin:10px 0 2px;font-size:.85rem}
+.start-secondary .start-nurse-link{color:#5b6b7a;text-decoration:underline;padding:6px 10px;display:inline-block}
+.start-notes .st-ico{stroke:#0B3D5C}
+.notes-add{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 4px;padding:8px;border:1px dashed #b8c6d1;border-radius:10px}
+.notes-add-lab{font-size:.85rem;color:#4a5b6a}
+.notes-add button{min-height:40px}
+.notes-added{opacity:.75}
+.notes-add-form{display:flex;flex-wrap:wrap;gap:6px;align-items:center;width:100%}
+.notes-add-form[hidden]{display:none}
+.notes-add-form input{width:6em;min-height:38px}

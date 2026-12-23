@@ -11,6 +11,13 @@ const SL = require(path.join(root, 'js/shiftlog.js'));
 const AP = require(path.join(root, 'js/ap-clinical.js'));
 const NT = require(path.join(root, 'js/note-templates.js'));
 const C = global.CONTENT;
+
+// 23 Dec 2026: + Unit Board / + Patient Log may touch the existing board (IndexedDB) and log stores, only on an explicit tap.
+function notesUiOutsideAddHelpers(s) {
+  const a = s.indexOf('  // ---------- add a note built in the composer');
+  const b = s.indexOf('  function onClick(ev) {', a);
+  return a < 0 || b < 0 ? s : s.slice(0, a) + s.slice(b);
+}
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 const BAD = /\b(ANT|LND|PP|SYS|GYN|GYNB|FD)-[A-Z0-9]+\b|\bRT-[A-Z0-9]|\bNT-[A-Z]|from card|from flow|Most consistent with|Also consider|Write the diagnosis|Bottom line|pearl|☐|\bCODES\b|Generated on-device/i;
@@ -144,7 +151,7 @@ test('wiring: scripts and styles loaded on index and board; SW precaches them; b
 
 test('privacy: composer and A&P modules never write storage, cookies, or URL; cleared on pagehide', () => {
   for (const f of ['js/notes-ui.js', 'js/note-templates.js', 'js/ap-clinical.js']) {
-    const s = rd(f);
+    const s = f === 'js/notes-ui.js' ? notesUiOutsideAddHelpers(rd(f)) : rd(f);
     assert.doesNotMatch(s, /localStorage\s*\.|sessionStorage\s*\.|indexedDB\s*\.|document\.cookie\s*=|history\.(push|replace)State|location\.(hash|search)\s*=|fetch\(|XMLHttpRequest/, f);
   }
   assert.match(rd('js/notes-ui.js'), /pagehide/);

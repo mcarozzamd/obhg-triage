@@ -3065,6 +3065,22 @@ render = function() {
   wireAddToLogButtons();
 };
 
+/* Test build 23 Dec 2026: add a patient from a note built in the Note generator as unassigned (explicit tap only). */
+window.LDBoardAPI = {
+  addUnassigned(p) {
+    const init = String(p && p.initials || "").trim().toUpperCase();
+    if (!init) return { error: "initials" };
+    const all = Object.values(state.patients || {}).concat(state.unassigned || []);
+    if (all.some(u => u && String(u.initials || "").toUpperCase() === init)) return { dup: true };
+    state.unassigned = state.unassigned || [];
+    state.unassigned.push(Object.assign({}, p, { initials: init }));
+    state.example = false;
+    saveState();
+    render();
+    return { ok: true };
+  }
+};
+
 async function init() {
   document.getElementById("shareDisclaimer").textContent = SHARE_DISCLAIMER;
   document.getElementById("shareDlgText").textContent = SHARE_DISCLAIMER;

@@ -41,10 +41,10 @@
       <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6v12a8 8 0 0 0 16 0V6M22 26v6a10 10 0 0 0 20 0v-4"/><circle cx="42" cy="24" r="4"/></svg>
       <span class="st-txt"><span class="st-name">Clinician</span><span class="st-sub"><span class="st-long">One-line HPI triage, algorithms and suggested codes</span><span class="st-short">HPI triage, algorithms &amp; codes</span></span></span>
     </button>
-    <a class="start-tile" id="start-nurse" href="nurse.html" data-last="nurse">
-      <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="8" width="32" height="34" rx="4"/><path d="M18 8V4h12v4M24 17v14M17 24h14"/></svg>
-      <span class="st-txt"><span class="st-name">Nurse</span><span class="st-sub"><span class="st-long">Nurse triage: act-now screen, complaint questions, SBAR</span><span class="st-short">Act-now, SBAR</span></span></span>
-    </a>
+    <button type="button" class="start-tile start-notes" id="start-notes" data-notes-launch>
+      <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h18l8 8v28H12z"/><path d="M30 6v8h8M18 22h14M18 28h14M18 34h9"/></svg>
+      <span class="st-txt"><span class="st-name">Notes &amp; Templates</span><span class="st-sub"><span class="st-long">Note generator: fill-in templates with A&amp;P, and 28 filled sample notes</span><span class="st-short">Note generator &amp; samples</span></span></span>
+    </button>
     <button type="button" class="start-tile" id="start-browse" data-go="browse">
       <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 10h14a4 4 0 0 1 4 4v26a3 3 0 0 0-3-3H6zM42 10H28a4 4 0 0 0-4 4v26a3 3 0 0 1 3-3h15z"/></svg>
       <span class="st-txt"><span class="st-name">Browse Guidelines</span><span class="st-sub"><span class="st-long">Search every card and algorithm</span><span class="st-short">All cards &amp; flows</span></span></span>
@@ -70,6 +70,7 @@
       <span class="st-txt"><span class="st-name">Super Coder</span><span class="st-sub"><span class="st-long">Women's health CPT and ICD-10 quick reference, with the Jan 2027 changes</span><span class="st-short">CPT &amp; ICD-10 quick reference</span></span></span>
     </button>
   </div>
+  <p class="start-secondary"><a id="start-nurse" class="start-nurse-link" href="nurse.html" data-last="nurse">Nurse mode</a></p>
   <p class="foot"><b>Decision support only · not unit policy · not the medical record · enter no PHI.</b></p>
 </section>
 

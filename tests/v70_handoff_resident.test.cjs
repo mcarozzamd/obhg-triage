@@ -10,7 +10,7 @@ const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('v70: service worker cache is v76-test-2026-12-23-notes-ap and precaches the new files', () => {
   const sw = rd('sw.js');
-  assert.match(sw, /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-samples';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-start-add';/);
   for (const a of ['./resident.html', './css/resident.css', './js/resident.js', './js/handoff.js', './css/handoff.css']) assert.ok(sw.includes("'" + a + "'"), a + ' precached');
 });
 test('v70: sw.js caches resident.html under its own navigation key (like board.html and nurse.html)', () => {

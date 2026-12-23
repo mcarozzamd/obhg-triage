@@ -106,7 +106,7 @@ ASSESSMENT AND PLAN
 34 yo G1P0 at 35w4d with preeclampsia with severe features (persistent headache, severe-range BP).
 - Confirm severe-range BP within 15 min; treat BP ≥160/110 within 30–60 min of confirmation.
 - Start magnesium sulfate for seizure prophylaxis; do not delay.
-- Give antenatal corticosteroids since delivery is planned before 37w.
+- Consider late-preterm betamethasone only if delivery is not immediate and no prior course; do not delay delivery.
 - Continuous fetal monitoring; strict intake and output.
 - Plan delivery now that mother is stabilized; route by obstetric indication.
 - Repeat severe-feature labs every 6–12 hours while on magnesium.`);
@@ -176,15 +176,14 @@ Cervical exam: pooling of clear fluid, positive nitrazine and ferning; digital e
 ASSESSMENT AND PLAN
 26 yo G1P0 at 39w5d with term prelabor rupture of membranes.
 - Admit; fetal monitoring.
-- GBS positive: start penicillin G intrapartum prophylaxis.
-- Offer induction of labor with oxytocin; discuss expectant management and time since rupture.
+- GBS positive: start penicillin G and induce now with oxytocin; expectant management not offered.
 - Limit vaginal exams; monitor for fever.`);
 
   add('NT-HP-PTL', `ADMISSION H&P — PRETERM LABOR / PPROM
 
 Date / time: Day of admission, 22:40
 Patient: 29 yo G2P1 at 31w2d
-Reason for admission: preterm labor / PPROM, PPROM
+Reason for admission: PPROM
 
 HISTORY
 Chief complaint: Fluid leakage
@@ -301,7 +300,7 @@ Labs: Hgb 10.4  Hct 31.5  Other: none
 ASSESSMENT AND PLAN
 Postpartum day 1 after repeat cesarean, recovering as expected.
 - Advance diet, encourage ambulation, multimodal pain control.
-VTE prophylaxis: SCDs until ambulating well (pharmacologic: start ≥12 h after neuraxial anesthesia or ≥4 h after epidural catheter removal, whichever is later; post-cesarean COVID-19: ≥10 days after discharge; post-cesarean symptomatic influenza: in hospital until discharge)
+VTE prophylaxis: SCDs until ambulating; no pharmacologic prophylaxis indicated (low risk); if given, start ≥12 h after neuraxial.
 Rh status / RhIG: Rh negative, newborn Rh positive, RhIG given
 Rubella immunity / MMR: nonimmune; MMR given postpartum  Tdap: given postpartum
 Depression screen result / follow-up: PHQ-9 3, negative; routine follow-up
@@ -367,7 +366,7 @@ Attending: attending obstetrician  Assistant(s): labor nurse
 Anesthesia: epidural
 
 LABOR
-Onset: induced  Indication: post-term
+Onset: induced  Indication: elective induction at 40w1d
 Rupture of membranes: artificial  Fluid: clear
 Oxytocin: yes, augmentation
 Complete dilation: 14:50  Time pushing: 3 h 30 min

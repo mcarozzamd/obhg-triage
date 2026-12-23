@@ -160,7 +160,7 @@ test('SF PP-01: TXA dose/timing, intrauterine tamponade naming, Pit+2 trigger, f
   assert.match(t, /fibrinogen/);
   for (const q of ['no PPH, fundus firm', 'postpartum no PPH fundus firm']) {
     const n = ap(q);
-    assert.match(n, /\[Assessment: ___\]/, q + '\n' + n);
+    assert.match(n, /\[Assessment: ___\]|Routine postpartum care/, q + '\n' + n); // postpartum without complication: routine postpartum A&P acceptable (room 250 fix)
     assert.doesNotMatch(n, /Anemia|^Postpartum hemorrhage\.$/m, q);
   }
   assert.match(ap('G1P1 postpartum PPH EBL 1500'), /^Postpartum hemorrhage\.$/m);

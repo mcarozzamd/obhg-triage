@@ -523,6 +523,43 @@
   }
 
   // r: engine triage result; fl: fields {age, gp, ga, hpi, summary, diagnosis, disposition, initials}
+
+  // ---------- postpartum routing (Mike's room 250 report, 23 Dec 2026) ----------
+  // Intrapartum / antepartum-only phrase sets must not drive a postpartum A&P from stale labor text ("Active labor", "GBS+").
+  const INTRAPARTUM_ONLY = /^(?:FD-)?(?:LND-\d\d|ANT-01|ANT-02|ANT-03|ANT-CSABX)$/;
+  const PP_COMPLICATION = /\b(?:pre-?eclampsia|hellp|eclampsia|seizures?|hypertens\w*|htn|hemorrhage|pph|bleeding|endometritis|sepsis|septic|fever|febrile|infection|infected|wound|cellulitis|mastitis|vte|dvt|deep vein|thrombo\w*|pulmonary embol\w*|pe|retained|rpoc|products of conception|abscess|dehiscence|hematoma|cardiomyopathy|dyspnea|chest pain|syncope|readmi\w*|uti|pyelo\w*|cystitis|anemia|transfus\w*|spinal headache|post-?dural|depression|anxiety|psychosis|suic\w*|dka)\b|\b(?:bp|blood pressure)\s*\d{2,3}\s*\/\s*\d{2,3}/i;
+  const ppComplication = text => {
+    const t = String(text || '').replace(/\b(?:no|not|without|denies|denied|negative for)\s+(?:any\s+)?(?:postpartum\s+)?(?:hemorrhage|pph|bleeding|fever|infection|complications?)\b/gi, ' ');
+    return PP_COMPLICATION.test(t);
+  };
+  const ENDOMETRITIS = /\bendometritis\b|\b(?:postpartum|puerperal)\s+(?:fever|infection)\b|\bfever\b[^.;]{0,40}\bpostpartum\b|\bpostpartum\b[^.;]{0,40}\bfever\b/i;
+  function ppMode(text) {
+    const t = String(text || '');
+    if (/\b(?:cesarean|c-?section|c\/s|ltcs|cs)\b/i.test(t) && !/\b(?:svd|nsvd|vaginal delivery|spontaneous vaginal)\b/i.test(t)) return 'cesarean delivery';
+    if (/\b(?:svd|nsvd|spontaneous vaginal|vbac)\b/i.test(t)) return 'spontaneous vaginal delivery';
+    if (/\bvaginal(?: delivery)?\b/i.test(t)) return 'vaginal delivery';
+    return '';
+  }
+  function routinePP(c) {
+    const day = c.f.ppText ? (/^\d/.test(clean(c.f.ppText)) ? 'day ' : '') + clean(c.f.ppText) : '';
+    const ppd = c.fl && c.fl.ppd ? clean(c.fl.ppd) : '';
+    const dayTxt = day ? ' ' + day : (ppd ? ' day ' + ppd.replace(/^(?:ppd|pod|day)\s*/i, '') : '');
+    const mode = ppMode(c.text);
+    const unc = /\buncomplicated\b/i.test(c.text) ? 'uncomplicated ' : '';
+    const gp = gpText(c.fl, c.f);
+    const age = clean(c.fl.age) || (c.f.age != null ? String(c.f.age) : '');
+    const who = [age && age + ' yo', gp].filter(Boolean).join(' ');
+    const assess = (who ? who + ', ' : '') + 'postpartum' + dayTxt + ' following ' + unc + (mode || 'delivery') + '.';
+    const cs = mode === 'cesarean delivery';
+    const plan = [
+      'Routine postpartum monitoring of vital signs, fundal tone, and lochia' + (cs ? ', and incision' : '') + '.',
+      'Multimodal pain control; encourage ambulation and monitor voiding.',
+      'Lactation support and contraception counseling.',
+      'Assess discharge readiness; review postpartum warning signs; arrange postpartum follow-up.'
+    ];
+    return { assess: assess.charAt(0).toUpperCase() + assess.slice(1), dx: 'Routine postpartum care' + (mode ? ' after ' + mode : '') + '.', plan };
+  }
+
   function build(r, fl, routine, content) {
     r = r || {}; fl = fl || {}; const f = r.facts || {};
     let top = r.top;
@@ -538,6 +575,22 @@
       const dkaTxt = [fl.hpi, fl.summary, fl.diagnosis].filter(Boolean).join(' ');
       if (stated(dkaTxt, /\bdka\b|\b(?:diabetic )?ketoacidosis\b/i) && (!top || !/^(?:FD-)?ANT-05$/.test(phraseId(top)))) top = { id: 'ANT-05', card: ((content || root.CONTENT || {}).items || []).find(i => i.id === 'ANT-05') || null };
     }
+    // Postpartum: stale intrapartum text must not route to intrapartum-only cards; uncomplicated postpartum -> routine postpartum A&P.
+    let routinePostpartum = false, endometritis = false;
+    {
+      const ppAll = [fl.hpi, fl.summary, fl.diagnosis, fl.mode].filter(Boolean).join(' ; ');
+      const isPP = !!f.postpartum || /postpartum/i.test(String(fl.mode || '')) || !!fl.ppd;
+      if (isPP) {
+        f.postpartum = true;
+        const comp = ppComplication(ppAll);
+        if (/\bendometritis\b/i.test(ppAll)) { endometritis = true; }
+        else if (!comp && (!top || INTRAPARTUM_ONLY.test(phraseId(top)))) routinePostpartum = true;
+        else if (comp && top && INTRAPARTUM_ONLY.test(phraseId(top))) {
+          const alt = (r.alternates || []).find(m => m && !INTRAPARTUM_ONLY.test(phraseId(m)));
+          top = alt || null;
+        }
+      }
+    }
     const ref = refItem(top, content);
     if (!top && routine) return { text: routineText(fl, f, routine), reference: null, referenceTitle: '', mapped: false };
     const hpiRaw = clean(fl.hpi) || clean(fl.summary) || '';
@@ -545,7 +598,8 @@
     // Drop a gestational age repeated inside the HPI when the demographics already show it.
     if (gaText(fl, f)) hpi = hpi.replace(/\s*\b(?:at\s+)?\d{1,2}\s*(?:w|wk|wks|weeks?)(?:\s*[+.]?\s*\d\s*(?:d|days?)?)?\b/gi, '').replace(/\s+,/g, ',').replace(/,\s*$/, '').replace(/\s{2,}/g, ' ').trim();
     // Drop a postpartum mention repeated inside the HPI.
-    if (f.postpartum) hpi = hpi.replace(/\s*\bpostpartum\b\s*$/i, '').replace(/\s*\bpostpartum\b(?=\s*,)/i, '').replace(/,\s*$/, '').trim();
+    if (routinePostpartum) hpi = '';
+    if (f.postpartum) hpi = hpi.replace(/\s*postpartum\s*$/i, '').replace(/\s*\bpostpartum\b(?=\s*,)/i, '').replace(/,\s*$/, '').trim();
     {
       const demo0 = demoLine({ fl, f });
       if (f.postpartum && /postpartum \(/.test(demo0)) hpi = dedupePPDay(hpi, f);
@@ -565,7 +619,16 @@
     if (f.qbl != null && !/qbl|ebl/i.test(hpi)) vit.push('QBL ' + f.qbl + ' mL');
     if (vit.length && !/^ANT-04$/.test(phraseId(top))) L.push(vit.join(', ') + '.');
     let plan = [], mapped = false;
-    if (!top) {
+    if (routinePostpartum) {
+      const rp = routinePP({ fl, f, text });
+      L[L.length - 1] = rp.assess;
+      L.push(rp.dx);
+      plan = rp.plan; mapped = true;
+    } else if (endometritis) {
+      mapped = true;
+      L.push('Postpartum endometritis / postpartum uterine infection.');
+      plan = ['Broad-spectrum IV antibiotics (e.g., clindamycin plus gentamicin) until afebrile for 24-48 h.', 'Assess for retained products, wound infection, UTI, mastitis, and VTE.', 'Blood cultures if septic or not improving.', 'Monitor vital signs; escalate for sepsis.'];
+    } else if (!top) {
       L.push('[Assessment: ___]');
       plan = ['[Plan: ___]'];
     } else {

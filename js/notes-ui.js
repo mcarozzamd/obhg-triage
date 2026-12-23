@@ -9,6 +9,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = new Map(); // template id -> { key: value } (memory only)
   let drafted = null;      // last clean A&P drafted on this page: { text, referenceTitle, referenceHtml }
+  let draftedPP = null;    // postpartum-specific draft for a postpartum board/log patient (used by postpartum progress notes)
   const noPrefill = new Set(); // template ids cleared with "Clear this template": board/log pre-fill is not re-applied to them
   let ctx = null;          // non-identifying clinical context (Unit board), memory only
   let sheet = null, current = null, filter = '', cat = '';
@@ -35,11 +36,11 @@
   // Typed room numbers in board/log free text ("room 240", "rm 12", "LDR 4", "Rm #3B") are dropped from the note context.
   const FREE_TEXT = ['indication', 'status', 'notes', 'next_step', 'hpi', 'diagnosis', 'issues', 'plan', 'disposition', 'unit_status'];
   function stripRooms(v) {
-    return String(v).replace(/\b(?:room|rm|ldr|ldrp)\b\.?\s*#?\s*[A-Z]?\d{1,4}[A-Z]?\b/gi, '').replace(/\s+([,;.])/g, '$1').replace(/(^|[\s,;])[,;](?=[\s,;]|$)/g, '$1');
+    return String(v).replace(/\b(?:room|rm|ldr|ldrp|l\s*&\s*d|l\s+and\s+d)\b\.?\s*[:#]?\s*(?:(?:\d[A-Z]|[A-Z]{1,3})\s*-\s*)?[A-Z]?\d{1,4}[A-Z]?\b/gi, '').replace(/\s+([,;.])/g, '$1').replace(/(^|[\s,;])[,;](?=[\s,;]|$)/g, '$1');
   }
 
   // ---------- drafted A&P hand-off (in memory only) ----------
-  function setDraft(d) { drafted = d && d.text ? { text: d.text, referenceTitle: d.referenceTitle || '', referenceHtml: d.referenceHtml || '' } : null; updateDraftButtons(); }
+  function setDraft(d) { draftedPP = null; drafted = d && d.text ? { text: d.text, referenceTitle: d.referenceTitle || '', referenceHtml: d.referenceHtml || '' } : null; updateDraftButtons(); }
   function updateDraftButtons() {
     document.querySelectorAll('[data-notes-draft-state]').forEach(el => { el.textContent = drafted ? 'A&P drafted: will be merged when you tap "Add / merge A&P".' : ''; el.hidden = !drafted; });
   }
@@ -62,7 +63,7 @@
   function open() { ensureSheet(); sheet.hidden = false; document.body.classList.add('notes-open'); }
   function close() { if (!sheet) return; clearAll(); sheet.hidden = true; document.body.classList.remove('notes-open'); }
   function clearAll() {
-    store.clear(); ctx = null; current = null; drafted = null; noPrefill.clear(); sampleEdits.clear(); sampleId = null; mode = 'fill';
+    store.clear(); ctx = null; current = null; drafted = null; draftedPP = null; noPrefill.clear(); sampleEdits.clear(); sampleId = null; mode = 'fill';
     if (sheet) sheet.querySelectorAll('input, textarea, select').forEach(el => { if (el.tagName === 'SELECT') el.selectedIndex = 0; else el.value = ''; });
     if (sheet) sheet.querySelector('#notes-body').innerHTML = '';
   }
@@ -76,14 +77,26 @@
     return bits.length || extra.length ? '<p class="notes-ctx">From the ' + src + ' (not saved): ' + esc(bits.concat(extra).join(' · ')) + '</p>' : '';
   }
   // Build a clean A&P from the Unit board context (non-identifying fields only), in memory.
+  function ctxQuery(pp) {
+    const route = pp && ctx.delivery_route ? ctx.delivery_route : '';
+    return [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && !pp ? 'at ' + ctx.ga : '', pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', route, ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).join(', ');
+  }
+  function buildCtxAP(pp) {
+    const q = ctxQuery(pp);
+    if (!q.trim()) return null;
+    let r; try { r = self.TriageEngine.triage(scrub(q), self.CONTENT, self.CODE_TABLES, self.CODE_VALIDATION); } catch (_) { r = {}; }
+    const hpi = [pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', pp && ctx.delivery_route ? ctx.delivery_route : '', ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).join(', ');
+    const ap = AP.build(r, { age: ctx.age, gp: ctx.gp, ga: pp ? '' : ctx.ga, hpi, mode: pp ? 'postpartum' : (ctx.mode || '') }, null, self.CONTENT);
+    return { text: ap.text, referenceTitle: ap.referenceTitle, referenceHtml: ap.reference && ap.reference.html ? ap.reference.html : '' };
+  }
+  // Build a clean A&P from the Unit board / Patient log / Clinician context (non-identifying fields only), in memory.
   function draftFromCtx() {
+    draftedPP = null;
     if (!ctx || !AP || !self.TriageEngine || !self.CONTENT) return;
     const pp = /postpartum/i.test(ctx.mode || '') || !!ctx.ppd;
-    const q = [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && !pp ? 'at ' + ctx.ga : '', pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).join(', ');
-    if (!q.trim()) return;
-    let r; try { r = self.TriageEngine.triage(scrub(q), self.CONTENT, self.CODE_TABLES, self.CODE_VALIDATION); } catch (_) { r = {}; }
-    const ap = AP.build(r, { age: ctx.age, gp: ctx.gp, ga: ctx.ga, hpi: [ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).join(', ') }, null, self.CONTENT);
-    drafted = { text: ap.text, referenceTitle: ap.referenceTitle, referenceHtml: ap.reference && ap.reference.html ? ap.reference.html : '' };
+    const d = buildCtxAP(pp);
+    if (d) drafted = d;
+    if (pp) draftedPP = drafted;
   }
   function showList() {
     open(); current = null;
@@ -215,10 +228,24 @@
     const pp = /postpartum/i.test(ctx.mode || '') || !!ctx.ppd;
     return [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && !pp ? 'at ' + ctx.ga : '', pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
   }
+  // Text placed into a note's A&P box: the template already prints "ASSESSMENT AND PLAN", so drop the draft's headings.
+  function noteAP(text) {
+    return String(text || '').replace(/^\s*ASSESSMENT AND PLAN\s*\n+/i, '').replace(/^\s*ASSESSMENT\s*:?\s*\n+/i, '').trim();
+  }
+  const isPPTemplate = t => !!t && /^NT-PN-PP/.test(t.id);
+  const ctxPP = () => !!ctx && (/postpartum/i.test(ctx.mode || '') || !!ctx.ppd);
+  // Drafted A&P appropriate for this template: a postpartum patient in a postpartum progress note gets a postpartum draft.
+  function draftFor(t) {
+    if (!drafted) return null;
+    if (ctxPP() && isPPTemplate(t) && draftedPP) return draftedPP;
+    return drafted;
+  }
   function showTemplate(id) {
     const t = NT.byId(id); if (!t) return;
     open(); current = t;
     const vals = store.get(id) || {}; store.set(id, vals);
+    // Auto-populate the A&P box from the drafted A&P unless the user cleared it (Clear A&P / Clear this template).
+    { const d = draftFor(t); if (d && vals.ap == null && !noPrefill.has(id)) vals.ap = noteAP(d.text); }
     sheet.querySelector('#notes-back').hidden = false;
     sheet.querySelector('#notes-title').textContent = t.title;
     let h = '<p class="notes-banner">TEST BUILD · Provisional. Blanks stay blank until you fill them. Nothing is saved.</p>' + ctxLine();
@@ -232,7 +259,7 @@
           '<details class="notes-inline" id="notes-inline"><summary>Or draft an A&amp;P here</summary><textarea id="notes-hpi" rows="2" placeholder="Short HPI, no identifiers (e.g. 32 yo G2P1 at 36w2d, BP 165/115, headache)" autocomplete="off" spellcheck="false">' + esc(inlineSeed()) + '</textarea><div class="notes-chips">' +
           TOPIC_CHIPS.map(c => '<button type="button" data-notes-chip="' + esc(c[1]) + '">' + esc(c[0]) + '</button>').join('') + '</div><button type="button" data-notes-build>Draft A&amp;P</button></details>' +
           '<label class="notes-lab">Assessment &amp; plan for this note<textarea data-notes-ap rows="8" spellcheck="false" autocomplete="off" placeholder="Tap Add / merge A&amp;P, draft one here, or type.">' + esc(vals.ap || '') + '</textarea></label>' +
-          (drafted && drafted.referenceHtml ? '<details class="notes-ref"><summary>Reference: ' + esc(drafted.referenceTitle) + '</summary><div class="notes-ref-body">' + drafted.referenceHtml + '</div></details>' : '') + '</div>';
+          (draftFor(t) && draftFor(t).referenceHtml ? '<details class="notes-ref"><summary>Reference: ' + esc(draftFor(t).referenceTitle) + '</summary><div class="notes-ref-body">' + draftFor(t).referenceHtml + '</div></details>' : '') + '</div>';
         return;
       }
       let si = 0; const parts = [];
@@ -250,6 +277,7 @@
     });
     h += '</div>';
     h += '<h3 class="notes-h">PREVIEW</h3><pre class="notes-preview" id="notes-preview" tabindex="0"></pre>';
+    h += addActionsHtml(t);
     h += '<div class="notes-actions"><button type="button" class="primary" data-notes-copy>Copy full note</button><button type="button" data-notes-reset>Clear this template</button></div>';
     h += '<div id="notes-fallback" hidden><p class="notes-warn">Copy not available here. Press and hold the text below, then Select All and Copy.</p><textarea id="notes-sel" rows="8" readonly></textarea></div>';
     h += '<p class="notes-status" id="notes-status" role="status"></p>';
@@ -266,7 +294,7 @@
       if (it.t === 'h') { if (out.length && out[out.length - 1] !== '') out.push(''); out.push(it.text); return; }
       if (it.t === 'text') { out.push(it.text); return; }
       // Every template already prints "## ASSESSMENT AND PLAN" above the slot, so drop the draft's own heading.
-      if (it.t === 'ap') { const ap = (vals.ap || '').replace(/^\s*ASSESSMENT AND PLAN\s*\n+/i, '').trim(); out.push(ap || 'ASSESSMENT\n[ ]\n\nPLAN\n- [Plan: ___]'); return; }
+      if (it.t === 'ap') { const ap = noteAP(vals.ap || ''); out.push(ap || 'ASSESSMENT\n[ ]\n\nPLAN\n- [Plan: ___]'); return; }
       let si = 0; let s = it.label + ':';
       if (it.segs.length && !(it.segs[0].s != null && /^\s/.test(it.segs[0].s))) s += ' ';
       it.segs.forEach(sg => {
@@ -309,8 +337,8 @@
 
   function mergeDraft() {
     const vals = store.get(current.id) || {}; store.set(current.id, vals);
-    if (!drafted) { const d = sheet.querySelector('#notes-inline'); if (d) d.open = true; status('No A&P drafted yet. Draft one here or in Clinician, the Patient log, or the Unit board.'); return; }
-    vals.ap = drafted.text; const ta = sheet.querySelector('[data-notes-ap]'); if (ta) ta.value = vals.ap;
+    if (!draftFor(current)) { const d = sheet.querySelector('#notes-inline'); if (d) d.open = true; status('No A&P drafted yet. Draft one here or in Clinician, the Patient log, or the Unit board.'); return; }
+    vals.ap = noteAP(draftFor(current).text); const ta = sheet.querySelector('[data-notes-ap]'); if (ta) ta.value = vals.ap;
     renderPreview(); status('A&P merged');
   }
   function buildInline(q) {
@@ -326,12 +354,162 @@
     renderPreview(); status('A&P drafted and merged');
   }
 
+
+  // ---------- add a note built in the composer to the Unit board (unassigned) or the Patient log ----------
+  // Only on an explicit tap. notes-ui itself stores nothing; the write goes to the existing board (IndexedDB) or log store.
+  const addedTo = { board: new Set(), log: new Set() }; // template ids added during this page session (memory only)
+  function fieldValues(t) {
+    const vals = store.get(t.id) || {}; const out = [];
+    t.items.forEach((it, ti) => {
+      if (it.t !== 'f') return;
+      let si = 0; const parts = [], segs = []; let any = false;
+      it.segs.forEach(sg => {
+        if (sg.s != null) { parts.push(sg.s); segs.push({ fixed: true, v: sg.s }); return; }
+        const k = key(ti, si); let v = vals[k];
+        if (v == null) v = noPrefill.has(t.id) ? '' : prefillSeg(it.label, si, sg, t);
+        si++; v = v ? String(v).trim() : ''; if (v) any = true;
+        parts.push(v); segs.push({ fixed: false, v });
+      });
+      out.push({ label: it.label, text: parts.join(' ').replace(/\s+/g, ' ').trim(), parts, segs, any });
+    });
+    return out;
+  }
+  function filledAfter(F, re) { // value typed right after a fixed label such as "blood type/Rh" or "GBS"
+    for (const y of F) for (let i = 0; i < y.segs.length - 1; i++) if (y.segs[i].fixed && re.test(y.segs[i].v.replace(/^[\s,:;]+|[\s,:;]+$/g, '')) && !y.segs[i + 1].fixed && y.segs[i + 1].v) return y.segs[i + 1].v;
+    return '';
+  }
+  function noteFacts(t) {
+    const F = fieldValues(t); const f = {};
+    const get = re => { const x = F.find(y => re.test(y.label) && y.text); return x ? x.text : ''; };
+    const entered = re => { const x = F.find(y => re.test(y.label) && y.any); return x ? x.text : ''; };
+    const pat = F.find(y => y.label === 'Patient');
+    if (pat) {
+      const pv = pat.segs.filter(x => !x.fixed).map(x => x.v);
+      if (pv[0] && /^\d{1,2}$/.test(pv[0])) f.age = pv[0];
+      const g = (pv[1] || '').match(/^\s*(?:G\s*)?(\d{1,2})\s*(?:\/|P|,)\s*(?:P\s*)?(\d{1,2})/i) || (pv[1] || '').match(/^\s*G\s*(\d{1,2})/i);
+      if (g) f.gp = g[1] + '/' + (g[2] != null ? g[2] : '0');
+      const ga = (pv[2] || '').match(/(\d{1,2})\s*(?:w|wk|wks|weeks?)\s*\+?\s*(\d)?/i) || (pv[2] || '').match(/^\s*(\d{1,2})\s*\+\s*(\d)/);
+      if (ga && +ga[1] >= 4 && +ga[1] <= 44) f.ga = ga[1] + 'w' + (ga[2] || '0') + 'd';
+      else if (pv[2] && /^\s*(\d{1,2})\s*$/.test(pv[2]) && +pv[2] >= 4) f.ga = pv[2].trim() + 'w0d';
+    }
+    if (ctx) { for (const k of ['age', 'gp', 'ga']) if (!f[k] && ctx[k]) f[k] = String(ctx[k]); if (ctx.ppd) f.ppd = String(ctx.ppd); }
+    const ppd = F.find(y => /^(Postpartum day|Days postpartum)$/.test(y.label));
+    if (ppd) { const v = ppd.segs.filter(x => !x.fixed)[0]; if (v && v.v) f.ppd = v.v; }
+    if (/^NT-(PN-PP|OP-PPDC|DN-)/.test(t.id)) f.mode = 'postpartum';
+    if (ctx && ctx.mode && /postpartum/i.test(ctx.mode)) f.mode = 'postpartum';
+    let ind = get(/^(Reason for admission|Indication|Pre-delivery diagnosis|Preoperative diagnosis|Chief complaint)$/).replace(/[;:,]\s*(indication:)?\s*$/i, '').trim();
+    if (/^induction of labor; indication:$/i.test(ind) || /^scheduled cesarean; indication:$/i.test(ind)) ind = ind.replace(/; indication:$/i, '');
+    if (!ind) ind = entered(/^History of present illness$/);
+    if (!ind && ctx && ctx.indication) ind = String(ctx.indication);
+    if (ind) f.indication = ind;
+    const hpi = entered(/^History of present illness$/); if (hpi) f.hpi = hpi;
+    const cxParts = [];
+    for (const y of F) if (/^Cervical exam$/.test(y.label) && y.any) {
+      // rebuild from filled values only, keeping the label that follows each value (cm, %, station)
+      const pieces = [];
+      y.segs.forEach((x, i) => {
+        if (x.fixed || !x.v) return;
+        const nx = y.segs[i + 1];
+        let lab = nx && nx.fixed ? nx.v.replace(/^[\s,/]+/, '').replace(/[\s,/]+$/, '').split(/\s{2,}|,/)[0].trim() : '';
+        if (/^(at|position)$/i.test(lab)) lab = '';
+        pieces.push(x.v + (lab && !x.v.toLowerCase().endsWith(lab.toLowerCase()) ? ' ' + lab : ''));
+      });
+      if (pieces.length) cxParts.push(pieces.join(', '));
+    }
+    const st = [];
+    if (f.mode === 'postpartum') {
+      const route = /^NT-PN-PPCS$/.test(t.id) ? 'cesarean' : /^NT-PN-PPVD$/.test(t.id) ? 'vaginal delivery' : '';
+      if (ctx && ctx.status) st.push(String(ctx.status)); else if (route) st.push('Postpartum after ' + route);
+      if (f.ppd) st.push('PPD ' + f.ppd);
+    }
+    if (cxParts.length) st.push('Cervix ' + cxParts[0]);
+    const bp = filledAfter(F, /^BP$/i); if (bp) st.push('BP ' + bp);
+    const gbs = filledAfter(F, /^GBS$/i); if (gbs) { st.push('GBS ' + gbs); if (/pos|\+/i.test(gbs) && !/neg/i.test(gbs)) f.gbs = 'pos'; else if (/neg|\u2212|-/i.test(gbs)) f.gbs = 'neg'; }
+    const rh = filledAfter(F, /blood type\s*\/\s*Rh$/i) || entered(/^Rh status \/ RhIG$/); if (rh) st.push('Rh ' + rh);
+    const rub = filledAfter(F, /^rubella$/i) || entered(/^Rubella immunity \/ MMR$/); if (rub) st.push('Rubella ' + rub.replace(/\s*Tdap:.*$/i, ''));
+    if (st.length) f.status = st.join('; ');
+    const ap = noteAP((store.get(t.id) || {}).ap || '');
+    if (ap) { const L = ap.split('\n').map(x => x.trim()).filter(x => x && !/^(ASSESSMENT|PLAN)\b:?$/i.test(x)); f.apSummary = L.slice(0, 3).join(' ').slice(0, 200); }
+    for (const k of Object.keys(f)) if (typeof f[k] === 'string') f[k] = stripRooms(scrub(f[k])).replace(/\s+/g, ' ').trim();
+    return f;
+  }
+  function boardSiteKey() {
+    let u = ''; try { u = localStorage.getItem(self.OBSites && self.OBSites.ns ? self.OBSites.ns('obonc.board.unit.v1') : 'obonc.board.unit.v1') || ''; } catch (_) {}
+    if (!/^[a-z]+$/.test(u)) u = 'unit';
+    return (self.OBSites && self.OBSites.ns ? self.OBSites.ns('ldb.v2.' + u) : 'ldb.v2.' + u);
+  }
+  function idbBoard(mode, fn) {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('obhg-ld-board', 1);
+      req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains('boards')) req.result.createObjectStore('boards'); };
+      req.onerror = () => reject(req.error);
+      req.onsuccess = () => { const db = req.result; const tx = db.transaction('boards', mode); const st = tx.objectStore('boards'); const r = fn(st); tx.oncomplete = () => { db.close(); resolve(r && r.result); }; tx.onerror = () => { db.close(); reject(tx.error); }; };
+    });
+  }
+  async function addNoteToBoard(t, initials) {
+    const f = noteFacts(t);
+    const p = { initials, gp: f.gp || '', ga: f.mode === 'postpartum' ? '' : (f.ga || ''), provider: 'hospitalist', clinic: '', indication: f.indication || f.hpi || '', mode: f.mode || 'labor', next_step: '', next_due: null, status: f.status || '', updated: new Date().toISOString(), fields: {} };
+    if (f.age) p.age = f.age;
+    if (f.ppd) p.fields.ppd = { value: f.ppd, updated: p.updated };
+    if (f.gbs) p.fields.gbs = { value: f.gbs, updated: p.updated };
+    if (window.LDBoardAPI && window.LDBoardAPI.addUnassigned) return window.LDBoardAPI.addUnassigned(p);
+    const k = boardSiteKey();
+    const st = (await idbBoard('readonly', s => s.get(k))) || { site: 'unit', schema: 2, savedAt: null, example: false, asOf: null, patients: {}, unassigned: [], discharged: [] };
+    st.unassigned = st.unassigned || [];
+    const dup = st.unassigned.some(u => String(u.initials || '').toUpperCase() === initials) || Object.values(st.patients || {}).some(u => u && String(u.initials || '').toUpperCase() === initials);
+    if (dup) return { dup: true };
+    st.unassigned.push(p); st.savedAt = p.updated;
+    await idbBoard('readwrite', s => s.put(st, k));
+    return { ok: true };
+  }
+  function addNoteToLog(t, initials) {
+    const SL = self.ShiftLog; if (!SL || !SL.Store) throw new Error('Patient log not available');
+    const f = noteFacts(t); const st = SL.Store();
+    const cur = st.current();
+    if ((cur.entries || []).some(e => !e.voided && String(e.initials || '').toUpperCase() === initials)) return { dup: true };
+    const dx = (f.indication || f.hpi || f.apSummary || t.title).slice(0, 120);
+    const disp = f.mode === 'postpartum' ? 'Admitted postpartum' : 'Admitted L&D';
+    st.add({ initials, age: f.age || '', ga: f.ga || '', gp: f.gp || '', clinic: '', diagnosis: dx, disposition: disp, plan: [f.status, f.apSummary].filter(Boolean).join(' | ').slice(0, 200), icd: '', cpt: '', charges: '', card: '' });
+    return { ok: true };
+  }
+  function addActionsHtml(t) {
+    const fromBoard = !!ctx && ctx.source === 'board';
+    let h = '<div class="notes-add" data-notes-add><span class="notes-add-lab">Add this patient to:</span>';
+    if (fromBoard) h += '<button type="button" disabled class="notes-added">On Unit Board</button>';
+    else h += addedTo.board.has(t.id) ? '<button type="button" disabled class="notes-added">\u2713 Added to Unit Board</button>' : '<button type="button" data-notes-add-board>+ Unit Board</button>';
+    h += addedTo.log.has(t.id) ? '<button type="button" disabled class="notes-added">\u2713 Added to Patient Log</button>' : '<button type="button" data-notes-add-log>+ Patient Log</button>';
+    h += '<span class="notes-add-form" id="notes-add-form" hidden></span></div>';
+    return h;
+  }
+  function askInitials(kind) {
+    const box = sheet.querySelector('#notes-add-form'); if (!box) return;
+    box.hidden = false;
+    box.innerHTML = '<label>Initials for the ' + (kind === 'board' ? 'Unit board' : 'Patient log') + ' <input type="text" id="notes-add-init" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="e.g. JS"></label> <button type="button" class="primary" data-notes-add-confirm="' + kind + '">Add</button> <button type="button" data-notes-add-cancel>Cancel</button>';
+    const i = box.querySelector('#notes-add-init'); if (i) i.focus();
+  }
+  async function confirmAdd(kind) {
+    const t = current; if (!t) return;
+    const i = sheet.querySelector('#notes-add-init'); const init = String(i ? i.value : '').trim().toUpperCase();
+    if (!/^[A-Z]{2,4}\d{0,2}$/.test(init)) { status('Enter initials only: 2-4 letters (optional 1-2 digit suffix).'); return; }
+    try {
+      const r = kind === 'board' ? await addNoteToBoard(t, init) : addNoteToLog(t, init);
+      if (r && r.dup) { status(init + ' is already on the ' + (kind === 'board' ? 'Unit board' : 'Patient log') + '; not added again.'); return; }
+      addedTo[kind].add(t.id);
+      showTemplate(t.id);
+      status(kind === 'board' ? '\u2713 Added to Unit Board (unassigned). Open the Unit board to assign a room.' : '\u2713 Added to Patient Log');
+    } catch (e) { status('Could not add: ' + (e && e.message ? e.message : e)); }
+  }
+
   function onClick(ev) {
     const b = ev.target.closest('button'); if (!b) return;
     if (b.dataset.notesMode) { mode = b.dataset.notesMode === 'sample' && NS ? 'sample' : 'fill'; filter = ''; cat = ''; showList(); return; }
     if (b.dataset.notesSample) { showSample(b.dataset.notesSample); return; }
     if (b.hasAttribute('data-notes-sample-copy')) { const ta = sheet.querySelector('#notes-sample-text'); copyText(ta ? ta.value : sampleText(sampleId), 'Copied sample'); return; }
     if (b.hasAttribute('data-notes-sample-reset')) { sampleEdits.delete(sampleId); showSample(sampleId); status('Sample reset'); return; }
+    if (b.hasAttribute('data-notes-add-board')) { askInitials('board'); return; }
+    if (b.hasAttribute('data-notes-add-log')) { askInitials('log'); return; }
+    if (b.dataset.notesAddConfirm) { confirmAdd(b.dataset.notesAddConfirm); return; }
+    if (b.hasAttribute('data-notes-add-cancel')) { const x = sheet.querySelector('#notes-add-form'); if (x) { x.hidden = true; x.innerHTML = ''; } return; }
     if (b.dataset.notesOpen) { showTemplate(b.dataset.notesOpen); return; }
     if (b.dataset.notesCat != null) { cat = b.dataset.notesCat; showList(); return; }
     if (!current) return;
@@ -345,9 +523,9 @@
 
   // Buttons anywhere on the page: data-notes-launch opens the list; data-notes-use opens the list keeping the drafted A&P.
   document.addEventListener('click', ev => {
-    const l = ev.target.closest('[data-notes-launch]'); if (l) { ev.preventDefault(); if (l.dataset.notesKeepCtx !== '1') { ctx = null; drafted = null; noPrefill.clear(); } mode = 'fill'; sampleId = null; showList(); return; }
+    const l = ev.target.closest('[data-notes-launch]'); if (l) { ev.preventDefault(); if (l.dataset.notesKeepCtx !== '1') { ctx = null; drafted = null; draftedPP = null; noPrefill.clear(); } mode = 'fill'; sampleId = null; showList(); return; }
   });
-  window.addEventListener('pagehide', () => { drafted = null; close(); });
+  window.addEventListener('pagehide', () => { drafted = null; draftedPP = null; close(); });
 
   self.NotesUI = {
     openList: (context) => { mode = 'fill'; sampleId = null; ctx = cleanCtx(context); noPrefill.clear(); if (!ctx) drafted = null; filter = ''; if (ctx) draftFromCtx(); showList(); },

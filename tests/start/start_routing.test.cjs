@@ -25,9 +25,9 @@ const only = (t, id) => { for (const v of VIEWS) assert.equal(t.vis(v), v === id
 test('fresh open shows only the start page with seven large choices, disclaimer and no section bar', async () => {
   const t = await open(); only(t, 'view-start'); assert.equal(t.vis('section-bar'), false);
   const tiles = [...t.d.querySelectorAll('#view-start .start-tile')];
-  assert.deepEqual(tiles.map(x => x.querySelector('.st-name').textContent), ['Clinician', 'Nurse', 'Browse Guidelines', 'Patient log', 'Unit board', 'Resident Mode', 'Super Coder']);
-  assert.deepEqual(tiles.map(x => x.id), ['start-clinician', 'start-nurse', 'start-browse', 'start-log', 'start-board', 'start-resident', 'start-coder']);
-  assert.equal(t.$('start-nurse').tagName, 'A'); assert.equal(t.$('start-nurse').getAttribute('href'), 'nurse.html');
+  assert.deepEqual(tiles.map(x => x.querySelector('.st-name').textContent), ['Clinician', 'Notes & Templates', 'Browse Guidelines', 'Patient log', 'Unit board', 'Resident Mode', 'Super Coder']);
+  assert.deepEqual(tiles.map(x => x.id), ['start-clinician', 'start-notes', 'start-browse', 'start-log', 'start-board', 'start-resident', 'start-coder']);
+  assert.equal(t.$('start-nurse').tagName, 'A'); assert.equal(t.$('start-nurse').closest('.start-grid'), null, 'Nurse mode is a secondary link, not a tile'); assert.equal(t.$('start-notes').getAttribute('data-notes-launch'), ''); assert.equal(t.$('start-nurse').getAttribute('href'), 'nurse.html');
   assert.equal(t.$('start-board').tagName, 'A'); assert.equal(t.$('start-board').getAttribute('href'), 'board.html');
   assert.match(t.$('view-start').textContent, /Decision support only · not unit policy · not the medical record · enter no PHI\./);
   assert.equal(t.d.querySelector('.tabs, [role=tablist], .nurse-link'), null, 'old tab bar and small nurse link removed');
@@ -68,7 +68,7 @@ test('unknown hash falls back to the start page', async () => { const t = await 
 test('remembered last choice is only a badge: a fresh open still shows the start page', async () => {
   for (const last of ['log', 'nurse', 'browse', 'clinician', 'board']) {
     const t = await open('', {obhg_start_last: last}); only(t, 'view-start');
-    const marked = [...t.d.querySelectorAll('.start-tile.last')].map(x => x.id); assert.deepEqual(marked, ['start-' + last]); t.close();
+    const marked = [...t.d.querySelectorAll('.start-tile.last')].map(x => x.id); assert.deepEqual(marked, last === 'nurse' ? [] : ['start-' + last]); t.close(); // Nurse is now the secondary link, never a tile
   }
 });
 test('Nurse tile remembers "nurse" and nurse.html has a Start link back to index.html', async () => {
@@ -94,7 +94,7 @@ test('app-path diffs from live 3ae4907 stay on the known start/nurse/board/debra
   const changed = execFileSync('git', ['diff', '--name-only', '3ae4907', '--', 'js', 'css', 'codes', 'assets', 'index.html', 'nurse.html', 'board.html', 'sw.js', 'manifest.webmanifest'], {cwd: base, encoding: 'utf8'}).split('\n').filter(Boolean)
     .concat(execFileSync('git', ['ls-files', '--others', '--exclude-standard', 'js', 'css', 'codes', 'assets', 'board.html'], {cwd: base, encoding: 'utf8'}).split('\n').filter(Boolean));
   assert.deepEqual(changed.sort(), allowed.slice().sort());
-  const sw = fs.readFileSync(path.join(base, 'sw.js'), 'utf8'); assert.match(sw, /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-samples';/);
+  const sw = fs.readFileSync(path.join(base, 'sw.js'), 'utf8'); assert.match(sw, /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-start-add';/);
   const nurseDiff = execFileSync('git', ['diff', '3ae4907', '--', 'nurse.html'], {cwd: base, encoding: 'utf8'}); const nurseLines = (nurseDiff.match(/^[+-](?![+-]).*$/gm) || []); assert.equal(nurseLines.length, 9, 'nurse.html: the header line gains the Start link; plus the suggest-a-card line and the ask.js script (15 Nov 2026); plus the GoatCounter script tag and its CSP allowances (v65, 15 Dec 2026); plus the hub.css link and org-config.js brand script (v72, 19 Dec 2026)'); assert.ok(nurseLines.some(l => /nurse-suggest/.test(l)) && nurseLines.some(l => /js\/ask\.js/.test(l)));
 });
 test('every clinical view element from 3ae4907 is still in index.html (only the tab bar and small nurse link were replaced)', () => {

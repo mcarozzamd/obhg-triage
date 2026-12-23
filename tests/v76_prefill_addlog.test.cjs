@@ -4,6 +4,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const root = path.resolve(__dirname, '..');
+
+// 23 Dec 2026: + Unit Board / + Patient Log may touch the existing board (IndexedDB) and log stores, only on an explicit tap.
+function notesUiOutsideAddHelpers(s) {
+  const a = s.indexOf('  // ---------- add a note built in the composer');
+  const b = s.indexOf('  function onClick(ev) {', a);
+  return a < 0 || b < 0 ? s : s.slice(0, a) + s.slice(b);
+}
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
 test('board A&P / Note passes the full non-identifying context (notesContextFor), never initials, room, provider or nurse', () => {
@@ -30,7 +37,7 @@ test('notes-ui whitelists context keys (no initials/room/name/MRN/DOB) and keeps
   const keys = /const CTX_KEYS = \[([^\]]*)\]/.exec(u)[1];
   assert.doesNotMatch(keys, /initials|room|name|mrn|dob/i);
   assert.match(u, /ctx = cleanCtx\(context\)/);
-  assert.doesNotMatch(u, /localStorage\s*\.|sessionStorage\s*\.|indexedDB\s*\.|document\.cookie\s*=/);
+  assert.doesNotMatch(notesUiOutsideAddHelpers(u), /localStorage\s*\.|sessionStorage\s*\.|indexedDB\s*\.|document\.cookie\s*=/);
   assert.match(u, /pagehide/);
 });
 

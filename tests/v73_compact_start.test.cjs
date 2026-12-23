@@ -4,16 +4,16 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const root = path.resolve(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v73: start page order is Clinician hero, 2x3 grid (Nurse, Browse, Patient log, Unit board, Resident Mode, Hub), then Super Coder', () => {
+test('v73: start page order is Clinician hero, 2x3 grid (Notes & Templates, Browse, Patient log, Unit board, Resident Mode, Hub), then Super Coder', () => {
   const idx = rd('index.html');
-  const ids = [...idx.matchAll(/id="(start-(?:clinician|nurse|browse|log|board|resident|hub|coder))"/g)].map(m => m[1]);
-  assert.deepEqual(ids, ['start-clinician', 'start-nurse', 'start-browse', 'start-log', 'start-board', 'start-resident', 'start-hub', 'start-coder']);
-  assert.equal((idx.match(/class="start-tile"/g) || []).length, 7, 'seven start tiles kept (Super Coder still reachable)');
-  for (const s of ['HPI triage, algorithms &amp; codes', 'Act-now, SBAR', 'All cards &amp; flows', 'Initials-only log', 'L&amp;D room board', 'Teaching &amp; pearls', 'Calendars &amp; links']) assert.ok(idx.includes('<span class="st-short">' + s + '</span>'), s);
+  const ids = [...idx.matchAll(/id="(start-(?:clinician|notes|nurse|browse|log|board|resident|hub|coder))"/g)].map(m => m[1]);
+  assert.deepEqual(ids, ['start-clinician', 'start-notes', 'start-browse', 'start-log', 'start-board', 'start-resident', 'start-hub', 'start-coder', 'start-nurse']);
+  assert.equal((idx.match(/class="start-tile[ "]/g) || []).length, 7, 'seven start tiles kept (Super Coder still reachable)');
+  for (const s of ['HPI triage, algorithms &amp; codes', 'All cards &amp; flows', 'Initials-only log', 'L&amp;D room board', 'Teaching &amp; pearls', 'Calendars &amp; links']) assert.ok(idx.includes('<span class="st-short">' + s + '</span>'), s);
   assert.ok(idx.includes('One-line HPI triage, algorithms and suggested codes'), 'full desktop subtitles kept');
 });
-test('v73: service worker cache is v76-test-2026-12-23-notes-ap-samples', () => {
-  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-samples';/);
+test('v73: service worker cache is v76-test-2026-12-23-notes-ap-start-add', () => {
+  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-start-add';/);
 });
 test('v73: clinical content untouched (js/content.js pinned to the approved v71 blob)', () => {
   const { execFileSync } = require('node:child_process');
@@ -29,14 +29,17 @@ test('v73: on a 390x844 phone all 7 start sections are visible and Clinician Hub
   const exe = ['/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find(x => fs.existsSync(x));
   const b = await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
   try {
-    for (const [q, last] of [['', 'nurse'], ['?brand=obhg', 'clinician']]) {
+    for (const [q, last] of [['','clinician'], ['?brand=obhg', 'clinician']]) {
       const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
       await ctx.addInitScript(l => { try { localStorage.setItem('obhg_start_last', l); } catch (e) {} }, last);
       const p = await ctx.newPage(); await p.goto(base + q); await p.waitForTimeout(300);
-      const m = await p.evaluate(() => { const ids = ['start-clinician', 'start-nurse', 'start-browse', 'start-log', 'start-board', 'start-resident', 'start-hub']; return { cards: ids.map(id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return { id, top: r.top, bottom: r.bottom, h: r.height, w: r.width, vis: r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }; }), coderBottom: document.getElementById('start-coder').getBoundingClientRect().bottom, scrollH: document.documentElement.scrollHeight, overflowX: document.documentElement.scrollWidth > innerWidth, badge: !!document.querySelector('.st-last'), hubName: document.querySelector('#start-hub .sh-name').textContent }; });
+      let nurseTop = 0;
+      const m = await p.evaluate(() => { const ids = ['start-clinician', 'start-notes', 'start-browse', 'start-log', 'start-board', 'start-resident', 'start-hub', 'start-nurse']; return { cards: ids.map(id => { const e = document.getElementById(id), r = e.getBoundingClientRect(); return { id, top: r.top, bottom: r.bottom, h: r.height, w: r.width, vis: r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden' }; }), coderBottom: document.getElementById('start-coder').getBoundingClientRect().bottom, scrollH: document.documentElement.scrollHeight, overflowX: document.documentElement.scrollWidth > innerWidth, badge: !!document.querySelector('.st-last'), hubName: document.querySelector('#start-hub .sh-name').textContent }; });
       const tag = q || 'default';
       assert.ok(m.cards.every(c => c.vis), tag + ' all 7 visible');
-      assert.ok(m.cards.every(c => c.h >= 48), tag + ' tap targets ≥ 48px');
+      assert.ok(m.cards.slice(0, 7).every(c => c.h >= 48), tag + ' tap targets ≥ 48px');
+      assert.ok(m.cards[7].vis && m.cards[7].bottom <= 844, tag + ' secondary Nurse mode link visible');
+      nurseTop = m.cards[7].top;
       const hub = m.cards[6].bottom;
       console.log(`v73 ${tag}: Clinician Hub bottom ${Math.round(hub)}px; Super Coder bottom ${Math.round(m.coderBottom)}px; page height ${m.scrollH}px`);
       assert.ok(hub <= 720, tag + ' Hub bottom ' + hub + ' ≤ 720');

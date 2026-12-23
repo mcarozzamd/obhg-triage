@@ -99,7 +99,7 @@ test('zero PHI / no personal data in the new Hub files', () => {
 
 test('start page keeps its seven tiles and adds a slim Clinician Hub link; every page loads the brand config', () => {
   const idx = rd('index.html');
-  assert.equal((idx.match(/class="start-tile"/g) || []).length, 7);
+  assert.equal((idx.match(/class="start-tile[ "]/g) || []).length, 7);
   assert.match(idx, /id="start-hub" href="hub.html"/);
   assert.ok(idx.indexOf('id="start-clinician"') < idx.indexOf('id="start-hub"'), 'Clinician tile stays first');
   for (const p of ['index.html', 'hub.html', 'nurse.html', 'board.html', 'resident.html']) {
@@ -110,7 +110,7 @@ test('start page keeps its seven tiles and adds a slim Clinician Hub link; every
 
 test('service worker v72 precaches the Hub files and caches hub.html under its own navigation key', () => {
   const sw = rd('sw.js');
-  assert.match(sw, /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-samples';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v76-test-2026-12-23-notes-ap-start-add';/);
   for (const a of ['./hub.html', './css/hub.css', './js/org-config.js', './js/hub.js']) assert.ok(sw.includes("'" + a + "'"), a);
   assert.match(sw, /path\.endsWith\('\/hub\.html'\) \? '\.\/hub\.html'/);
 });

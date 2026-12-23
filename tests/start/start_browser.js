@@ -13,11 +13,14 @@ for(const [dev,opt] of [['phone',{viewport:{width:390,height:844},isMobile:true,
  ok(await startShown(),`${dev} fresh open shows the start page`);
  const tiles=await p.$$eval('#view-start .start-tile',ts=>ts.map(t=>{const r=t.getBoundingClientRect();return {id:t.id,name:t.querySelector('.st-name').textContent,w:Math.round(r.width),h:Math.round(r.height),top:Math.round(r.top),bottom:Math.round(r.bottom)};}));
  console.log(dev,'tiles',JSON.stringify(tiles));
- ok(tiles.map(t=>t.name).join('|')==='Clinician|Nurse|Browse Guidelines|Patient log|Unit board|Resident Mode|Super Coder',`${dev} seven choices in order`);
+ ok(tiles.map(t=>t.name).join('|')==='Clinician|Notes & Templates|Browse Guidelines|Patient log|Unit board|Resident Mode|Super Coder',`${dev} seven choices in order (Notes & Templates in Nurse's old spot)`);
  ok(tiles.every(t=>t.h>=(dev==='phone'?48:96)&&t.w>=(dev==='phone'?(t.id==='start-clinician'||t.id==='start-coder'?340:150):300)),`${dev} every tile is large and thumb-friendly (v73: phone grid tiles ≥150 px wide, Super Coder slim row ≥48 px tall)`);
  ok(tiles.filter(t=>dev==='phone'||(t.id!=='start-coder'&&t.id!=='start-resident')).every(t=>t.bottom<=opt.viewport.height),`${dev} ${dev==='phone'?'all seven tiles':'the first five tiles'} visible without scrolling`); if(dev==='phone'){const hb=await p.$eval('#start-hub',e=>Math.round(e.getBoundingClientRect().bottom));ok(hb<=720,`phone Clinician Hub tile bottom ${hb}px ≤ 720`);}
  console.log(dev,'Super Coder tile bottom',(tiles.find(t=>t.id==='start-coder')||{}).bottom,'viewport',opt.viewport.height);
- const nurseFont=await p.$eval('#start-nurse .st-name',e=>parseFloat(getComputedStyle(e).fontSize));ok(nurseFont>=(dev==='phone'?16:22),`${dev} Nurse label ${nurseFont}px (was a 16 px text link)`);
+ ok(await p.locator('#start-notes').isVisible()&&!(await p.locator('#view-start .start-grid #start-nurse').count()),`${dev} Notes & Templates is a primary tile; Nurse is not in the grid`);
+ ok(await p.locator('#view-start .start-secondary #start-nurse').isVisible(),`${dev} subtle Nurse mode secondary link visible`);
+ await p.click('#start-notes');await p.waitForSelector('#notes-sheet:not([hidden])');ok(await p.locator('.notes-modes [data-notes-mode="fill"]').isVisible()&&await p.locator('.notes-modes [data-notes-mode="sample"]').isVisible(),`${dev} Notes & Templates opens the drawer with Fill-in | Sample`);
+ await p.click('#notes-close');await p.waitForTimeout(200);await p.goto(BASE);await p.waitForLoadState('load');
  ok(await p.locator('#view-start .foot').isVisible(),`${dev} disclaimer visible on the start page`);
  await fits('start page');await shot('01-start');
  // Clinician
@@ -42,7 +45,7 @@ for(const [dev,opt] of [['phone',{viewport:{width:390,height:844},isMobile:true,
  ok(p.url()===BASE+'nurse.html'&&await p.locator('#nurse-main').isVisible()&&!(await p.locator('[data-act=lang]').count()),`${dev} Nurse opens nurse.html straight into the English flow`);
  ok(/Decision support only: not unit policy/.test(await p.locator('#nurse-test').innerText()),`${dev} nurse banner unchanged`);await fits('nurse landing');await shot('08-nurse');
  const nb=await p.$eval('#nurse-banner',e=>Math.round(e.getBoundingClientRect().height));ok(nb<=160,`${dev} nurse pinned bar ${nb}px ≤160`);
- await p.click('#nurse-home');await p.waitForLoadState('load');ok(await startShown(),`${dev} nurse ← Start returns to the start page`);ok(await p.locator('#start-nurse .st-last').isVisible(),`${dev} last choice badge on Nurse`);
+ await p.click('#nurse-home');await p.waitForLoadState('load');ok(await startShown(),`${dev} nurse ← Start returns to the start page`);ok(await p.locator('#start-nurse').isVisible(),`${dev} Nurse mode link still shown after returning`);
  // L&D board
  await p.click('#start-board');await p.waitForLoadState('load');await p.waitForTimeout(300);
  ok(/board\.html/.test(p.url())&&await p.locator('#shareSection').isVisible()&&await p.locator('#board-home').isVisible(),`${dev} L&D board opens board.html`);

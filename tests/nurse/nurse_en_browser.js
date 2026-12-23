@@ -57,7 +57,7 @@ for(const lang of LANGS_W)for(const vw of [375,390,430]){const p=await b.newPage
  const ES=/\b(Sí|Español|Triaje|Siguiente|Atrás|Urgencia|Secciones|Confirmar|Protocolos|Terminar|enfermería|PRUEBA)\b/;
  await p.goto(ROOT);await p.waitForFunction(()=>navigator.serviceWorker&&navigator.serviceWorker.controller,null,{timeout:15000}).catch(()=>{});
  if(!(await p.evaluate(()=>!!(navigator.serviceWorker&&navigator.serviceWorker.controller)))){await p.reload();await p.waitForTimeout(800);}
- const link=await p.$('#view-start a#start-nurse[href="nurse.html"]');ok(!!link&&await link.isVisible()&&/^Nurse\b/.test((await link.innerText()).trim()),'index.html start page shows the large Nurse tile');
+ const link=await p.$('#view-start a#start-nurse[href="nurse.html"]');ok(!!link&&await link.isVisible()&&/^Nurse\b/.test((await link.innerText()).trim()),'index.html start page shows the secondary Nurse mode link');
  await link.click();await p.waitForLoadState('load');await p.waitForTimeout(400);
  ok(/nurse\.html$/.test(p.url())&&await p.$eval('#nurse-main',e=>!e.hidden),'link opens the nurse page straight into the English flow');
  let all='';for(const sc of ['gate','vitals','status','universal','pick']){await p.click(`#nurse-banner [data-act=qnav]`).catch(()=>{});const t=await p.$(`[data-act=go][data-val=${sc}]`);if(t){await t.click();await p.waitForTimeout(80);}all+=await p.$eval('body',e=>e.innerText);}
