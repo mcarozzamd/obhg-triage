@@ -9,6 +9,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = new Map(); // template id -> { key: value } (memory only)
   let drafted = null;      // last clean A&P drafted on this page: { text, referenceTitle, referenceHtml }
+  const noPrefill = new Set(); // template ids cleared with "Clear this template": board/log pre-fill is not re-applied to them
   let ctx = null;          // non-identifying clinical context (Unit board), memory only
   let sheet = null, current = null, filter = '', cat = '';
 
@@ -19,7 +20,7 @@
   function cleanCtx(c) {
     if (!c || typeof c !== 'object') return null;
     const out = {};
-    for (const k of CTX_KEYS) { const v = c[k]; if (v == null) continue; const t = scrub(String(v)).replace(/\s+/g, ' ').trim(); if (t) out[k] = t; }
+    for (const k of CTX_KEYS) { const v = c[k]; if (v == null) continue; let t = scrub(String(v)); if (FREE_TEXT.indexOf(k) >= 0) t = stripRooms(t); t = t.replace(/\s+/g, ' ').trim(); if (t) out[k] = t; }
     return Object.keys(out).some(k => k !== 'source') ? out : null;
   }
 
@@ -27,6 +28,11 @@
   function scrub(v) {
     v = String(v == null ? '' : v); if (PG && v) { try { v = PG.scrub(v).text; } catch (_) {} }
     return v.replace(/\b(?:Dr|Doctor)\.?\s+[A-Z][A-Za-z'\-]+(?:\s+[A-Z][A-Za-z'\-]+)?/g, '[removed]');
+  }
+  // Typed room numbers in board/log free text ("room 240", "rm 12", "LDR 4", "Rm #3B") are dropped from the note context.
+  const FREE_TEXT = ['indication', 'status', 'notes', 'next_step', 'hpi', 'diagnosis', 'issues', 'plan', 'disposition', 'unit_status'];
+  function stripRooms(v) {
+    return String(v).replace(/\b(?:room|rm|ldr|ldrp)\b\.?\s*#?\s*[A-Z]?\d{1,4}[A-Z]?\b/gi, '').replace(/\s+([,;.])/g, '$1').replace(/(^|[\s,;])[,;](?=[\s,;]|$)/g, '$1');
   }
 
   // ---------- drafted A&P hand-off (in memory only) ----------
@@ -53,7 +59,7 @@
   function open() { ensureSheet(); sheet.hidden = false; document.body.classList.add('notes-open'); }
   function close() { if (!sheet) return; clearAll(); sheet.hidden = true; document.body.classList.remove('notes-open'); }
   function clearAll() {
-    store.clear(); ctx = null; current = null;
+    store.clear(); ctx = null; current = null; drafted = null; noPrefill.clear();
     if (sheet) sheet.querySelectorAll('input, textarea, select').forEach(el => { if (el.tagName === 'SELECT') el.selectedIndex = 0; else el.value = ''; });
     if (sheet) sheet.querySelector('#notes-body').innerHTML = '';
   }
@@ -158,7 +164,7 @@
     return v;
   }
   function inlineSeed() {
-    if (!ctx || drafted) return '';
+    if (!ctx || drafted || (current && noPrefill.has(current.id))) return '';
     const pp = /postpartum/i.test(ctx.mode || '') || !!ctx.ppd;
     return [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && !pp ? 'at ' + ctx.ga : '', pp ? 'postpartum' + (ctx.ppd ? ' ' + ctx.ppd : '') : '', ctx.indication, ctx.diagnosis && ctx.diagnosis !== ctx.indication ? ctx.diagnosis : '', ctx.hpi, ctx.status, ctx.issues, ctx.notes].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(', ');
   }
@@ -187,7 +193,7 @@
         if (sg.s != null) { if (sg.s.trim()) parts.push('<span class="notes-fixed">' + esc(sg.s.trim()) + '</span>'); return; }
         const k = key(ti, si);
         let v = vals[k];
-        if (v == null) v = prefillSeg(it.label, si, sg, t);
+        if (v == null) v = noPrefill.has(t.id) ? '' : prefillSeg(it.label, si, sg, t);
         si++;
         if (sg.pick) parts.push('<select data-notes-k="' + k + '" aria-label="' + esc(it.label) + '"><option value="">—</option>' + sg.pick.map(o => '<option' + (v === o ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + (v && !sg.pick.includes(v) ? '<option selected>' + esc(v) + '</option>' : '') + '</select>');
         else parts.push('<input type="text" data-notes-k="' + k + '" value="' + esc(v || '') + '" placeholder="' + esc(sg.hint || '') + '" autocomplete="off" spellcheck="false" aria-label="' + esc(it.label) + '">');
@@ -219,7 +225,7 @@
       it.segs.forEach(sg => {
         if (sg.s != null) { s += sg.s; return; }
         const k = key(ti, si);
-        let v = vals[k]; if (v == null) v = prefillSeg(it.label, si, sg, t);
+        let v = vals[k]; if (v == null) v = noPrefill.has(t.id) ? '' : prefillSeg(it.label, si, sg, t);
         si++;
         s += v ? v : (sg.pick ? '[' + sg.pick.join(' / ') + ']' : '[' + (sg.hint || ' ') + ']');
       });
@@ -281,18 +287,18 @@
     if (b.dataset.notesChip) { const ta = sheet.querySelector('#notes-hpi'); const base = ctx ? [ctx.age && ctx.age + ' yo', ctx.gp, ctx.ga && 'at ' + ctx.ga].filter(Boolean).join(' ') + ' ' : ''; if (ta && !ta.value.trim()) ta.value = (base + b.dataset.notesChip).trim(); buildInline(ta ? ta.value : b.dataset.notesChip); return; }
     if (b.hasAttribute('data-notes-build')) { const ta = sheet.querySelector('#notes-hpi'); buildInline(ta ? ta.value : ''); return; }
     if (b.hasAttribute('data-notes-copy')) { copyText(compose(current)); return; }
-    if (b.hasAttribute('data-notes-reset')) { store.delete(current.id); showTemplate(current.id); return; }
+    if (b.hasAttribute('data-notes-reset')) { store.delete(current.id); noPrefill.add(current.id); showTemplate(current.id); status('Template cleared'); return; }
   }
 
   // Buttons anywhere on the page: data-notes-launch opens the list; data-notes-use opens the list keeping the drafted A&P.
   document.addEventListener('click', ev => {
-    const l = ev.target.closest('[data-notes-launch]'); if (l) { ev.preventDefault(); if (l.dataset.notesKeepCtx !== '1') ctx = null; showList(); return; }
+    const l = ev.target.closest('[data-notes-launch]'); if (l) { ev.preventDefault(); if (l.dataset.notesKeepCtx !== '1') { ctx = null; drafted = null; noPrefill.clear(); } showList(); return; }
   });
   window.addEventListener('pagehide', () => { drafted = null; close(); });
 
   self.NotesUI = {
-    openList: (context) => { ctx = cleanCtx(context); filter = ''; if (ctx) draftFromCtx(); showList(); },
-    openTemplate: (id, context) => { ctx = cleanCtx(context); showTemplate(id); },
+    openList: (context) => { ctx = cleanCtx(context); noPrefill.clear(); if (!ctx) drafted = null; filter = ''; if (ctx) draftFromCtx(); showList(); },
+    openTemplate: (id, context) => { ctx = cleanCtx(context); noPrefill.clear(); if (!ctx) drafted = null; showTemplate(id); },
     _ctx: () => ctx,
     setDraft, getDraft: () => drafted, close,
     _compose: id => compose(NT.byId(id)), _store: store

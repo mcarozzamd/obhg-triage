@@ -30,8 +30,8 @@
   }
   // Remove leading initials/demographics from free text so they are not repeated after the demographics line.
   // Leading 2-3 letter uppercase initials ("AA 30 yo ...", "BB postpartum day 1 ...") when the initials field was not passed.
-  const LEAD_INITIALS = /^([A-Z]{2,3})[\s,.:;-]+(?=\d{1,3}\s*(?:yo|y\/o|y\.o\.|yrs?|years?[- ]old|yof)\b|G\s*\d|\d{1,2}\s*\/\s*\d{1,2}\b|(?:postpartum|post[- ]partum|PPD|s\/p)\b|[A-Za-z])/;
-  const NOT_INITIALS = /^(?:BP|HR|PP|PPD|POD|GA|DM|IUFD|IUGR|PROM|SROM|PPROM|PTL|SVD|GBS|UTI|PIH|GHTN|CHTN|IOL|CS|PPH|IUP|EDD|EGA|NST|BPP|FHR|DKA|VTE|DVT|PE|VBAC|TOLAC|EBL|QBL|ROM|AFI|EFW|BMI|HIV|HSV|Rh|AB|IV|IM|PO|SQ|SC|OB|OR|US|CT|FH|FM|PT|OT|UA|UC|CXR|EKG|ECG|MRI|CBC|AST|ALT|LDH|BPP|AFI|MVP|IUFD|IUGR|SAB|TAB|EPL|PUL|GTD|PID|TOA|AUB|IUD|BTL|D&C|DC|HX|PMH|ROS|NKDA|GDM|T1DM|T2DM|A1|A2|HELLP|SOB|CP|HA|N|V|FHR|CTX|AROM|VBAC|LGA|SGA|EFW|BTL|TL|POC|RPOC|MVA|MVC|IPV|SUD|OUD|MOUD|MAT|STI|STD|BV|TVUS|TAUS|MMR|TDAP|RHIG|RhoGAM|COVID|FLU)$/;
+  const LEAD_INITIALS = /^([A-Z]{2,3})[\s,.:;-]+(?=\d{1,3}\s*(?:yo|y\/o|y\.o\.|yrs?|years?[- ]old|yof)\b|G\s*\d|\d{1,2}\s*\/\s*\d{1,2}\b|(?:postpartum|post[- ]partum|PPD|s\/p)\b)/;
+  const NOT_INITIALS = /^(?:PEC|FHT|SVE|BP|HR|PP|PPD|POD|GA|DM|IUFD|IUGR|PROM|SROM|PPROM|PTL|SVD|GBS|UTI|PIH|GHTN|CHTN|IOL|CS|PPH|IUP|EDD|EGA|NST|BPP|FHR|DKA|VTE|DVT|PE|VBAC|TOLAC|EBL|QBL|ROM|AFI|EFW|BMI|HIV|HSV|Rh|IV|IM|PO|SQ|SC|OB|OR|US|CT|FH|FM|PT|OT|UA|UC|CXR|EKG|ECG|MRI|CBC|AST|ALT|LDH|BPP|AFI|MVP|IUFD|IUGR|SAB|TAB|EPL|PUL|GTD|PID|TOA|AUB|IUD|BTL|D&C|DC|HX|PMH|ROS|NKDA|GDM|T1DM|T2DM|A1|A2|HELLP|SOB|CP|HA|N|V|FHR|CTX|AROM|VBAC|LGA|SGA|EFW|BTL|TL|POC|RPOC|MVA|MVC|IPV|SUD|OUD|MOUD|MAT|STI|STD|BV|TVUS|TAUS|MMR|TDAP|RHIG|RhoGAM|COVID|FLU)$/;
   function stripDemo(text, initials) {
     let h = clean(text);
     for (let i = 0; i < 4; i++) {
@@ -65,13 +65,15 @@
 
   // ---------- severity / text helpers (Doc clinical pass, 23 Dec 2026) ----------
   const NEG_BEFORE = /\b(?:no|not|without|denies|denied|deny|negative for|ruled out|r\/o|absent|resolved|neg)\b(?:\s+(?:any|evidence|of|signs?|for|longer|prior|current|the|a|an|new))*\s*$/i;
+  // Negation placed after the phrase: "severe features ruled out", "HELLP excluded", "was unlikely", "not present", "cleared".
+  const POST_NEG = /^\s*[:\-]?\s*(?:(?:is|are|was|were|been|being|has been|have been|had been)\s+)?(?:no|none|negative|neg|absent|resolved|denied|denies|ruled out|excluded|unlikely|not present|not seen|cleared)\b/i;
   // True if re matches somewhere in text and that match is not preceded by a negation in the same clause.
   function stated(text, re) {
     const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'); let m;
     while ((m = g.exec(text))) {
       const pre = text.slice(Math.max(0, m.index - 45), m.index).replace(/^.*[.;,]\s*/, '');
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 25);
-      if (!NEG_BEFORE.test(pre) && !/^\s*[:\-]?\s*(?:no|none|negative|neg|absent|resolved|denied|denies)\b/i.test(after)) return true;
+      if (!NEG_BEFORE.test(pre) && !POST_NEG.test(after)) return true;
       if (m[0].length === 0) g.lastIndex++;
     }
     return false;
@@ -95,7 +97,7 @@
   }
   // The engine sets severeFeatures from keyword hits that ignore negation ("no visual changes", "not HELLP").
   // Trust the engine flag only if at least one severe-feature mention in the text is not negated.
-  const SF_MENTION = /\bhellp\b|\bvisual\b|\bheadaches?\b|\b(?:ruq|right upper quadrant|epigastric)\b|\bseizures?\b|\beclampsia\b|\bpulmonary edema\b|\bsevere[- ]features?\b|\bsevere[- ]pre-?eclampsia\b/gi;
+  const SF_MENTION = /\bhellp\b|\bvisual(?: (?:changes|disturbances?|symptoms))?\b|\bheadaches?\b|\b(?:ruq|right upper quadrant|epigastric)\b|\bseizures?\b|\beclampsia\b|\bpulmonary edema\b|\bsevere[- ]features?\b|\bsevere[- ]pre-?eclampsia\b/gi;
   function engineSevere(c) {
     if (c.f.severeBP) return true;
     if (!c.f.severeFeatures) return false;
@@ -106,7 +108,7 @@
       mentions++;
       const pre = text.slice(Math.max(0, m.index - 45), m.index).replace(/^.*[.;,]\s*/, '');
       const after = text.slice(m.index + m[0].length, m.index + m[0].length + 25);
-      if (!NEG_BEFORE.test(pre) && !/^\s*[:\-]?\s*(?:no|none|negative|neg|absent|resolved|denied|denies)\b/i.test(after)) positive++;
+      if (!NEG_BEFORE.test(pre) && !POST_NEG.test(after)) positive++;
     }
     return mentions === 0 || positive > 0;
   }
@@ -114,6 +116,7 @@
   const isHELLP = c => stated(c.text, /\bhellp\b/i);
   const isChronic = c => /\b(chronic|chtn)\b/i.test(c.text);
   const isSuperimposed = c => stated(c.text, /\bsuperimposed\b/i);
+  const noMeds = c => /\b(?:not on|no|without|off)\s+(?:bp\s+|blood pressure\s+|anti-?hypertensive\s+)?(?:meds|medications?|antihypertensives?)\b|\bunmedicated\b/i.test(c.text);
   const onMeds = c => stated(c.text, /\b(?:labetalol|nifedipine|hydralazine|amlodipine|methyldopa|aldomet|procardia|norvasc|antihypertensives?|medicated|on (?:bp |blood pressure )?med(?:ication)?s?)\b/i);
 
   function demoLine(ctx) {
@@ -129,10 +132,10 @@
   }
 
   // CSM local postpartum VTE rules (Doc clinical pass).
-  const CSM_VTE = [
-    'CSM: start enoxaparin no sooner than 12 h after neuraxial anesthesia, or 4 h after epidural catheter removal, whichever is later.',
-    'CSM: after cesarean with COVID-19, pharmacologic prophylaxis (LMWH/UFH) for at least 10 days after discharge; after cesarean with symptomatic influenza, in-hospital prophylaxis only, until discharge.',
-    'CSM: neither COVID-19 nor influenza extended prophylaxis applies after vaginal delivery.'
+  const POSTPARTUM_VTE = [
+    'Start enoxaparin no sooner than 12 h after neuraxial anesthesia, or 4 h after epidural catheter removal, whichever is later.',
+    'After cesarean with COVID-19, pharmacologic prophylaxis (LMWH/UFH) for at least 10 days after discharge; after cesarean with symptomatic influenza, in-hospital prophylaxis only, until discharge.',
+    'Neither COVID-19 nor influenza extended prophylaxis applies after vaginal delivery.'
   ];
 
   // ---------- curated phrase sets ----------
@@ -184,9 +187,11 @@
         else if (c.w != null) L.push('If stable, expectant management to 34w0d with maternal and fetal surveillance' + (c.w < 34 && c.w >= 23 ? '; antenatal corticosteroids if delivery is anticipated within 7 days' : '') + (c.w <= 32 ? '; magnesium for fetal neuroprotection if delivery is anticipated' : '') + '. Deliver sooner for eclampsia, pulmonary edema, DIC, nonreassuring tracing, abruption, uncontrolled BP, or worsening HELLP.');
         else L.push('Delivery timing by gestational age and maternal/fetal stability: 34w0d if stable with severe features; sooner for deterioration.');
       } else if (chronic && !isSuperimposed(c)) {
-        L.push(onMeds(c) ? 'Chronic hypertension on antihypertensive medication: plan delivery at 37w0d–39w6d.' : 'Chronic hypertension, controlled without medication: plan delivery at 38w0d–39w6d.');
+        L.push(onMeds(c) ? 'Chronic hypertension on antihypertensive medication: plan delivery at 37w0d–39w6d.'
+          : noMeds(c) ? 'Chronic hypertension, controlled without medication: plan delivery at 38w0d–39w6d.'
+          : 'Chronic hypertension: plan delivery at 37w0d–39w6d if on antihypertensive medication, or 38w0d–39w6d if controlled without medication.');
         L.push('Deliver earlier if superimposed preeclampsia with severe features or another maternal/fetal indication develops.');
-        L.push('Continue or titrate antihypertensive medication to keep BP <140/90.');
+        if (!noMeds(c)) L.push(onMeds(c) ? 'Continue or titrate antihypertensive medication to keep BP <140/90.' : 'If on antihypertensive medication, continue or titrate to keep BP <140/90.');
       } else if (chronic && isSuperimposed(c)) {
         L.push('Superimposed preeclampsia without severe features: plan delivery at 37w0d or now if already ≥37w.');
         L.push('Continue or titrate antihypertensive medication to keep BP <140/90.');
@@ -297,7 +302,7 @@
 
   set(['ANT-CSABX'], {
     dx: 'Cesarean antibiotic prophylaxis.',
-    plan: ['Cefazolin within 60 min before incision (2 g if ≥80 kg).', 'Add azithromycin for unscheduled cesarean (labor or ruptured membranes).', 'Redose cefazolin if surgery lasts >4 h or blood loss exceeds 1,500 mL.', 'Penicillin/cephalosporin allergy with high risk: clindamycin plus aminoglycoside.']
+    plan: ['Cefazolin within 60 min before incision (2 g if ≥80 kg).', 'Add azithromycin for unscheduled cesarean (labor or ruptured membranes).', 'Redose cefazolin if surgery lasts >4 h from the preoperative dose or blood loss exceeds 1,500 mL.', 'Penicillin/cephalosporin allergy with high risk: clindamycin plus aminoglycoside.']
   });
 
   set(['LND-06', 'FD-LND-06'], {
@@ -408,7 +413,7 @@
 
   set(['PP-01', 'FD-PP-01'], {
     dx: 'Postpartum hemorrhage.',
-    plan: ['Quantify blood loss; assess tone, trauma, tissue, thrombin.', 'Activate the hemorrhage checklist and assign team roles (Pit+2 response) when cumulative blood loss reaches about 1000 mL or sooner if unstable.', 'Uterine massage and uterotonics (oxytocin; methylergonovine if no hypertension; carboprost if no asthma; misoprostol).', 'Tranexamic acid 1 g IV, ideally within 3 h of birth; repeat 1 g if bleeding continues after 30 min or restarts within 24 h.', 'Intrauterine tamponade: JADA first; Bakri if unavailable/inappropriate (place early from 1000 mL).', 'Labs (CBC, fibrinogen, coagulation studies); give cryoprecipitate or fibrinogen concentrate for low fibrinogen; blood products / massive transfusion as needed; escalate to OR if bleeding continues.']
+    plan: ['Quantify blood loss; assess tone, trauma, tissue, thrombin.', 'Activate the hemorrhage checklist and assign team roles (Pit+2 response) when a second non-prophylactic treatment is started, or sooner if unstable.', 'Uterine massage and uterotonics (oxytocin; methylergonovine if no hypertension; carboprost if no asthma; misoprostol).', 'Tranexamic acid 1 g IV when first-line uterotonics fail, ideally within 3 h of birth; repeat 1 g if bleeding continues after 30 min or restarts within 24 h.', 'Intrauterine tamponade: JADA first; Bakri if unavailable/inappropriate (place early from 1000 mL).', 'Labs (CBC, fibrinogen, coagulation studies); give cryoprecipitate or fibrinogen concentrate for low fibrinogen; blood products / massive transfusion as needed; escalate to OR if bleeding continues.']
   });
 
   set(['PP-02'], {
@@ -426,7 +431,7 @@
     plan: c => {
       const proph = /prophyla/i.test(c.text) && !/dvt|pe\b|embolus|clot/i.test(c.text);
       const L = proph ? ['Assess VTE risk factors and bleeding risk.', 'Mechanical prophylaxis; pharmacologic prophylaxis per risk level.', 'Cesarean: SCDs; postpartum prophylaxis per risk.'] : ['Leg symptoms: compression ultrasound. Chest symptoms: chest imaging, then V/Q or CTA.', 'Therapeutic anticoagulation for confirmed acute VTE unless contraindicated.', 'Plan peripartum anticoagulation holds.'];
-      if (proph || c.f.postpartum || /cesarean|c-?section|postpartum/i.test(c.text)) L.push(...CSM_VTE);
+      if (proph) L.push(...POSTPARTUM_VTE);
       return L;
     }
   });

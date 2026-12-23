@@ -48,7 +48,7 @@
     'Ambulation: [ ]',
     'Feeding: [breast / bottle / both] [ ]',
     'Headache, visual changes, RUQ/epigastric pain, dyspnea, leg pain/swelling: [ ]',
-    'Mood: [ ] Depression screen (e.g., EPDS / PHQ-9): [ ]',
+    'Mood: [ ]',
     '## OBJECTIVE',
     'Vitals: BP [ ] HR [ ] T [ ] RR [ ]',
     'Breasts: [ ]',
@@ -64,7 +64,7 @@
     'Rubella immunity / MMR: [ ] Tdap: [ ]',
     'Depression screen result / follow-up: [ ]',
     'BP follow-up: [within 72 h of discharge / 7–10 days] Date: [ ]',
-    'Warning signs reviewed (heavy bleeding, fever, severe headache, visual changes, RUQ/epigastric pain, dyspnea, chest pain, leg swelling/pain, wound concerns, mood changes): [ ]',
+    'Warning signs reviewed: [yes / no] Signs: heavy bleeding, fever, severe headache, visual changes, RUQ/epigastric pain, dyspnea, chest pain, leg swelling/pain, wound concerns, mood changes',
     'Contraception plan: [ ]',
     'Anticipated discharge: [ ]'
   ]; }
@@ -104,7 +104,9 @@
     '## ASSESSMENT AND PLAN',
     '{{AP}}']);
 
-  const opCommon = (title, procLine) => ['OPERATIVE NOTE — ' + title.toUpperCase(), '',
+  // Prep line by approach: cesarean keeps skin + vaginal prep; vaginal procedures vaginal prep; laparoscopy/laparotomy skin prep.
+  const PREP = { csvag: 'Skin prep: [ ] Vaginal prep: [ ]', vag: 'Vaginal prep: [ ]', skin: 'Skin prep: [ ]' };
+  const opCommon = (title, procLine, prep) => ['OPERATIVE NOTE — ' + title.toUpperCase(), '',
     'Date of surgery: [ ] Start time: [ ] End time: [ ]',
     'Preoperative diagnosis: [ ]',
     'Postoperative diagnosis: [ ]',
@@ -113,7 +115,7 @@
     'Anesthesia: [spinal / epidural / general / MAC / local / other] Anesthesia provider: [ ]',
     'Indication: [ ]',
     'Consent: [ ] Time-out: [ ]',
-    'Skin prep: [ ] Vaginal prep: [ ]',
+    PREP[prep || 'csvag'],
     'Antibiotics: [ ] VTE prophylaxis: [ ]'];
 
   const opClose = [
@@ -232,38 +234,38 @@
     'Ureters / bladder: [ ] Cystoscopy: [ ]',
     'Vaginal cuff: [ ]',
     'Transfusion / MTP: [ ]'], opClose.map(l => l.startsWith('Estimated blood loss:') ? l.replace('Estimated blood loss: [ ] mL', 'Estimated blood loss: [ ] mL QBL: [ ] mL') : l)));
-  add('NT-OP-SDC', 'op', 'Suction Dilation & Curettage', 'suction d&c dnc missed abortion early pregnancy loss', opCommon('Suction Dilation & Curettage', 'suction dilation and curettage').concat([
+  add('NT-OP-SDC', 'op', 'Suction Dilation & Curettage', 'suction d&c dnc missed abortion early pregnancy loss', opCommon('Suction Dilation & Curettage', 'suction dilation and curettage', 'vag').concat([
     'Ultrasound findings: [ ]',
     'Cervical preparation: [none / misoprostol / mechanical] Dilation: [ ]',
     'Cannula size: [ ] Suction: [ ] Sharp curettage: [ ]',
     'Products of conception identified: [ ]',
     'Uterotonics: [ ]', 'RhIG: [ ]'], opClose));
-  add('NT-OP-PPDC', 'op', 'Postpartum Retained Products D&C', 'postpartum retained placenta products d&c', opCommon('Postpartum Retained Products D&C', 'suction curettage for retained products of conception').concat([
+  add('NT-OP-PPDC', 'op', 'Postpartum Retained Products D&C', 'postpartum retained placenta products d&c', opCommon('Postpartum Retained Products D&C', 'suction curettage for retained products of conception', 'vag').concat([
     'Days postpartum: [ ] Delivery route: [vaginal / cesarean]',
     'Imaging: [ ]',
     'Preprocedure QBL (cumulative): [ ] mL',
     'Cannula size: [ ] Ultrasound guidance: [ ] Sharp curettage: [ ]',
     'Tissue removed: [ ] Uterotonics: [ ] Intrauterine device for bleeding: [ ]'], opClose));
-  add('NT-OP-ECT', 'op', 'Laparoscopy for Ectopic Pregnancy', 'ectopic salpingectomy salpingostomy laparoscopy', opCommon('Laparoscopy for Ectopic Pregnancy', 'laparoscopy, [salpingectomy / salpingostomy] for ectopic pregnancy').concat([
+  add('NT-OP-ECT', 'op', 'Laparoscopy for Ectopic Pregnancy', 'ectopic salpingectomy salpingostomy laparoscopy', opCommon('Laparoscopy for Ectopic Pregnancy', 'laparoscopy, [salpingectomy / salpingostomy] for ectopic pregnancy', 'skin').concat([
     'Entry: [ ] Port placement: [ ]',
     'Findings: ectopic location [ ] side [left / right] size [ ] ruptured [yes / no] hemoperitoneum [ ] mL',
     'Contralateral tube: [ ] Ovaries: [ ]',
     'Procedure performed: [ ] Conversion to laparotomy: [no / yes — reason ]',
     'RhIG: [ ]'], opClose));
-  add('NT-OP-VH', 'op', 'Vaginal Hysterectomy', 'vaginal hysterectomy tvh', opCommon('Vaginal Hysterectomy', 'vaginal hysterectomy [with / without] [salpingectomy / salpingo-oophorectomy]').concat([
+  add('NT-OP-VH', 'op', 'Vaginal Hysterectomy', 'vaginal hysterectomy tvh', opCommon('Vaginal Hysterectomy', 'vaginal hysterectomy [with / without] [salpingectomy / salpingo-oophorectomy]', 'vag').concat([
     'Exam under anesthesia: [ ]',
     'Technique: [ ] Uterosacral / cardinal ligaments: [ ]',
     'Adnexa: [conserved / ]',
     'Cuff closure: [ ] Cystoscopy: [ ]',
     'Uterine weight: [ ] g'], opClose));
-  add('NT-OP-TAH', 'op', 'Abdominal Hysterectomy', 'abdominal hysterectomy tah', opCommon('Abdominal Hysterectomy', 'abdominal hysterectomy [with / without] [salpingectomy / salpingo-oophorectomy]').concat([
+  add('NT-OP-TAH', 'op', 'Abdominal Hysterectomy', 'abdominal hysterectomy tah', opCommon('Abdominal Hysterectomy', 'abdominal hysterectomy [with / without] [salpingectomy / salpingo-oophorectomy]', 'skin').concat([
     'Incision: [Pfannenstiel / midline vertical / other]',
     'Findings: [ ]',
     'Technique: [ ]',
     'Adnexa: [conserved / ]',
     'Vaginal cuff / cervical stump: [ ]',
     'Ureters: [ ]'], opClose));
-  const tors = approach => opCommon((approach === 'lap' ? 'Laparoscopy' : 'Laparotomy') + ' for Adnexal Torsion', (approach === 'lap' ? 'laparoscopy' : 'laparotomy') + ' for adnexal torsion').concat([
+  const tors = approach => opCommon((approach === 'lap' ? 'Laparoscopy' : 'Laparotomy') + ' for Adnexal Torsion', (approach === 'lap' ? 'laparoscopy' : 'laparotomy') + ' for adnexal torsion', 'skin').concat([
     approach === 'lap' ? 'Entry: [ ] Port placement: [ ]' : 'Incision: [ ]',
     'Findings: side [left / right] Structure involved [ovary / tube / both] Number of twists [ ] Appearance before detorsion: [ ]',
     'Detorsion: [ ] Appearance after detorsion: [ ]',
@@ -271,7 +273,7 @@
     approach === 'lap' ? 'Conversion to laparotomy: [no / yes — reason ]' : 'Reason for laparotomy: [ ]'], opClose);
   add('NT-OP-TORSLAP', 'op', 'Laparoscopy for Adnexal Torsion', 'torsion detorsion laparoscopy', tors('lap'));
   add('NT-OP-TORSOPEN', 'op', 'Laparotomy for Adnexal Torsion', 'torsion detorsion laparotomy open', tors('open'));
-  add('NT-OP-OOPH', 'op', 'Laparoscopy for Oophorectomy', 'oophorectomy laparoscopy adnexectomy', opCommon('Laparoscopy for Oophorectomy', 'laparoscopic [oophorectomy / salpingo-oophorectomy], side [left / right / bilateral]').concat([
+  add('NT-OP-OOPH', 'op', 'Laparoscopy for Oophorectomy', 'oophorectomy laparoscopy adnexectomy', opCommon('Laparoscopy for Oophorectomy', 'laparoscopic [oophorectomy / salpingo-oophorectomy], side [left / right / bilateral]', 'skin').concat([
     'Entry: [ ] Port placement: [ ]',
     'Findings: [ ]',
     'Procedure: [ ] Specimen retrieval: [ ]',

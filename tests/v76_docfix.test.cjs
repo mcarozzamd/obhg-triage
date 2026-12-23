@@ -52,10 +52,10 @@ test('M2: postpartum severe features without severe-range BP are labeled "with s
 
 test('M3: non-severe chronic hypertension gets chronic HTN delivery timing, not gestational HTN 37w0d timing', () => {
   const a = ap('chronic htn at 38w0d BP 150/96');
-  assert.match(a, /controlled without medication: plan delivery at 38w0d–39w6d/);
+  assert.match(a, /plan delivery at 37w0d–39w6d if on antihypertensive medication, or 38w0d–39w6d if controlled without medication/); // med status unstated: do not assert 'controlled without medication' (Doc pass 2)
   assert.doesNotMatch(a, /Plan delivery at 37w0d or now/);
   assert.match(a, /earlier if superimposed preeclampsia/);
-  assert.match(a, /Continue or titrate antihypertensive/);
+  assert.match(a, /If on antihypertensive medication, continue or titrate/); // med status unstated (Doc pass 2)
   const b = ap('chronic hypertension on labetalol at 38w');
   assert.match(b, /on antihypertensive medication: plan delivery at 37w0d–39w6d/);
   const c = ap('chronic htn with superimposed preeclampsia at 36w');
@@ -153,7 +153,7 @@ test('SF ANT-05: DKA branch (even when the engine has no match)', () => {
 
 test('SF PP-01: TXA dose/timing, intrauterine tamponade naming, Pit+2 trigger, fibrinogen; negated PPH gives blank assessment not Anemia', () => {
   const t = ap('PPH QBL 1500');
-  assert.match(t, /Tranexamic acid 1 g IV, ideally within 3 h of birth/);
+  assert.match(t, /Tranexamic acid 1 g IV when first-line uterotonics fail, ideally within 3 h of birth/);
   assert.match(t, /Intrauterine tamponade: JADA first; Bakri if unavailable\/inappropriate \(place early from 1000 mL\)/);
   assert.doesNotMatch(t, /Intrauterine device/);
   assert.match(t, /Pit\+2/);
@@ -171,14 +171,14 @@ test('SF SYS-02: CSM local VTE prophylaxis rules', () => {
   assert.match(t, /enoxaparin no sooner than 12 h after neuraxial anesthesia, or 4 h after epidural catheter removal, whichever is later/);
   assert.match(t, /COVID-19, pharmacologic prophylaxis \(LMWH\/UFH\) for at least 10 days after discharge/);
   assert.match(t, /symptomatic influenza, in-hospital prophylaxis only, until discharge/);
-  assert.match(t, /neither COVID-19 nor influenza extended prophylaxis applies after vaginal delivery/);
+  assert.match(t, /Neither COVID-19 nor influenza extended prophylaxis applies after vaginal delivery/); assert.doesNotMatch(t, /CSM:/);
 });
 
 test('SF LND-03/04/05, ANT-CSABX, SYS-01 wording', () => {
   assert.match(ap('failed induction'), /cervical ripening \(if needed\), rupture of membranes, and about 24 h of oxytocin/);
   assert.match(ap('chorioamnionitis at 39w'), /antipyretic \(acetaminophen\) together with antibiotics/);
   assert.match(ap('GBS positive in labor, penicillin allergy anaphylaxis'), /clindamycin if the isolate is susceptible; vancomycin if resistant or susceptibility unknown/);
-  assert.match(ap('cesarean prophylaxis'), /Redose cefazolin if surgery lasts >4 h or blood loss exceeds 1,500 mL/);
+  assert.match(ap('cesarean prophylaxis'), /Redose cefazolin if surgery lasts >4 h from the preoperative dose or blood loss exceeds 1,500 mL/);
   const s = ap('sepsis postpartum');
   assert.doesNotMatch(s, /Fetal monitoring/); assert.match(s, /Postpartum sepsis/);
   assert.match(ap('sepsis at 32w'), /Fetal monitoring if viable/);
