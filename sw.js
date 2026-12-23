@@ -33,7 +33,7 @@ const PREFIX = 'obhg-triage-';
 // v63 (11 Dec 2026): Super Coder section (women's health CPT + ICD-10-CM quick reference with the Jan 2027 maternity CPT changes; static offline data, no storage, no network).
 // v62 (11 Dec 2026): Patient log -> Unit board reverse transfer made easy to reach: a To board button under each current-shift entry number, plus Add to log + Unit board on the new-entry form. The placement sheet lists every room as empty or occupied (occupied rooms cannot be picked), warns when the logged room is taken, asks before adding with no room, and notes when the same initials are already unassigned. No clinical content changed.
 // v72 (19 Dec 2026): Clinician Hub (hub.html) with Corporate & Division calendars, curated Ob Exchange Quick Links and Who to Call, driven by js/org-config.js; one-line brand switch (activeBrand) and ?brand=obhg preview for the OBHG rebrand. hub.html is cached under its own navigation key. No clinical content changed; js/content.js untouched.
-const CACHE = PREFIX + 'v76-test-2026-12-23-notes-ap-doc2';
+const CACHE = PREFIX + 'v76-test-2026-12-23-notes-ap-samples';
 const ASSETS = [
   './',
   './index.html',
@@ -68,6 +68,7 @@ const ASSETS = [
   './css/handoff.css',
   './js/board-import.js',
   './js/note-templates.js',
+  './js/note-samples.js',
   './js/notes-ui.js',
   './css/notes.css',
   './css/board-import.css',

@@ -4,7 +4,7 @@
  * Typed text passes through the privacy guard (names, dates, MRNs, phone numbers removed). */
 (function () {
   'use strict';
-  const NT = self.NoteTemplates, AP = self.APClinical, PG = self.PrivacyGuard;
+  const NT = self.NoteTemplates, AP = self.APClinical, PG = self.PrivacyGuard, NS = self.NoteSamples;
   if (!NT) return;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = new Map(); // template id -> { key: value } (memory only)
@@ -12,6 +12,9 @@
   const noPrefill = new Set(); // template ids cleared with "Clear this template": board/log pre-fill is not re-applied to them
   let ctx = null;          // non-identifying clinical context (Unit board), memory only
   let sheet = null, current = null, filter = '', cat = '';
+  let mode = 'fill';           // 'fill' = Fill-in templates, 'sample' = Sample templates (generic, never uses ctx or drafted)
+  let sampleId = null;         // open sample
+  const sampleEdits = new Map(); // sample id -> edited text (memory only)
 
   // Non-identifying clinical context keys accepted from the Unit board, Patient log and Clinician (in memory only).
   const CTX_KEYS = ['source', 'age', 'gp', 'ga', 'indication', 'status', 'notes', 'mode', 'ppd', 'next_step', 'hpi', 'diagnosis', 'disposition', 'plan',
@@ -50,7 +53,7 @@
     document.body.appendChild(sheet);
     sheet.addEventListener('click', ev => { if (ev.target === sheet) close(); });
     sheet.querySelector('#notes-close').onclick = close;
-    sheet.querySelector('#notes-back').onclick = () => showList();
+    sheet.querySelector('#notes-back').onclick = () => { if (sampleId) mode = 'sample'; showList(); };
     sheet.addEventListener('input', onInput);
     sheet.addEventListener('change', onInput);
     sheet.addEventListener('click', onClick);
@@ -59,7 +62,7 @@
   function open() { ensureSheet(); sheet.hidden = false; document.body.classList.add('notes-open'); }
   function close() { if (!sheet) return; clearAll(); sheet.hidden = true; document.body.classList.remove('notes-open'); }
   function clearAll() {
-    store.clear(); ctx = null; current = null; drafted = null; noPrefill.clear();
+    store.clear(); ctx = null; current = null; drafted = null; noPrefill.clear(); sampleEdits.clear(); sampleId = null; mode = 'fill';
     if (sheet) sheet.querySelectorAll('input, textarea, select').forEach(el => { if (el.tagName === 'SELECT') el.selectedIndex = 0; else el.value = ''; });
     if (sheet) sheet.querySelector('#notes-body').innerHTML = '';
   }
@@ -87,7 +90,9 @@
     sheet.querySelector('#notes-back').hidden = true;
     sheet.querySelector('#notes-title').textContent = 'Note templates';
     const q = filter.trim().toLowerCase();
-    let h = '<p class="notes-banner">TEST BUILD · Provisional templates for review. Fill in on screen, merge an A&amp;P, then copy. Nothing is saved.</p>';
+    let h = modeToggle();
+    if (mode === 'sample' && NS) { showSampleList(h); return; }
+    h += '<p class="notes-banner">TEST BUILD · Provisional templates for review. Fill in on screen, merge an A&amp;P, then copy. Nothing is saved.</p>';
     h += ctxLine();
     h += '<p class="notes-draft" data-notes-draft-state hidden></p>';
     if (ctx && drafted) h += '<details class="notes-ctx-ap"><summary>A&amp;P drafted from this patient (merged with "Add / merge A&amp;P")</summary><pre class="notes-preview">' + esc(drafted.text) + '</pre></details>';
@@ -104,6 +109,48 @@
     if (!n) h += '<p>No templates match.</p>';
     sheet.querySelector('#notes-body').innerHTML = h;
     updateDraftButtons();
+  }
+
+  // ---------- sample templates (generic filled examples; never read ctx, drafted, board, log or clinician data) ----------
+  const SAMPLE_BANNER = () => '<p class="notes-banner notes-sample-banner" role="note"><b>' + esc(NS && NS.BANNER ? NS.BANNER : 'GENERIC SAMPLE — No patient data loaded. Verify and edit every clinical detail before signing in the chart.') + '</b></p>';
+  function modeToggle() {
+    if (!NS) return '';
+    return '<div class="notes-modes" role="tablist" aria-label="Template type"><button type="button" role="tab" data-notes-mode="fill" aria-selected="' + (mode !== 'sample') + '" class="' + (mode !== 'sample' ? 'on' : '') + '">Fill-in templates</button>' +
+      '<button type="button" role="tab" data-notes-mode="sample" aria-selected="' + (mode === 'sample') + '" class="' + (mode === 'sample' ? 'on' : '') + '">Sample templates</button></div>';
+  }
+  function showSampleList(h) {
+    current = null; sampleId = null;
+    sheet.querySelector('#notes-back').hidden = true;
+    sheet.querySelector('#notes-title').textContent = 'Sample templates';
+    const q = filter.trim().toLowerCase();
+    h += SAMPLE_BANNER();
+    h += '<p class="notes-sample-sub">Completely filled, generic examples of all ' + NS.items.length + ' templates, ready to copy and adjust. Nothing is saved.</p>';
+    h += '<input type="search" id="notes-q" class="notes-q" placeholder="Search sample templates (e.g. vacuum, postpartum, torsion)" value="' + esc(filter) + '" autocomplete="off" spellcheck="false" aria-label="Search sample templates">';
+    h += '<div class="notes-cats"><button type="button" data-notes-cat="" class="' + (!cat ? 'on' : '') + '">All</button>' + NT.categories.map(([id, name]) => '<button type="button" data-notes-cat="' + id + '" class="' + (cat === id ? 'on' : '') + '">' + esc(name) + '</button>').join('') + '</div>';
+    let n = 0;
+    for (const [cid, cname] of NT.categories) {
+      if (cat && cat !== cid) continue;
+      const its = NT.items.filter(t => t.cat === cid && NS.byId(t.id)).filter(t => !q || (t.title + ' ' + t.aliases).toLowerCase().includes(q));
+      if (!its.length) continue;
+      h += '<div class="notes-grp">' + esc(cname) + ' (' + its.length + ')</div>';
+      for (const t of its) { n++; h += '<button type="button" class="notes-item notes-sample-item" data-notes-sample="' + t.id + '">' + esc(t.title) + '</button>'; }
+    }
+    if (!n) h += '<p>No sample templates match.</p>';
+    sheet.querySelector('#notes-body').innerHTML = h;
+  }
+  function sampleText(id) { const s = NS && NS.byId(id); return sampleEdits.has(id) ? sampleEdits.get(id) : (s ? s.text : ''); }
+  function showSample(id) {
+    const t = NT.byId(id); if (!NS || !NS.byId(id) || !t) return;
+    open(); current = null; sampleId = id; mode = 'sample';
+    sheet.querySelector('#notes-back').hidden = false;
+    sheet.querySelector('#notes-title').textContent = 'Sample: ' + t.title;
+    let h = SAMPLE_BANNER();
+    h += '<label class="notes-lab"><span>Sample note (edit here before copying)</span><textarea id="notes-sample-text" class="notes-sample-text" rows="22" spellcheck="false" autocomplete="off" aria-label="Sample note text">' + esc(sampleText(id)) + '</textarea></label>';
+    h += '<div class="notes-actions"><button type="button" class="primary" data-notes-sample-copy>Copy sample</button><button type="button" data-notes-sample-reset>Reset sample</button></div>';
+    h += '<div id="notes-fallback" hidden><p class="notes-warn">Copy not available here. Press and hold the text below, then Select All and Copy.</p><textarea id="notes-sel" rows="8" readonly></textarea></div>';
+    h += '<p class="notes-status" id="notes-status" role="status"></p>';
+    const body = sheet.querySelector('#notes-body'); body.innerHTML = h;
+    sheet.querySelector('.notes-panel').scrollTop = 0;
   }
 
   // ---------- template editor ----------
@@ -237,6 +284,7 @@
 
   function onInput(ev) {
     const el = ev.target;
+    if (el.id === 'notes-sample-text') { if (sampleId) sampleEdits.set(sampleId, el.value); return; }
     if (el.id === 'notes-q') { filter = el.value; const pos = el.selectionStart; showList(); const q = sheet.querySelector('#notes-q'); if (q) { q.focus(); try { q.setSelectionRange(pos, pos); } catch (_) {} } return; }
     if (!current) return;
     const vals = store.get(current.id) || {}; store.set(current.id, vals);
@@ -251,11 +299,12 @@
   }
   function status(msg) { const s = sheet && sheet.querySelector('#notes-status'); if (s) s.textContent = msg || ''; }
 
-  function copyText(t) {
+  function copyText(t, doneMsg) {
+    const done = doneMsg || 'Copied full note';
     const fallback = () => { const ta = document.createElement('textarea'); ta.value = t; ta.setAttribute('readonly', ''); ta.className = 'copybuf'; document.body.appendChild(ta); ta.focus(); ta.select(); ta.setSelectionRange(0, t.length); let ok = false; try { ok = document.execCommand('copy'); } catch (_) {} ta.remove(); return ok; };
     const manual = () => { const f = sheet.querySelector('#notes-fallback'); if (f) { f.hidden = false; const s = sheet.querySelector('#notes-sel'); s.value = t; s.focus(); s.select(); } status('Select and copy manually'); };
-    if (fallback()) { status('Copied full note'); return; }
-    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => status('Copied full note'), manual); else manual();
+    if (fallback()) { status(done); return; }
+    if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => status(done), manual); else manual();
   }
 
   function mergeDraft() {
@@ -279,6 +328,10 @@
 
   function onClick(ev) {
     const b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.notesMode) { mode = b.dataset.notesMode === 'sample' && NS ? 'sample' : 'fill'; filter = ''; cat = ''; showList(); return; }
+    if (b.dataset.notesSample) { showSample(b.dataset.notesSample); return; }
+    if (b.hasAttribute('data-notes-sample-copy')) { const ta = sheet.querySelector('#notes-sample-text'); copyText(ta ? ta.value : sampleText(sampleId), 'Copied sample'); return; }
+    if (b.hasAttribute('data-notes-sample-reset')) { sampleEdits.delete(sampleId); showSample(sampleId); status('Sample reset'); return; }
     if (b.dataset.notesOpen) { showTemplate(b.dataset.notesOpen); return; }
     if (b.dataset.notesCat != null) { cat = b.dataset.notesCat; showList(); return; }
     if (!current) return;
@@ -292,13 +345,13 @@
 
   // Buttons anywhere on the page: data-notes-launch opens the list; data-notes-use opens the list keeping the drafted A&P.
   document.addEventListener('click', ev => {
-    const l = ev.target.closest('[data-notes-launch]'); if (l) { ev.preventDefault(); if (l.dataset.notesKeepCtx !== '1') { ctx = null; drafted = null; noPrefill.clear(); } showList(); return; }
+    const l = ev.target.closest('[data-notes-launch]'); if (l) { ev.preventDefault(); if (l.dataset.notesKeepCtx !== '1') { ctx = null; drafted = null; noPrefill.clear(); } mode = 'fill'; sampleId = null; showList(); return; }
   });
   window.addEventListener('pagehide', () => { drafted = null; close(); });
 
   self.NotesUI = {
-    openList: (context) => { ctx = cleanCtx(context); noPrefill.clear(); if (!ctx) drafted = null; filter = ''; if (ctx) draftFromCtx(); showList(); },
-    openTemplate: (id, context) => { ctx = cleanCtx(context); noPrefill.clear(); if (!ctx) drafted = null; showTemplate(id); },
+    openList: (context) => { mode = 'fill'; sampleId = null; ctx = cleanCtx(context); noPrefill.clear(); if (!ctx) drafted = null; filter = ''; if (ctx) draftFromCtx(); showList(); },
+    openTemplate: (id, context) => { mode = 'fill'; sampleId = null; ctx = cleanCtx(context); noPrefill.clear(); if (!ctx) drafted = null; showTemplate(id); },
     _ctx: () => ctx,
     setDraft, getDraft: () => drafted, close,
     _compose: id => compose(NT.byId(id)), _store: store

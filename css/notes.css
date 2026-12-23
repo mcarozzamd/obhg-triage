@@ -35,3 +35,10 @@
 .ap-clean-btns{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0}
 .ap-ref summary{cursor:pointer}
 .board-notes-btn,.ap-note-btn{min-height:40px}
+.notes-modes{display:flex;gap:0;margin:8px 0 6px;border:1px solid #0B3D5C;border-radius:10px;overflow:hidden}
+.notes-modes button{flex:1 1 0;border:0;border-radius:0;min-height:42px;background:#fff;color:#0B3D5C;font-weight:600}
+.notes-modes button.on{background:#0B3D5C;color:#fff}
+.notes-sample-banner{background:#fde8e8;border-color:#d98a8a;color:#7a1f1f}
+.notes-sample-sub{font-size:.85rem;color:#4a5b6a;margin:4px 0 6px}
+.notes-sample-item{border-left:4px solid #b5533c}
+.notes-sample-text{width:100%;box-sizing:border-box;font:14px/1.4 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
