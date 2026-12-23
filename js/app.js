@@ -549,7 +549,7 @@
   });
   showSvc();
 
-  // ---------- clean clinical A&P + note templates (test build, 23 Dec 2026) ----------
+  // ---------- clean clinical A&P + note templates (v76, 23 Dec 2026) ----------
   let lastClean = null, clinClean = null;
   function showRef(detId, sumId, bodyId, ap) {
     const det = $(detId); if (!det) return;
@@ -572,7 +572,7 @@
     if (ok) return done(true);
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(() => done(true), () => done(false)); else done(false);
   }
-  // Test build 23 Dec 2026 (Mike): non-identifying clinical fields from the active Patient log entry / Clinician HPI, in memory, for note pre-fill. Never initials.
+  // v76, 23 Dec 2026 (Mike): non-identifying clinical fields from the active Patient log entry / Clinician HPI, in memory, for note pre-fill. Never initials.
   function notesFacts(text) {
     try { const r = E.triage(text, C, CODE_TABLES, CODE_VALIDATION); return r && r.facts || {}; } catch (_) { return {}; }
   }
@@ -630,7 +630,7 @@
     if (!r.top && rt) { const rf = applyRoutine(rt, false); $('lg-sugg').innerHTML = '<p><b>No card match. Routine encounter suggested: ' + esc(rf.set.label) + '</b> (codes filled where empty; provider verifies before billing). Tap a routine button to change.</p>'; }
     else if (r.top && rt) $('lg-sugg').innerHTML += '<p class="alt-tag">Routine encounter? <button type="button" class="small" data-rt="' + esc(rt) + '">' + esc(RC.sets.find(x => x.id === rt).label) + '</button></p>';
     lastAP = SL.assessPlan(r, fl, rt && !r.top ? RC.sets.find(x => x.id === rt) : null, C, routineDos());
-    // Clean clinical A&P (test build 23 Dec 2026): paste-ready wording; the card source draft (lastAP) stays internal.
+    // Clean clinical A&P (v76, 23 Dec 2026): paste-ready wording; the card source draft (lastAP) stays internal.
     const cleanAP = self.APClinical ? self.APClinical.build(r, Object.assign({}, fl, { summary: text }), rt && !r.top ? RC.sets.find(x => x.id === rt) : null, C) : { text: lastAP.text };
     lastClean = cleanAP;
     $('lg-triage').hidden = false; $('lg-ap').value = cleanAP.text; $('lg-flow-reference').hidden = true;

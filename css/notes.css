@@ -1,4 +1,4 @@
-/* Note templates + clean A&P (test build, 23 Dec 2026) */
+/* Note templates + clean A&P (v76, 23 Dec 2026) */
 .notes-sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1200;display:flex;align-items:flex-end;justify-content:center}
 .notes-sheet[hidden]{display:none}
 .notes-panel{background:#fff;color:#14202b;width:100%;max-width:760px;max-height:94vh;overflow:auto;-webkit-overflow-scrolling:touch;border-radius:14px 14px 0 0;padding:0 14px 18px}

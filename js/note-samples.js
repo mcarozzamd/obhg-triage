@@ -1,4 +1,4 @@
-/* Generic filled sample notes for all 28 note templates (test build, 23 Dec 2026).
+/* Generic filled sample notes for all 28 note templates (v76, 23 Dec 2026).
  * Standalone examples for teaching: no patient data is used or stored. The blank fill-in templates
  * stay in js/note-templates.js unchanged. */
 (function (root) {

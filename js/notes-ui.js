@@ -1,4 +1,4 @@
-/* Note templates + A&P composer UI (test build, 23 Dec 2026).
+/* Note templates + A&P composer UI (v76, 23 Dec 2026).
  * On-screen fill-in and A&P merge. Everything stays in memory on this page: nothing is saved to localStorage,
  * sessionStorage, IndexedDB, cookies or the URL, nothing is sent, and all typed text is cleared on close or pagehide.
  * Typed text passes through the privacy guard (names, dates, MRNs, phone numbers removed). */
@@ -105,7 +105,7 @@
     const q = filter.trim().toLowerCase();
     let h = modeToggle();
     if (mode === 'sample' && NS) { showSampleList(h); return; }
-    h += '<p class="notes-banner">TEST BUILD · Provisional templates for review. Fill in on screen, merge an A&amp;P, then copy. Nothing is saved.</p>';
+    h += '<p class="notes-banner">Fill in on screen, merge an A&amp;P, then copy. Nothing is saved.</p>';
     h += ctxLine();
     h += '<p class="notes-draft" data-notes-draft-state hidden></p>';
     if (ctx && drafted) h += '<details class="notes-ctx-ap"><summary>A&amp;P drafted from this patient (merged with "Add / merge A&amp;P")</summary><pre class="notes-preview">' + esc(drafted.text) + '</pre></details>';
@@ -248,7 +248,7 @@
     { const d = draftFor(t); if (d && vals.ap == null && !noPrefill.has(id)) vals.ap = noteAP(d.text); }
     sheet.querySelector('#notes-back').hidden = false;
     sheet.querySelector('#notes-title').textContent = t.title;
-    let h = '<p class="notes-banner">TEST BUILD · Provisional. Blanks stay blank until you fill them. Nothing is saved.</p>' + ctxLine();
+    let h = '<p class="notes-banner">Blanks stay blank until you fill them. Nothing is saved.</p>' + ctxLine();
     h += '<div class="notes-fields">';
     t.items.forEach((it, ti) => {
       if (it.t === 'h') { h += '<h3 class="notes-h">' + esc(it.text) + '</h3>'; return; }

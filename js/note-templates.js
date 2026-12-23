@@ -1,4 +1,4 @@
-/* Note templates (test build, 23 Dec 2026). 28 blank documentation templates for on-screen fill-in and A&P merge.
+/* Note templates (v76, 23 Dec 2026). 28 blank documentation templates for on-screen fill-in and A&P merge.
  * Every variable starts blank. No pre-filled normal findings, counts, complications, dates, times or names.
  * Nothing typed here is saved or sent. PROVISIONAL wording, awaiting clinical review.
  * Line syntax: "Label: value" field lines; "## Heading"; plain lines are fixed text.

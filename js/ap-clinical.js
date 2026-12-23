@@ -1,4 +1,4 @@
-/* Clean clinical Assessment & Plan (test build, 23 Dec 2026). On-device, rule-based, no AI, nothing stored.
+/* Clean clinical Assessment & Plan (v76, 23 Dec 2026). On-device, rule-based, no AI, nothing stored.
  * Builds paste-ready A&P text from curated per-condition phrase sets chosen by the triage engine's facts.
  * The copied text never contains card codes, triage-ranking wording, card section labels, teaching text, codes or footers.
  * The matched guideline card stays available on screen as a collapsed reference only.

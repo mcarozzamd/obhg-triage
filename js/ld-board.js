@@ -1458,7 +1458,7 @@ function bindDynamic(root) {
   root.querySelectorAll("button.ap-note-btn").forEach(btn => {
     btn.addEventListener("click", ev => {
       ev.preventDefault(); ev.stopPropagation();
-      // Test build 23 Dec 2026: pass only non-identifying clinical fields, in memory, to the A&P / note composer. Never initials or room.
+      // v76, 23 Dec 2026: pass only non-identifying clinical fields, in memory, to the A&P / note composer. Never initials or room.
       const p = btn.hasAttribute("data-ap-note-un") ? (state.unassigned || [])[Number(btn.dataset.apNoteUn)] : patientAt(btn.dataset.apNoteRoom); if (!p || !window.NotesUI) return;
       window.NotesUI.openList(notesContextFor(p));
     });
@@ -2993,7 +2993,7 @@ function commitBoardToLog(room) {
 }
 
 
-/* Test build 23 Dec 2026 (Mike): full in-memory note pre-fill from the board. Non-identifying clinical fields only; never initials, room, names, MRN or DOB. */
+/* v76, 23 Dec 2026 (Mike): full in-memory note pre-fill from the board. Non-identifying clinical fields only; never initials, room, names, MRN or DOB. */
 function notesContextFor(p) {
   const fv = k => { try { const x = fget(p, k); return x && x.value ? String(x.value).trim() : ""; } catch (_) { return ""; } };
   const ctx = { source: "board" };
@@ -3011,7 +3011,7 @@ function notesContextFor(p) {
   return ctx;
 }
 
-/* Test build 23 Dec 2026 (Mike): add an existing board patient to the Patient log later (e.g. care taken over after initially declining). */
+/* v76, 23 Dec 2026 (Mike): add an existing board patient to the Patient log later (e.g. care taken over after initially declining). */
 function logMatchForBoard(room, p) {
   try {
     const SL = self.ShiftLog; if (!SL || !SL.Store) return null;
@@ -3065,7 +3065,7 @@ render = function() {
   wireAddToLogButtons();
 };
 
-/* Test build 23 Dec 2026: add a patient from a note built in the Note generator as unassigned (explicit tap only). */
+/* v76, 23 Dec 2026: add a patient from a note built in the Note generator as unassigned (explicit tap only). */
 window.LDBoardAPI = {
   addUnassigned(p) {
     const init = String(p && p.initials || "").trim().toUpperCase();
