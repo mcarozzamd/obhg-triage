@@ -29,15 +29,19 @@
     return '';
   }
   // Remove leading initials/demographics from free text so they are not repeated after the demographics line.
+  // Leading 2-3 letter uppercase initials ("AA 30 yo ...", "BB postpartum day 1 ...") when the initials field was not passed.
+  const LEAD_INITIALS = /^([A-Z]{2,3})[\s,.:;-]+(?=\d{1,3}\s*(?:yo|y\/o|y\.o\.|yrs?|years?[- ]old|yof)\b|G\s*\d|\d{1,2}\s*\/\s*\d{1,2}\b|(?:postpartum|post[- ]partum|PPD|s\/p)\b|[A-Za-z])/;
+  const NOT_INITIALS = /^(?:BP|HR|PP|PPD|POD|GA|DM|IUFD|IUGR|PROM|SROM|PPROM|PTL|SVD|GBS|UTI|PIH|GHTN|CHTN|IOL|CS|PPH|IUP|EDD|EGA|NST|BPP|FHR|DKA|VTE|DVT|PE|VBAC|TOLAC|EBL|QBL|ROM|AFI|EFW|BMI|HIV|HSV|Rh|AB|IV|IM|PO|SQ|SC|OB|OR|US|CT|FH|FM|PT|OT|UA|UC|CXR|EKG|ECG|MRI|CBC|AST|ALT|LDH|BPP|AFI|MVP|IUFD|IUGR|SAB|TAB|EPL|PUL|GTD|PID|TOA|AUB|IUD|BTL|D&C|DC|HX|PMH|ROS|NKDA|GDM|T1DM|T2DM|A1|A2|HELLP|SOB|CP|HA|N|V|FHR|CTX|AROM|VBAC|LGA|SGA|EFW|BTL|TL|POC|RPOC|MVA|MVC|IPV|SUD|OUD|MOUD|MAT|STI|STD|BV|TVUS|TAUS|MMR|TDAP|RHIG|RhoGAM|COVID|FLU)$/;
   function stripDemo(text, initials) {
     let h = clean(text);
     for (let i = 0; i < 4; i++) {
       const before = h;
+      const li = LEAD_INITIALS.exec(h); if (li && !NOT_INITIALS.test(li[1])) h = h.slice(li[0].length);
       if (initials && new RegExp('^' + initials.replace(/[^A-Za-z0-9]/g, '') + '\\b[\\s,.:;-]*', 'i').test(h)) h = h.replace(new RegExp('^' + initials.replace(/[^A-Za-z0-9]/g, '') + '\\b[\\s,.:;-]*', 'i'), '');
       h = h.replace(/^\d{1,3}\s*(?:yo|y\/o|y\.o\.|yrs?|years?[- ]old|yof)\b[\s,]*/i, '')
         .replace(/^(?:G|gravida)\s*\d{1,2}(?:\s*P\s*\d{1,2}(?:\d{2,4})?)?\b[\s,]*/i, '')
         .replace(/^\d{1,2}\s*\/\s*\d{1,2}\b[\s,]*/, '')
-        .replace(/^(?:at\s+)?\d{1,2}\s*(?:w|wk|wks|weeks?)(?:\s*[+.]?\s*\d\s*(?:d|days?)?)?\b(?:\s*(?:gestation|GA|IUP))?[\s,]*/i, '')
+        .replace(/^(?:at\s+)?\d{1,2}\s*(?:w|wk|wks|weeks?)(?:\s*[+.]?\s*\d\s*(?:d|days?)?)?\b(?:\s*(?:gestation|GA|IUP)\b(?!al))?[\s,]*/i, '')
         .replace(/^(?:with|w\/|c\/o|who is|presents? with|presenting with)\s+/i, '');
       if (h === before) break;
     }
@@ -45,8 +49,73 @@
   }
   function stripPP(h, f) {
     if (!f.postpartum) return h;
-    return h.replace(/^(?:\d+\s*(?:h|hr|hrs|hours?|d|days?|w|wk|weeks?)\s+)?(?:postpartum|post[- ]partum|s\/p|status post)\b[\s,]*/i, '').replace(/^(?:with|w\/)\s+/i, '').trim();
+    return h.replace(/^(?:\d+\s*(?:h|hr|hrs|hours?|d|days?|w|wk|weeks?)\s+)?(?:postpartum|post[- ]partum|s\/p|status post)\b[\s,]*/i, '')
+      .replace(/^(?:PPD|PP day|postpartum day|post-partum day)\s*#?\s*\d{1,2}\b[\s,]*/i, '').replace(/^(?:with|w\/)\s+/i, '').trim();
   }
+  // "postpartum (day 1) with day 1 BP ..." -> drop the day repeated in the HPI when the demographics already show it.
+  function dedupePPDay(h, f) {
+    if (!f.postpartum || !f.ppText) return h;
+    const m = clean(f.ppText).match(/^(?:day\s*)?(\d{1,2})\s*([a-z]*)$/i); if (!m) return h;
+    const n = m[1], u = (m[2] || 'day').toLowerCase();
+    const unit = u[0] === 'h' ? '(?:h|hrs?|hours?)' : u[0] === 'w' ? '(?:w|wks?|weeks?)' : '(?:d|days?)';
+    const sp = '\\s*';
+    const dayWord = u[0] === 'd' ? '(?:(?:PPD|POD|PP day|postpartum day)' + sp + '#?' + sp + n + '|day' + sp + n + '|' + n + sp + unit + ')' : '(?:' + n + sp + unit + '|day' + sp + n + ')';
+    return h.replace(new RegExp('^(?:' + dayWord + ')\\b[\\s,]*', 'i'), '').replace(/^(?:with|w\/)\s+/i, '').trim();
+  }
+
+  // ---------- severity / text helpers (Doc clinical pass, 23 Dec 2026) ----------
+  const NEG_BEFORE = /\b(?:no|not|without|denies|denied|deny|negative for|ruled out|r\/o|absent|resolved|neg)\b(?:\s+(?:any|evidence|of|signs?|for|longer|prior|current|the|a|an|new))*\s*$/i;
+  // True if re matches somewhere in text and that match is not preceded by a negation in the same clause.
+  function stated(text, re) {
+    const g = new RegExp(re.source, re.flags.includes('g') ? re.flags : re.flags + 'g'); let m;
+    while ((m = g.exec(text))) {
+      const pre = text.slice(Math.max(0, m.index - 45), m.index).replace(/^.*[.;,]\s*/, '');
+      const after = text.slice(m.index + m[0].length, m.index + m[0].length + 25);
+      if (!NEG_BEFORE.test(pre) && !/^\s*[:\-]?\s*(?:no|none|negative|neg|absent|resolved|denied|denies)\b/i.test(after)) return true;
+      if (m[0].length === 0) g.lastIndex++;
+    }
+    return false;
+  }
+  function labSevere(text) {
+    let m;
+    const plt = /\b(?:platelets?|plt|plts)\b\s*(?:count\s*)?(?:of\s+|[:=]\s*)?(\d[\d,.]*)\s*(k|thousand)?/gi;
+    while ((m = plt.exec(text))) { let v = parseFloat(m[1].replace(/,/g, '')); if (m[2] || v < 1000) v = v * 1000; if (v > 0 && v < 100000) return true; }
+    const cr = /\b(?:creatinine|creat|cr)\b\s*(?:of\s+|[:=]\s*)?(\d+(?:\.\d+)?)/gi;
+    while ((m = cr.exec(text))) { const v = parseFloat(m[1]); if (v > 1.1 && v < 20) return true; }
+    const lft = /\b(ast|alt|sgot|sgpt)\b\s*(?:\/\s*(?:ast|alt)\s*)?(?:of\s+|[:=]\s*)?(\d{2,4})\b/gi;
+    while ((m = lft.exec(text))) { if (parseFloat(m[2]) >= 80) return true; } // ≥2× ULN (~40 U/L)
+    if (stated(text, /\b(?:ast|alt|transaminases|liver enzymes|lfts)\b[^.;]{0,30}\b(?:2|two|twice)\s*(?:x|times|fold)\b/i)) return true;
+    return false;
+  }
+  // Severe features stated in the text even when the engine flags (severeBP / severeFeatures) are not set.
+  function severeFromText(text) {
+    text = String(text || '');
+    if (stated(text, /\bsevere[- ]features?\b|\bsevere[- ]pre-?eclampsia\b|\bsevere[- ]range\b|\bhellp\b|\beclampsia\b|\bvisual (?:changes|disturbances?|symptoms)\b|\bscotomata\b|\b(?:ruq|right upper quadrant|epigastric)\s+(?:pain|tenderness)\b|\bpulmonary edema\b/i)) return true;
+    return labSevere(text);
+  }
+  // The engine sets severeFeatures from keyword hits that ignore negation ("no visual changes", "not HELLP").
+  // Trust the engine flag only if at least one severe-feature mention in the text is not negated.
+  const SF_MENTION = /\bhellp\b|\bvisual\b|\bheadaches?\b|\b(?:ruq|right upper quadrant|epigastric)\b|\bseizures?\b|\beclampsia\b|\bpulmonary edema\b|\bsevere[- ]features?\b|\bsevere[- ]pre-?eclampsia\b/gi;
+  function engineSevere(c) {
+    if (c.f.severeBP) return true;
+    if (!c.f.severeFeatures) return false;
+    const text = String(c.text || ''); let m, mentions = 0, positive = 0;
+    SF_MENTION.lastIndex = 0;
+    while ((m = SF_MENTION.exec(text))) {
+      if (/eclampsia/i.test(m[0]) && /pre-?$/i.test(text.slice(Math.max(0, m.index - 4), m.index))) continue;
+      mentions++;
+      const pre = text.slice(Math.max(0, m.index - 45), m.index).replace(/^.*[.;,]\s*/, '');
+      const after = text.slice(m.index + m[0].length, m.index + m[0].length + 25);
+      if (!NEG_BEFORE.test(pre) && !/^\s*[:\-]?\s*(?:no|none|negative|neg|absent|resolved|denied|denies)\b/i.test(after)) positive++;
+    }
+    return mentions === 0 || positive > 0;
+  }
+  const isSevere = c => !!(c.f.severeBP || engineSevere(c)) || severeFromText(c.text);
+  const isHELLP = c => stated(c.text, /\bhellp\b/i);
+  const isChronic = c => /\b(chronic|chtn)\b/i.test(c.text);
+  const isSuperimposed = c => stated(c.text, /\bsuperimposed\b/i);
+  const onMeds = c => stated(c.text, /\b(?:labetalol|nifedipine|hydralazine|amlodipine|methyldopa|aldomet|procardia|norvasc|antihypertensives?|medicated|on (?:bp |blood pressure )?med(?:ication)?s?)\b/i);
+
   function demoLine(ctx) {
     const { fl, f } = ctx; const parts = [];
     const age = clean(fl.age) || (f.age != null ? String(f.age) : '');
@@ -59,6 +128,13 @@
     return parts.join(' ');
   }
 
+  // CSM local postpartum VTE rules (Doc clinical pass).
+  const CSM_VTE = [
+    'CSM: start enoxaparin no sooner than 12 h after neuraxial anesthesia, or 4 h after epidural catheter removal, whichever is later.',
+    'CSM: after cesarean with COVID-19, pharmacologic prophylaxis (LMWH/UFH) for at least 10 days after discharge; after cesarean with symptomatic influenza, in-hospital prophylaxis only, until discharge.',
+    'CSM: neither COVID-19 nor influenza extended prophylaxis applies after vaginal delivery.'
+  ];
+
   // ---------- curated phrase sets ----------
   // Each entry: dx (assessment statement or fn), plan (array or fn), when (optional fn to pick a variant).
   const P = {};
@@ -66,35 +142,54 @@
 
   set(['ANT-04', 'FD-ANT-04'], {
     dx: c => {
-      const chronic = /\b(chronic|chtn)\b/i.test(c.text);
-      const severe = !!(c.f.severeBP || c.f.severeFeatures);
-      if (c.f.postpartum) return severe || c.f.htn ? 'Postpartum hypertension' + (severe ? ' with severe-range BP.' : '.') : 'Postpartum blood pressure evaluation.';
-      if (chronic) return severe ? 'Chronic hypertension with superimposed preeclampsia with severe features.' : 'Chronic hypertension in pregnancy; evaluate for superimposed preeclampsia.';
-      if (severe) return 'Preeclampsia with severe features.';
+      const chronic = isChronic(c);
+      const severe = isSevere(c);
+      if (c.f.postpartum) {
+        if (severe || c.f.htn || /\bpre-?eclampsia\b|\bhellp\b/i.test(c.text)) return (isHELLP(c) ? 'Postpartum HELLP syndrome' : /\bpre-?eclampsia\b/i.test(c.text) ? 'Postpartum preeclampsia' : 'Postpartum hypertension') + (severe ? (c.f.severeBP ? ' with severe-range BP.' : ' with severe features.') : '.');
+        return 'Postpartum blood pressure evaluation.';
+      }
+      if (chronic) return severe ? 'Chronic hypertension with superimposed preeclampsia with severe features.' : isSuperimposed(c) ? 'Chronic hypertension with superimposed preeclampsia without severe features.' : 'Chronic hypertension in pregnancy; evaluate for superimposed preeclampsia.';
+      if (severe) return isHELLP(c) ? 'HELLP syndrome (preeclampsia with severe features).' : 'Preeclampsia with severe features.';
       if (c.w != null && c.w < 20) return 'Hypertension in pregnancy before 20 weeks; evaluate for chronic hypertension.';
       return 'Hypertensive disorder of pregnancy (gestational hypertension vs preeclampsia without severe features).';
     },
     plan: c => {
-      const severe = !!(c.f.severeBP || c.f.severeFeatures);
+      const severe = isSevere(c);
+      const hellp = isHELLP(c);
+      const chronic = isChronic(c);
       const L = [];
       if (c.f.bpReadings) L.push('BP ' + c.f.bpReadings.join(', ') + (severe && c.f.severeBP ? ' (severe range).' : '.'));
       if (c.f.postpartum) {
-        if (severe) L.push('Confirm severe-range BP on a recheck within 15 min; treat within 30–60 min of confirmation (labetalol, hydralazine, or IR nifedipine).', 'Magnesium sulfate for seizure prophylaxis if severe features persist or neurologic symptoms are present.');
+        if (severe) {
+          if (c.f.severeBP) L.push('Confirm severe-range BP on a recheck within 15 min; treat within 30–60 min of confirmation (labetalol, hydralazine, or IR nifedipine).');
+          else L.push('Treat any severe-range BP (≥160/110) within 30–60 min of confirmation (labetalol, hydralazine, or IR nifedipine); recheck BP and trend labs.');
+          L.push('Magnesium sulfate for seizure prophylaxis for postpartum preeclampsia with severe features or eclampsia; do not delay.');
+        }
         else L.push('Repeat BP; start or titrate oral antihypertensive if BP remains ≥140/90.');
-        L.push('Assess for headache, visual changes, RUQ/epigastric pain, and edema.', 'CBC with platelets, creatinine, AST/ALT.', 'BP check within 72 hours of discharge if severe-range BP; otherwise within 7–10 days.');
+        L.push('Assess for headache, visual changes, RUQ/epigastric pain, and edema.', 'CBC with platelets, creatinine, AST/ALT.', 'BP follow-up within 72 hours of discharge if severe hypertension or severe features; otherwise 7–10 days.');
         return L;
       }
       if (severe) {
-        L.push('Confirm severe-range BP on a recheck within 15 min; treat within 30–60 min of confirmation (IV labetalol, IV hydralazine, or oral IR nifedipine).');
-        L.push('Start magnesium sulfate for seizure prophylaxis with the first antihypertensive.');
+        if (c.f.severeBP) L.push('Confirm severe-range BP on a recheck within 15 min; treat within 30–60 min of confirmation (IV labetalol, IV hydralazine, or oral IR nifedipine).');
+        else L.push('Treat any severe-range BP (≥160/110) within 30–60 min of confirmation (IV labetalol, IV hydralazine, or oral IR nifedipine).');
+        L.push('Start magnesium sulfate for seizure prophylaxis' + (c.f.severeBP ? ' with the first antihypertensive.' : '; do not delay.'));
       } else L.push('Repeat BP; trend BP during observation.');
       L.push('Severe-feature labs: CBC with platelets, creatinine, AST/ALT; urine protein/creatinine.');
       L.push('Assess for headache, visual changes, RUQ/epigastric pain, and dyspnea.');
       L.push(c.w != null && c.w >= 23 ? 'Fetal monitoring (NST/continuous monitoring as appropriate); growth assessment if not recent.' : 'Fetal assessment as appropriate for gestational age.');
-      if (severe) {
+      if (hellp && c.w != null && c.w < 34) {
+        L.push('HELLP: deliver after maternal stabilization (BP control, magnesium, correct coagulopathy); expectant management only if specifically chosen with MFM consultation' + (c.w >= 23 ? '; antenatal corticosteroids if delivery is anticipated within 7 days' : '') + (c.w <= 32 ? '; magnesium for fetal neuroprotection if delivery is anticipated' : '') + '.');
+      } else if (severe) {
         if (c.w != null && c.w >= 34) L.push('Plan delivery now that mother is stabilized.');
-        else if (c.w != null) L.push('If stable, expectant management to 34w0d with maternal and fetal surveillance' + (c.w < 34 && c.w >= 24 ? '; antenatal corticosteroids if delivery is anticipated within 7 days' : '') + (c.w < 32 ? '; magnesium for fetal neuroprotection if delivery is anticipated' : '') + '. Deliver sooner for eclampsia, pulmonary edema, DIC, nonreassuring tracing, abruption, uncontrolled BP, or worsening HELLP.');
+        else if (c.w != null) L.push('If stable, expectant management to 34w0d with maternal and fetal surveillance' + (c.w < 34 && c.w >= 23 ? '; antenatal corticosteroids if delivery is anticipated within 7 days' : '') + (c.w <= 32 ? '; magnesium for fetal neuroprotection if delivery is anticipated' : '') + '. Deliver sooner for eclampsia, pulmonary edema, DIC, nonreassuring tracing, abruption, uncontrolled BP, or worsening HELLP.');
         else L.push('Delivery timing by gestational age and maternal/fetal stability: 34w0d if stable with severe features; sooner for deterioration.');
+      } else if (chronic && !isSuperimposed(c)) {
+        L.push(onMeds(c) ? 'Chronic hypertension on antihypertensive medication: plan delivery at 37w0d–39w6d.' : 'Chronic hypertension, controlled without medication: plan delivery at 38w0d–39w6d.');
+        L.push('Deliver earlier if superimposed preeclampsia with severe features or another maternal/fetal indication develops.');
+        L.push('Continue or titrate antihypertensive medication to keep BP <140/90.');
+      } else if (chronic && isSuperimposed(c)) {
+        L.push('Superimposed preeclampsia without severe features: plan delivery at 37w0d or now if already ≥37w.');
+        L.push('Continue or titrate antihypertensive medication to keep BP <140/90.');
       } else {
         if (c.w != null && c.w >= 37) L.push('Plan delivery at 37w0d or now if already ≥37w.');
         else L.push('Expectant management with outpatient BP monitoring, labs, and antenatal surveillance; deliver at 37w0d if no severe features develop.');
@@ -104,28 +199,48 @@
   });
 
   set(['ANT-11', 'FD-ANT-11'], {
-    dx: 'Eclampsia.',
-    plan: ['Airway, breathing, left lateral positioning, oxygen; protect from injury.', 'Magnesium sulfate load and maintenance per protocol; treat recurrent seizure with additional magnesium.', 'Treat severe-range BP within 30–60 min of confirmation.', 'Continuous fetal monitoring; stabilize the mother before delivery.', 'Plan delivery once the mother is stabilized; mode by obstetric factors.', 'Monitor for magnesium toxicity; calcium gluconate available.']
+    dx: c => c.f.postpartum ? 'Postpartum eclampsia.' : 'Eclampsia.',
+    plan: c => {
+      const L = ['Airway, breathing, left lateral positioning, oxygen; protect from injury.', 'Magnesium sulfate load and maintenance per protocol; treat recurrent seizure with additional magnesium.', 'Treat severe-range BP within 30–60 min of confirmation.'];
+      if (c.f.postpartum) {
+        L.push('Continue magnesium sulfate for 24 h after delivery or after the last seizure, whichever is later.');
+        L.push('Neuroimaging if onset >48–72 h postpartum, focal neurologic deficits, or seizures while on magnesium.');
+      } else {
+        L.push('Continuous fetal monitoring; stabilize the mother before delivery.', 'Plan delivery once the mother is stabilized; mode by obstetric factors.');
+        L.push('Continue magnesium sulfate for 24 h after delivery or after the last seizure, whichever is later.');
+      }
+      L.push('Monitor for magnesium toxicity; calcium gluconate available.');
+      return L;
+    }
   });
 
   set(['ANT-01', 'FD-ANT-01'], {
     dx: c => {
       if (c.w != null && c.w < 37) return 'Preterm prelabor rupture of membranes (PPROM).';
       if (c.w != null) return 'Term prelabor rupture of membranes.';
-      return 'Prelabor rupture of membranes.';
+      return /\bpprom\b|preterm (?:prelabor |premature )?rupture/i.test(c.text) ? 'Preterm prelabor rupture of membranes (PPROM); gestational age not stated.' : 'Prelabor rupture of membranes; gestational age not stated.';
     },
     plan: c => {
       const L = ['Confirm rupture with sterile speculum exam (pooling, ferning, nitrazine); avoid digital exams unless in labor or delivery is planned.', 'Assess for intraamniotic infection, abruption, and cord prolapse; fetal monitoring.'];
-      if (c.w != null && c.w < 34) {
+      const LATENCY = 'Latency antibiotics (house regimen): ampicillin 2 g IV q6h × 48 h, then amoxicillin × 5 d, plus azithromycin 1 g PO × 1; no amoxicillin-clavulanate; stop at 7 days.';
+      if (c.w == null) {
+        // M4: never default to term induction when gestational age is unknown.
+        L.push('Confirm gestational age before choosing latency antibiotics, corticosteroids, or induction.');
+        L.push('GBS prophylaxis as indicated.');
+      } else if (c.w < 23) {
+        L.push('Periviable PPROM: MFM and neonatology counseling on prognosis and options (expectant management vs delivery).');
+        L.push('Interventions from 23w0d (corticosteroids, latency antibiotics, magnesium, monitoring, cesarean for fetal indication) are tied to the agreed neonatal resuscitation plan.');
+        L.push('Watch for intraamniotic infection, abruption, and labor.');
+      } else if (c.w < 34) {
         L.push('Admit for expectant management if stable.');
-        L.push('Latency antibiotics (7-day course).');
+        L.push(LATENCY);
         L.push('Antenatal corticosteroids.');
-        if (c.w < 32) L.push('Magnesium sulfate for fetal neuroprotection if delivery is anticipated.');
+        if (c.w <= 32) L.push('Magnesium sulfate for fetal neuroprotection if delivery is anticipated.');
         L.push('GBS prophylaxis in labor if indicated.');
-        L.push('Deliver for intraamniotic infection, nonreassuring fetal status, abruption, or labor.');
-      } else if (c.w != null && c.w < 37) {
+        L.push('Deliver for intraamniotic infection, nonreassuring fetal status, abruption, or labor, or at 34w0d.');
+      } else if (c.w < 37) {
         L.push('Late preterm: discuss expectant management vs delivery with the patient (shared decision).');
-        L.push('Antenatal corticosteroids if eligible and delivery is anticipated within 7 days.');
+        L.push('Antenatal corticosteroids if no prior course and birth is expected within 24 h to 7 days.');
         L.push('GBS prophylaxis as indicated.');
       } else {
         L.push('Recommend induction of labor; brief expectant management (12–24 h) may be offered if she prefers and there is no contraindication.');
@@ -141,8 +256,8 @@
       const L = ['Confirm preterm labor: contractions with cervical change; cervical exam or transvaginal cervical length; fetal fibronectin if appropriate.', 'Assess for rupture of membranes, infection, and abruption; fetal monitoring.'];
       if (c.w != null && c.w < 34) {
         L.push('Antenatal corticosteroids if delivery is anticipated within 7 days.');
-        L.push('Tocolysis for up to 48 h to allow corticosteroids if no contraindication.');
-        if (c.w < 32) L.push('Magnesium sulfate for fetal neuroprotection if delivery is anticipated.');
+        L.push('Tocolysis for up to 48 h to allow corticosteroids, unless contraindicated (intraamniotic infection, abruption, severe preeclampsia, or nonreassuring fetal tracing).');
+        if (c.w <= 32) L.push('Magnesium sulfate for fetal neuroprotection if delivery is anticipated.');
         L.push('GBS prophylaxis if delivery is likely.');
       } else if (c.w != null && c.w < 37) L.push('Late preterm: antenatal corticosteroids if eligible; GBS prophylaxis as indicated; generally no tocolysis.');
       else L.push('Manage labor expectantly by gestational age.');
@@ -157,7 +272,7 @@
 
   set(['LND-03'], {
     dx: c => 'Term pregnancy' + (c.w != null ? ' at ' + gaText(c.fl, c.f) : '') + ' for induction of labor.',
-    plan: ['Confirm indication and gestational age; review Bishop score and fetal status.', 'Cervical ripening if unfavorable: cervical balloon or misoprostol (no misoprostol with a prior uterine scar), or oxytocin if favorable.', 'Start oxytocin no sooner than 4 h after the last misoprostol dose.', 'Continuous fetal monitoring during ripening and induction.', 'Do not diagnose failed induction until adequate time has passed after rupture of membranes with oxytocin, unless maternal or fetal status requires delivery.']
+    plan: ['Confirm indication and gestational age; review Bishop score and fetal status.', 'Cervical ripening if unfavorable: cervical balloon or misoprostol (no misoprostol with a prior uterine scar), or oxytocin if favorable.', 'Start oxytocin no sooner than 4 h after the last misoprostol dose.', 'Continuous fetal monitoring during ripening and induction.', 'Failed induction: diagnose only after cervical ripening (if needed), rupture of membranes, and about 24 h of oxytocin with the cervix unchanged and <6 cm (still in latent phase), unless maternal or fetal status requires delivery.']
   });
 
   set(['LND-02', 'FD-LND-02'], {
@@ -172,17 +287,17 @@
 
   set(['LND-04', 'FD-LND-04'], {
     dx: 'Intraamniotic infection (chorioamnionitis).',
-    plan: ['Start intrapartum antibiotics (ampicillin plus gentamicin); add anaerobic coverage if cesarean.', 'Antipyretics as needed.', 'Proceed toward delivery; vaginal delivery if progressing.', 'Notify the neonatal team.']
+    plan: ['Start intrapartum antibiotics (ampicillin plus gentamicin); add anaerobic coverage if cesarean.', 'Give an antipyretic (acetaminophen) together with antibiotics for fever.', 'Proceed toward delivery; vaginal delivery if progressing.', 'Notify the neonatal team.']
   });
 
   set(['LND-05', 'FD-LND-05'], {
     dx: 'Group B Streptococcus prophylaxis.',
-    plan: ['Give intrapartum GBS prophylaxis when indicated (GBS positive, prior infant with GBS disease, GBS bacteriuria this pregnancy, or unknown status with risk factors).', 'Penicillin G first line; cefazolin for low-risk penicillin allergy; clindamycin or vancomycin only per susceptibility for high-risk allergy.', 'Do not delay delivery to complete antibiotic dosing.']
+    plan: ['Give intrapartum GBS prophylaxis when indicated (GBS positive, prior infant with GBS disease, GBS bacteriuria this pregnancy, or unknown status with risk factors).', 'Penicillin G first line; cefazolin for low-risk penicillin allergy. High-risk penicillin allergy (anaphylaxis, angioedema, respiratory distress, urticaria): clindamycin if the isolate is susceptible; vancomycin if resistant or susceptibility unknown.', 'Do not delay delivery to complete antibiotic dosing.']
   });
 
   set(['ANT-CSABX'], {
     dx: 'Cesarean antibiotic prophylaxis.',
-    plan: ['Cefazolin within 60 min before incision (2 g if ≥80 kg).', 'Add azithromycin for unscheduled cesarean (labor or ruptured membranes).', 'Redose for long surgery or blood loss >1,500 mL.', 'Penicillin/cephalosporin allergy with high risk: clindamycin plus aminoglycoside.']
+    plan: ['Cefazolin within 60 min before incision (2 g if ≥80 kg).', 'Add azithromycin for unscheduled cesarean (labor or ruptured membranes).', 'Redose cefazolin if surgery lasts >4 h or blood loss exceeds 1,500 mL.', 'Penicillin/cephalosporin allergy with high risk: clindamycin plus aminoglycoside.']
   });
 
   set(['LND-06', 'FD-LND-06'], {
@@ -210,9 +325,10 @@
     plan: ['Emergency cesarean.', 'Maternal resuscitation; activate massive transfusion if needed.', 'Repair or hysterectomy depending on stability and extent.', 'Neonatal resuscitation team present.']
   });
 
+  const isDKA = c => stated(c.text, /\bdka\b|\b(?:diabetic )?ketoacidosis\b/i);
   set(['ANT-05', 'FD-ANT-05'], {
-    dx: c => c.f.labor ? 'Diabetes in labor.' : 'Diabetes in pregnancy.',
-    plan: c => c.f.labor ? ['Hourly glucose checks on insulin infusion; follow insulin protocol.', 'Keep glucose in target; treat glucose <70.', 'Continue basal insulin in type 1 diabetes.', 'Fetal monitoring.'] : ['Review glycemic control and medications.', 'Fetal surveillance per indication.', 'Delivery timing by diabetes type and control.', 'Glucose management plan for labor.']
+    dx: c => isDKA(c) ? 'Diabetic ketoacidosis (DKA) in pregnancy.' : c.f.labor ? 'Diabetes in labor.' : 'Diabetes in pregnancy.',
+    plan: c => isDKA(c) ? ['IV fluids: isotonic saline; add dextrose when glucose falls to about 200 mg/dL.', 'IV insulin infusion per DKA protocol; continue until anion gap closes.', 'Check and replete potassium; hold insulin if K+ is low until repleted.', 'Frequent labs: glucose, electrolytes, anion gap, and ketones (blood beta-hydroxybutyrate).', 'Identify and treat the precipitant (infection, steroids, beta-agonist tocolysis, missed insulin, hyperemesis).', c.w != null && c.w < 23 ? 'Fetal assessment as appropriate for gestational age.' : 'Continuous fetal monitoring if viable; treat DKA first, since the tracing usually improves as the mother is corrected.', 'ICU or higher level of care as needed; MFM involvement.'] : c.f.labor ? ['Hourly glucose checks on insulin infusion; follow insulin protocol.', 'Keep glucose in target; treat glucose <70.', 'Continue basal insulin in type 1 diabetes.', 'Fetal monitoring.'] : ['Review glycemic control and medications.', 'Fetal surveillance per indication.', 'Delivery timing by diabetes type and control.', 'Glucose management plan for labor.']
   });
 
   set(['ANT-06'], {
@@ -292,7 +408,7 @@
 
   set(['PP-01', 'FD-PP-01'], {
     dx: 'Postpartum hemorrhage.',
-    plan: ['Quantify blood loss; assess tone, trauma, tissue, thrombin.', 'Uterine massage and uterotonics (oxytocin; methylergonovine if no hypertension; carboprost if no asthma; misoprostol).', 'Tranexamic acid if first-line measures fail.', 'Intrauterine device (JADA, or Bakri) early if atony persists.', 'Labs, blood products / massive transfusion as needed; escalate to OR if bleeding continues.']
+    plan: ['Quantify blood loss; assess tone, trauma, tissue, thrombin.', 'Activate the hemorrhage checklist and assign team roles (Pit+2 response) when cumulative blood loss reaches about 1000 mL or sooner if unstable.', 'Uterine massage and uterotonics (oxytocin; methylergonovine if no hypertension; carboprost if no asthma; misoprostol).', 'Tranexamic acid 1 g IV, ideally within 3 h of birth; repeat 1 g if bleeding continues after 30 min or restarts within 24 h.', 'Intrauterine tamponade: JADA first; Bakri if unavailable/inappropriate (place early from 1000 mL).', 'Labs (CBC, fibrinogen, coagulation studies); give cryoprecipitate or fibrinogen concentrate for low fibrinogen; blood products / massive transfusion as needed; escalate to OR if bleeding continues.']
   });
 
   set(['PP-02'], {
@@ -301,13 +417,18 @@
   });
 
   set(['SYS-01', 'FD-SYS-03'], {
-    dx: c => /sepsis|septic/i.test(c.text) ? 'Sepsis in pregnancy / postpartum.' : 'Critical illness in pregnancy.',
-    plan: ['Early recognition; cultures and lactate.', 'Broad-spectrum antibiotics early; source control.', 'IV fluids and vasopressors as needed; escalate level of care.', 'Fetal monitoring if viable; do not withhold necessary maternal treatment for the fetus.']
+    dx: c => /sepsis|septic/i.test(c.text) ? (c.f.postpartum ? 'Postpartum sepsis.' : 'Sepsis in pregnancy.') : 'Critical illness in pregnancy.',
+    plan: c => ['Early recognition; cultures and lactate.', 'Broad-spectrum antibiotics early; source control.', 'IV fluids and vasopressors as needed; escalate level of care.', c.f.postpartum ? 'Do not delay necessary maternal treatment; reassess source (endometritis, wound, urinary, mastitis).' : 'Fetal monitoring if viable; do not withhold necessary maternal treatment for the fetus.']
   });
 
   set(['SYS-02', 'FD-SYS-02', 'SYS-02-EXP'], {
     dx: c => /prophyla/i.test(c.text) && !/dvt|pe\b|embolus|clot/i.test(c.text) ? 'Venous thromboembolism prophylaxis assessment.' : 'Suspected venous thromboembolism.',
-    plan: c => /prophyla/i.test(c.text) && !/dvt|pe\b|embolus|clot/i.test(c.text) ? ['Assess VTE risk factors and bleeding risk.', 'Mechanical prophylaxis; pharmacologic prophylaxis per risk level.', 'Cesarean: SCDs; postpartum prophylaxis per risk.'] : ['Leg symptoms: compression ultrasound. Chest symptoms: chest imaging, then V/Q or CTA.', 'Therapeutic anticoagulation for confirmed acute VTE unless contraindicated.', 'Plan peripartum anticoagulation holds.']
+    plan: c => {
+      const proph = /prophyla/i.test(c.text) && !/dvt|pe\b|embolus|clot/i.test(c.text);
+      const L = proph ? ['Assess VTE risk factors and bleeding risk.', 'Mechanical prophylaxis; pharmacologic prophylaxis per risk level.', 'Cesarean: SCDs; postpartum prophylaxis per risk.'] : ['Leg symptoms: compression ultrasound. Chest symptoms: chest imaging, then V/Q or CTA.', 'Therapeutic anticoagulation for confirmed acute VTE unless contraindicated.', 'Plan peripartum anticoagulation holds.'];
+      if (proph || c.f.postpartum || /cesarean|c-?section|postpartum/i.test(c.text)) L.push(...CSM_VTE);
+      return L;
+    }
   });
 
   set(['SYS-04', 'FD-SYS-04'], {
@@ -405,7 +526,12 @@
     const hpiAll = [fl.hpi, fl.summary, fl.diagnosis].filter(Boolean).join(' ; ');
     if (top && /^(?:FD-)?PP-01$/.test(phraseId(top)) && NEG_PPH.test(hpiAll) && !/\b(?:pph|postpartum h(?:a)?emorrhage)\b/i.test(hpiAll.replace(new RegExp(NEG_PPH.source, 'gi'), ' '))) {
       const next = (r.alternates || []).find(m => m && !/^(?:FD-)?PP-01$/.test(phraseId(m)) && P[phraseId(m)]);
-      top = next || null;
+      top = null; // blank assessment (do not fall through to the Anemia alternate)
+    }
+    // DKA written in the text routes to the diabetes phrase set (DKA branch) unless a more specific match exists.
+    {
+      const dkaTxt = [fl.hpi, fl.summary, fl.diagnosis].filter(Boolean).join(' ');
+      if (stated(dkaTxt, /\bdka\b|\b(?:diabetic )?ketoacidosis\b/i) && (!top || !/^(?:FD-)?ANT-05$/.test(phraseId(top)))) top = { id: 'ANT-05', card: ((content || root.CONTENT || {}).items || []).find(i => i.id === 'ANT-05') || null };
     }
     const ref = refItem(top, content);
     if (!top && routine) return { text: routineText(fl, f, routine), reference: null, referenceTitle: '', mapped: false };
@@ -415,6 +541,10 @@
     if (gaText(fl, f)) hpi = hpi.replace(/\s*\b(?:at\s+)?\d{1,2}\s*(?:w|wk|wks|weeks?)(?:\s*[+.]?\s*\d\s*(?:d|days?)?)?\b/gi, '').replace(/\s+,/g, ',').replace(/,\s*$/, '').replace(/\s{2,}/g, ' ').trim();
     // Drop a postpartum mention repeated inside the HPI.
     if (f.postpartum) hpi = hpi.replace(/\s*\bpostpartum\b\s*$/i, '').replace(/\s*\bpostpartum\b(?=\s*,)/i, '').replace(/,\s*$/, '').trim();
+    {
+      const demo0 = demoLine({ fl, f });
+      if (f.postpartum && /postpartum \(/.test(demo0)) hpi = dedupePPDay(hpi, f);
+    }
     const demo = demoLine({ fl, f });
     const text = scrub([hpiRaw, fl.summary, fl.diagnosis].filter(Boolean).join(' '));
     const ctx = { fl, f, w: gaWeeks(fl, f), text, hpi };
@@ -458,6 +588,6 @@
     return i < 0 ? '' : lines.slice(i).join('\n').trim();
   }
 
-  const api = { build, planOnly, stripDemo, phraseIds: () => Object.keys(P).filter(k => P[k]) };
+  const api = { build, planOnly, stripDemo, severeFromText, phraseIds: () => Object.keys(P).filter(k => P[k]) };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.APClinical = api;
 })(typeof self !== 'undefined' ? self : this);

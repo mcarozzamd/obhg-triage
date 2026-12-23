@@ -118,7 +118,7 @@ test('templates: nothing pre-filled — every variable is a blank or pick-list; 
     if (it.t !== 'f') continue;
     if (it.label === 'Classification' && t.id === 'NT-DN-4TH') continue; // 4th-degree is defined by anal mucosa involvement
     if (it.label === 'Procedure' || it.label === 'Device: Kiwi vacuum Cup placement') continue; // procedure name is fixed by the template
-    if (it.label === 'Vacuum or forceps') { assert.equal(t.id, 'NT-DN-SVD'); continue; } // SVD note states the delivery was spontaneous
+    if (it.label === 'Vacuum or forceps') { assert.equal(t.id, 'NT-DN-SVD'); assert.ok(it.segs.some(s => s.blank || s.pick), 'M5: SVD vacuum/forceps line is a fill-in'); }
     assert.ok(it.segs.some(s => s.blank || s.pick), t.id + ' / ' + it.label + ' has a fill-in');
     for (const sg of it.segs) if (sg.pick) assert.ok(sg.pick.length >= 2, t.id + ' pick-list has choices');
   }
