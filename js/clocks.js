@@ -43,7 +43,8 @@
   add('pph', { id: 'txa', label: 'TXA 1 g IV → bleeding re-eval +30 min', action: 'TXA bleeding re-eval / optional dose 2', min: 30, urg: 'urgent', dose: 1, next: ['txa'], loop: 1 });
   add('pph', { id: 'carboprost', label: 'Carboprost 250 mcg IM → recheck +15 min (q15–90 min, max 8)', action: 'Carboprost recheck / redose', min: 15, urg: 'urgent', dose: 1, next: ['carboprost'], loop: 1 });
   add('pph', { id: 'methergine', label: 'Methergine 0.2 mg IM → redose +2 h (q2–4 h)', action: 'Methergine redose check', min: 120, urg: 'urgent', dose: 1, next: ['methergine'], loop: 1 });
-  add('pph', { id: 'tamponade', label: 'JADA / Bakri tamponade → output/fundus check +30 min', action: 'Tamponade output/fundus check', min: 30, urg: 'urgent', next: ['bakri12'] });
+  add('pph', { id: 'tamponade', label: 'JADA / Bakri tamponade → output/fundus check +30 min', action: 'Tamponade output/fundus check', min: 30, urg: 'urgent', next: ['jada6', 'bakri12'] });
+  add('pph', { id: 'jada6', label: 'JADA removal — 6 h after placement', action: 'JADA removal check (6h post-placement)', min: 360, urg: 'routine', next: [] });
   add('pph', { id: 'bakri12', label: 'Bakri balloon → removal/recheck +12 h (12–24 h)', action: 'Bakri removal/recheck', min: 720, urg: 'routine', next: [] });
   add('pph', { id: 'labs-active', label: 'Repeat labs (CBC/fibrinogen/coags) +30 min (active PPH)', action: 'Repeat CBC/fibrinogen/coags', min: 30, urg: 'urgent', next: ['labs-post'] });
   add('pph', { id: 'labs-post', label: 'Post-stabilization Hgb +4 h (4–6 h)', action: 'Post-stabilization Hgb', min: 240, urg: 'routine', next: [] });
@@ -77,19 +78,27 @@
   add('inf', { id: 'npo', label: 'Scheduled CS: midnight NPO', action: 'Midnight NPO', at: '00:00', urg: 'routine', next: [] });
   add('inf', { id: 'am-us', label: 'AM bedside presentation US (07:00)', action: 'AM bedside presentation US', at: '07:00', urg: 'routine', next: [] });
 
+  add('obed', { id: 'obed-eval30', label: 'Evaluate new OBED pt — 30 min', action: 'Evaluate new OBED pt', min: 30, urg: 'routine', next: [] });
+  add('obed', { id: 'obed-labs30', label: 'Check labs — 30 min', action: 'Check labs', min: 30, urg: 'routine', next: [] });
+  add('obed', { id: 'obed-labs60', label: 'Check labs — 60 min', action: 'Check labs', min: 60, urg: 'routine', next: [] });
+  add('obed', { id: 'obed-cvx1', label: 'Recheck Cvx — 1 hr', action: 'Recheck Cvx', min: 60, urg: 'routine', next: [] });
+  add('obed', { id: 'obed-cvx2', label: 'Recheck Cvx — 2 hr', action: 'Recheck Cvx', min: 120, urg: 'routine', next: [] });
+
   const PACKS = [
     { id: 'htn', title: 'Severe HTN / Preeclampsia', cards: 'ANT-04', urg: 'urgent', ids: ['htn-confirm', 'lab1', 'hyd1', 'nif1', 'bp-curve', 'mag-load', 'mag-q1', 'mag-q2', 'mag-24', 'pp-24bp', 'pp-72', 'pp-710'] },
-    { id: 'pph', title: 'Postpartum Hemorrhage', cards: 'PP-01', urg: 'urgent', ids: ['txa', 'carboprost', 'methergine', 'tamponade', 'bakri12', 'labs-active', 'labs-post'] },
+    { id: 'pph', title: 'Postpartum Hemorrhage', cards: 'PP-01', urg: 'urgent', ids: ['txa', 'carboprost', 'methergine', 'tamponade', 'jada6', 'bakri12', 'labs-active', 'labs-post'] },
     { id: 'labor', title: 'Labor, Ripening & NTSV', cards: 'LND-02 / LND-03', urg: 'routine', ids: ['miso25po', 'miso50po', 'miso25pv', 'balloon', 'arrest4', 'arrest6', 'ss-n3', 'ss-n4', 'ss-m2', 'ss-m3', 'rom18', 'cat2'] },
     { id: 'vte', title: 'Anticoagulation / VTE', cards: 'SYS-02', urg: 'routine', ids: ['lmwh1', 'nx-place12', 'nx-remove4', 'nx-tx24', 'aptt6'] },
+    { id: 'obed', title: 'OBED / Triage', cards: 'ED-to-OB pathway / OBED triage cards', urg: 'routine', ids: ['obed-eval30', 'obed-labs30', 'obed-labs60', 'obed-cvx1', 'obed-cvx2'] },
     { id: 'inf', title: 'Antibiotics, Sepsis & Antepartum', cards: 'SYS-01 / LND-04 / LND-05 / ANT-01 / ANT-06', urg: 'routine', ids: ['sepsis1', 'gbs4', 'pprom-amp', 'beta2', 'npo', 'am-us'] }
   ];
+  const OBED_ALSO = { 'LND-02': 1, 'FD-LND-02': 1, 'ANT-02': 1, 'FD-ANT-02': 1, 'ANT-04': 1 };
   // Card id -> [pack, inline triggers: [regex on the list item / paragraph text, preset id]]
   const CARD_MAP = {
     'ANT-04': ['htn', [[/recheck within 15 min/i, 'htn-confirm'], [/labetalol/i, 'lab1'], [/hydralazine/i, 'hyd1'], [/nifedipine/i, 'nif1'], [/magnesium/i, 'mag-load'], [/72 hours/i, 'pp-72']]],
     'FD-ANT-04': ['htn', [[/15/, 'htn-confirm']]],
     'ANT-11': ['htn', [[/magnesium/i, 'mag-load']]],
-    'PP-01': ['pph', [[/TXA/i, 'txa'], [/JADA|Bakri/i, 'tamponade'], [/labs/i, 'labs-active']]],
+    'PP-01': ['pph', [[/TXA/i, 'txa'], [/JADA|Bakri/i, 'tamponade'], [/Bakri balloon \(alternative\)|Leave typically 12/i, 'jada6'], [/labs/i, 'labs-active']]],
     'FD-PP-01': ['pph', []],
     'LND-02': ['labor', [[/Oxytocin running, and no cervical change/i, 'arrest4'], [/Second stage/i, 'ss-n3']]],
     'LND-03': ['labor', [[/^Misoprostol/i, 'miso25po'], [/Foley|balloon/i, 'balloon']]],
@@ -105,6 +114,12 @@
     'LND-05': ['inf', [[/q4h|q4 h|every 4/i, 'gbs4'], [/./, 'gbs4']]],
     'ANT-01': ['inf', [[/latency|amp/i, 'pprom-amp'], [/./, 'pprom-amp']]],
     'ANT-06': ['inf', [[/betamethasone|24 ?h/i, 'beta2'], [/./, 'beta2']]],
+    'FD-ED-OB': ['obed', []],
+    'ANT-TRAUMA': ['obed', []], 'FD-ANT-TRAUMA': ['obed', []],
+    'ANT-STI': ['obed', []], 'FD-ANT-STI': ['obed', []],
+    'ANT-UTI': ['obed', []], 'FD-ANT-UTI': ['obed', []],
+    'ANT-SUD': ['obed', []], 'FD-ANT-SUD': ['obed', []],
+    'ANT-VP': ['obed', []],
     'FORMULARY': ['all', [[/Labetalol IV/i, 'lab1'], [/Methylergonovine/i, 'methergine'], [/Carboprost/i, 'carboprost'], [/TXA/i, 'txa'], [/Magnesium sulfate/i, 'mag-load'], [/GBS, no allergy/i, 'gbs4'], [/ACS:/i, 'beta2'], [/Latency/i, 'pprom-amp']]]
   };
 
@@ -126,7 +141,11 @@
   function cleanInitials(v) { return PG ? PG.cleanInitials(v) : String(v || '').replace(/[\s.]/g, '').toUpperCase(); }
   function initialsOk(v) { return PG ? PG.initialsOk(v) : /^[A-Z]{2,4}\d{0,2}$/.test(cleanInitials(v)); }
   /* Room: 1-8 chars, letters/digits/space/hyphen, must contain a digit, no scrub hits. */
+  const dispRoom = r => ({ TR1: 'Tr 1', TR2: 'Tr 2' })[String(r || '').toUpperCase()] || r;
+  /* L&D triage rooms: "Tr 1", "TR1", "triage 1" -> stored/shown as "Tr 1". */
+  function triageRoom(v) { const m = /^\s*(?:tr|triage)\s*[-#]?\s*([12])\s*$/i.exec(String(v || '').replace(/^\s*(?:rm|room)\.?\s*/i, '')); return m ? 'Tr ' + m[1] : ''; }
   function cleanRoom(v) {
+    const tr = triageRoom(v); if (tr) return { ok: true, value: tr };
     let s = String(v || '').replace(/^\s*(rm|room)\.?\s*/i, '').trim();
     if (!s) return { ok: false, msg: 'Enter a room (e.g. 238 or 330).' };
     if (PG) { const r = PG.scrub(s); if (r.changed) return { ok: false, msg: 'Room looks like an identifier. Use the room number only.' }; }
@@ -283,12 +302,28 @@
     if (st && !st.example || st) {
       for (const [k, p] of Object.entries((st && st.patients) || {})) {
         if (!p || !p.initials) continue;
-        out.push({ roomKey: k, initials: cleanInitials(p.initials), room: labels[k] || k.split(':').pop() });
+        out.push({ roomKey: k, initials: cleanInitials(p.initials), room: labels[k] || dispRoom(k.split(':').pop()) });
       }
       ((st && st.unassigned) || []).forEach(p => { if (p && p.initials) out.push({ roomKey: '', initials: cleanInitials(p.initials), room: '', unassigned: true }); });
     }
     out.sort((a, b) => String(a.room).localeCompare(String(b.room), undefined, { numeric: true }));
     return out;
+  }
+
+  /* If a typed room is an L&D triage room on the board, link the clock to that room tile. */
+  function triageKeyFor(room) { const t = triageRooms([]); const hit = t.find(x => x.room === room); return hit ? hit.roomKey : ''; }
+  /* L&D triage rooms (Tr 1 / Tr 2) on the board layout, occupied or empty, for the clock patient picker. */
+  function triageRooms(pts) {
+    const u = boardUnit();
+    const lk = self.OBSites ? self.OBSites.ns('ldb.layout.v1.' + u) : 'ldb.layout.v1.' + u;
+    let rooms = null;
+    try { const l = JSON.parse(localStorage.getItem(lk) || 'null'); if (l && Array.isArray(l.units)) { const ld = l.units.find(x => x.id === 'ld') || l.units.find(x => x.kind === 'ld'); if (ld) rooms = (ld.rooms || []).map(String); } } catch (e) {}
+    if (!rooms && u === 'unit') rooms = ['TR1', 'TR2'];
+    if (!rooms) return [];
+    return ['TR1', 'TR2'].filter(r => rooms.indexOf(r) >= 0).map(r => {
+      const k = 'ld:' + r; const occ = (pts || []).find(p => p.roomKey === k);
+      return { roomKey: k, room: dispRoom(r), initials: occ ? occ.initials : '', i: occ ? pts.indexOf(occ) : -1 };
+    });
   }
 
   // ---------------- export ----------------
@@ -403,6 +438,13 @@
       h += '<button type="button" class="clk-pt" data-clk="pick" data-i="' + i + '" aria-pressed="' + !!on + '">' + esc(p.initials) + ' <small>' + (p.room ? '(' + esc(p.room) + ')' : '(no room)') + '</small></button>';
     });
     h += '</div>' + (pts.length ? '' : '<p class="clk-hint">No Unit board patients found. Enter an off-board patient below.</p>');
+    const trs = triageRooms(pts);
+    if (trs.length) {
+      h += '<div class="clk-lab clk-tr-lab">L&amp;D triage rooms</div><div class="clk-pts clk-trs">' + trs.map(t => {
+        const on = sel && sel.roomKey === t.roomKey;
+        return '<button type="button" class="clk-pt clk-tr" data-clk="tr" data-key="' + t.roomKey + '" data-i="' + t.i + '" aria-pressed="' + !!on + '">' + esc(t.room) + (t.initials ? ' <small>(' + esc(t.initials) + ')</small>' : ' <small>(empty)</small>') + '</button>';
+      }).join('') + '</div>';
+    }
     h += '<div class="clk-off-row"><span class="clk-lab">Off-board</span>' +
       '<input id="clkIni" maxlength="6" autocapitalize="characters" autocomplete="off" placeholder="Initials" aria-label="Off-board initials" value="' + (sel && !sel.roomKey && !pts.some(p => p.initials === sel.initials && p.room === sel.room) ? esc(sel.initials) : '') + '">' +
       '<input id="clkRoom" maxlength="8" autocomplete="off" placeholder="Room" aria-label="Off-board room" value="' + (sel && !sel.roomKey && !pts.some(p => p.initials === sel.initials && p.room === sel.room) ? esc(sel.room) : '') + '">' +
@@ -454,7 +496,7 @@
   }
   function ensurePatient() {
     const off = readOffBoard();
-    if (off) { const v = validatePatient(off.initials, off.room); if (!v.ok) return { error: v.msg }; draft.pt = { initials: v.initials, room: v.room, roomKey: '' }; }
+    if (off) { const v = validatePatient(off.initials, off.room); if (!v.ok) return { error: v.msg }; draft.pt = { initials: v.initials, room: v.room, roomKey: '' }; const trk = triageKeyFor(v.room); if (trk) draft.pt.roomKey = trk; }
     if (!draft.pt) return { error: 'Pick a Unit board patient or enter off-board initials + room.' };
     const v = validatePatient(draft.pt.initials, draft.pt.room); if (!v.ok) return { error: v.msg };
     return { ok: true };
@@ -524,6 +566,14 @@
     if (a === 'copy') { copyClocks(t); return; }
     if (a === 'sound') { const d = load(); d.sound = !d.sound; save(d); if (d.sound) { unlockAudio(); chime(); } renderAll(); if (t.closest('.clk-drawer')) openDrawer(); return; }
     if (a === 'open') { openResolve(t.getAttribute('data-id')); return; }
+    if (a === 'tr') {
+      const i = +t.getAttribute('data-i'); const k = t.getAttribute('data-key');
+      if (i >= 0) { const p = draft.pts[i]; draft.pt = { initials: p.initials, room: p.room, roomKey: p.roomKey }; rerenderNew(); return; }
+      draft.pendingRoom = dispRoom(k.split(':').pop()); rerenderNew();
+      const ri = document.getElementById('clkRoom'), ii = document.getElementById('clkIni');
+      if (ri) ri.value = draft.pendingRoom; if (ii) ii.focus();
+      showErr(draft.pendingRoom + ' is empty on the board. Enter the patient initials, then tap Use.'); return;
+    }
     if (a === 'pick') { const p = draft.pts[+t.getAttribute('data-i')]; draft.pt = { initials: p.initials, room: p.room, roomKey: p.roomKey }; rerenderNew(); return; }
     if (a === 'offboard') { const off = readOffBoard(); if (!off) { showErr('Enter off-board initials and room.'); return; } const v = validatePatient(off.initials, off.room); if (!v.ok) { showErr(v.msg); return; } draft.pt = { initials: v.initials, room: v.room, roomKey: '' }; rerenderNew(); return; }
     if (a === 'preset') {
@@ -654,6 +704,20 @@
   }
   function decorateCards() {
     if (PAGE !== 'cards') return;
+    // Diagram-only items (e.g. FD-ED-OB) have no .cardtext: place the clock row right under the diagram.
+    document.querySelectorAll('#top img.diag, #result img.diag').forEach(img => {
+      if (img.getAttribute('data-clk-done') === '1') return;
+      img.setAttribute('data-clk-done', '1');
+      const scope = img.parentNode; if (scope.querySelector('.cardtext')) return;
+      const t = scope.querySelector('.th .t'); if (!t) return;
+      titles = titles || titleIndex();
+      let id = titles[t.textContent.trim()] || '';
+      if (!id && self.CONTENT && self.DisplayNames && self.DisplayNames.title) { const it = self.CONTENT.items.find(i => self.DisplayNames.title(i) === t.textContent.trim()); if (it) id = it.id; }
+      const map = CARD_MAP[id]; if (!map || map[0] === 'all') return;
+      const row = document.createElement('div'); row.className = 'clk-card-row';
+      row.innerHTML = '<span class="clk-card-lab">Clinical Clocks</span>' + pillHtml(map[0]) + (OBED_ALSO[id] ? '<button type="button" class="clk-pill" data-clk-pill="1" data-pack="obed">\u23f1 OBED timers</button>' : '') + '<button type="button" class="clk-pill clk-pill-ghost" data-clk-pill="1" data-pack="custom">\u23f1 Custom</button>';
+      img.insertAdjacentElement('afterend', row);
+    });
     document.querySelectorAll('.cardtext').forEach(ct => {
       if (ct.getAttribute('data-clk-done') === '1') return;
       const id = cardIdFor(ct); const map = CARD_MAP[id];
@@ -662,6 +726,7 @@
       const pack = map[0];
       const row = document.createElement('div'); row.className = 'clk-card-row';
       row.innerHTML = '<span class="clk-card-lab">Clinical Clocks</span>' + (pack === 'all' ? PACKS.map(p => '<button type="button" class="clk-pill" data-clk-pill="1" data-pack="' + p.id + '">⏱ ' + esc(p.title) + '</button>').join('') : pillHtml(pack)) +
+        (OBED_ALSO[id] ? '<button type="button" class="clk-pill" data-clk-pill="1" data-pack="obed">\u23f1 OBED timers</button>' : '') +
         '<button type="button" class="clk-pill clk-pill-ghost" data-clk-pill="1" data-pack="custom">⏱ Custom</button>';
       ct.insertBefore(row, ct.firstChild);
       const used = new Set();

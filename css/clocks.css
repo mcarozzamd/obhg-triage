@@ -99,3 +99,8 @@ body.board-clocks header.top, header.top.clk-unpinned{position:static}
 article.card.mini .clk-room-tools{justify-content:center;padding:0 4px 6px}
 article.card.mini .clk-room-add{font-size:11px;padding:2px 6px}
 header.hdr #clkHeaderPill{display:block;margin:8px 0 0 0}
+.clk-tr-lab{margin-top:8px}
+.clk-tr{border-style:dashed}
+/* compact empty-room tiles (~64px): stack countdown badge over + Clock so neither spills into the next tile */
+article.card.mini .clk-room-tools{flex-wrap:wrap;padding:0 2px 6px;gap:3px}
+article.card.mini .clk-room-add,article.card.mini .clk-room-badge{max-width:100%;font-size:11px;padding:2px 5px;white-space:nowrap}

@@ -905,6 +905,9 @@ self.LD_BOARD_EXAMPLES = {
     ld: { name: "2 North (Labor & Delivery)", code: "2N", tab: "2 North" } };
   /* Rooms added later to a saved 2 South (once per tag; only adds, in number order; a removed-then-readded room is not forced back after the tag). */
   S.unit.roomAdds = [{ tag: "2s-280-2026-12-04", unit: "2s", code: "2S", rooms: ["280"] }];
+  /* 24 Dec 2026 (Mike): triage rooms Tr 1 and Tr 2 at the end of Labor & Delivery (2 North). Stored as TR1 / TR2. */
+  ldRooms.push("TR1", "TR2");
+  S.unit.roomAdds.push({ tag: "ld-tr-2026-12-24", unit: "ld", code: "2N", rooms: ["TR1", "TR2"], end: true });
   S.demo.shortName = "Demo";
   S.large = {
     siteName: "Large unit: L&D 1-20, AP/PP 1-93",

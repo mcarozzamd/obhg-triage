@@ -122,7 +122,7 @@ const DESKTOP = { viewport: { width: 1280, height: 900 } };
   await bp.locator('article.card[data-room="' + room + '"] button.card-head').click();
   await form.locator('input[name=initials]').fill('JS'); await form.locator('button[type=submit]').click(); await bp.waitForTimeout(800); await dismissLog(bp);
   await bp.locator('article.card[data-room="' + room + '"] .clk-room-add').click(); await bp.waitForTimeout(400);
-  ok(/JS \(/.test(await bp.locator('.clk-pts').innerText()), 'room + Clock picker lists board patient JS');
+  ok(/JS \(/.test(await bp.locator('.clk-pts:not(.clk-trs)').innerText()), 'room + Clock picker lists board patient JS');
   await bp.locator('.clk-pt').first().click(); await bp.waitForTimeout(300);
   await bp.locator('.clk-pack summary').nth(2).click();
   await bp.locator('[data-clk="preset"][data-id="miso25po"]').click(); await bp.waitForTimeout(400);
@@ -162,6 +162,117 @@ const DESKTOP = { viewport: { width: 1280, height: 900 } };
   await bp.reload(); await bp.waitForTimeout(1500);
   ok((await bp.locator('.clk-bar-item').count()) >= 1, 'clocks persist after reload');
   ok(e2.length === 0, 'board page: no JS errors ' + e2.join(' | '));
+
+  // ---------- additions (24 Dec 2026): JADA 6 h removal + OBED timer set ----------
+  {
+    const c3 = await b.newContext(IPHONE); const q = await c3.newPage(); const e3 = watch(q);
+    const openCard = async id => { await q.goto(BASE + 'index.html'); await q.waitForTimeout(700); await q.click('#start-browse'); await q.click('[data-open="' + id + '"]'); await q.waitForTimeout(700); };
+    await openCard('PP-01');
+    ok(await q.locator('#top .clk-pill[data-preset="jada6"]').count() === 1, 'PP-01 has a JADA removal 6 h Start Clock pill');
+    await q.screenshot({ path: SHOTS + '/m10-pp01-jada6.png', fullPage: true });
+    await q.locator('#top .clk-card-row .clk-pill[data-pack="pph"]').click(); await q.waitForTimeout(400);
+    await q.fill('#clkIni', 'AB'); await q.fill('#clkRoom', '250'); await q.click('[data-clk="offboard"]'); await q.waitForTimeout(300);
+    const jadaBtn = q.locator('[data-clk="preset"][data-id="jada6"]');
+    ok(await jadaBtn.count() === 1 && /JADA removal/.test(await jadaBtn.innerText()), 'PPH pack lists JADA removal — 6 h: ' + (await jadaBtn.innerText().catch(() => '')));
+    let t = Date.now(); await jadaBtn.click(); await q.waitForTimeout(300);
+    let j = (await act(q)).find(c => c.preset === 'jada6');
+    ok(j && Math.abs(j.dueAt - (t + 360 * 60000)) < 5000 && j.action === 'JADA removal check (6h post-placement)' && j.initials === 'AB', 'JADA 6 h removal clock due +6 h with action text: ' + (j && j.action));
+    // tamponade +30 check done -> offers JADA 6 h removal
+    await q.evaluate(() => window.ClinicalClocks.startPreset('tamponade', { initials: 'AB', room: '250' }));
+    const tm = (await act(q)).find(c => c.preset === 'tamponade');
+    await q.evaluate(id => window.ClinicalClocks.openResolve(id), tm.id); await q.click('[data-clk="done"]'); await q.waitForTimeout(300);
+    ok(/JADA removal/.test(await q.locator('.clk-chain').innerText()) && /Bakri/.test(await q.locator('.clk-chain').innerText()), 'tamponade +30 min check done offers JADA 6 h removal (and Bakri 12 h)');
+    await q.keyboard.press('Escape');
+    // OBED pack on cards
+    for (const id of ['FD-ED-OB', 'ANT-STI', 'ANT-UTI', 'ANT-TRAUMA']) { await openCard(id); ok(await q.locator('#result .clk-pill[data-pack="obed"]').count() >= 1, id + ' has OBED Start Clock pill'); }
+    await openCard('FD-ED-OB'); await q.screenshot({ path: SHOTS + '/m11-fdedob-obed.png' });
+    await openCard('LND-02'); ok(await q.locator('#top .clk-card-row .clk-pill[data-pack="obed"]').count() === 1 && await q.locator('#top .clk-card-row .clk-pill[data-pack="labor"]').count() === 1, 'LND-02 labor-eval card keeps Labor pills and adds OBED timers pill');
+    await q.locator('#top .clk-card-row .clk-pill[data-pack="obed"]').click(); await q.waitForTimeout(400);
+    const obedPack = q.locator('.clk-pack').filter({ hasText: 'OBED / Triage' });
+    ok(await obedPack.count() === 1 && await obedPack.evaluate(d => d.open), 'picker shows OBED / Triage pack, opened from OBED pill');
+    const labels = await obedPack.locator('.clk-preset').evaluateAll(els => els.map(e => e.getAttribute('data-id') + '=' + e.innerText.replace(/\s+/g, ' ').trim()));
+    console.log('OBED ' + labels.join(' | '));
+    ok(labels.length === 5 && /obed-eval30=Evaluate new OBED pt/.test(labels[0]) && /obed-labs30=Check labs — 30 min/.test(labels[1]) && /obed-labs60=Check labs — 60 min/.test(labels[2]) && /obed-cvx1=Recheck Cvx — 1 hr/.test(labels[3]) && /obed-cvx2=Recheck Cvx — 2 hr/.test(labels[4]), 'OBED pack lists all 5 timers');
+    await q.fill('#clkIni', 'CD'); await q.fill('#clkRoom', 'OBED 3'); await q.click('[data-clk="offboard"]'); await q.waitForTimeout(300);
+    await q.screenshot({ path: SHOTS + '/m12-obed-picker.png' });
+    const mins = { 'obed-eval30': 30, 'obed-labs30': 30, 'obed-labs60': 60, 'obed-cvx1': 60, 'obed-cvx2': 120 };
+    for (const [id, m] of Object.entries(mins)) {
+      if (!(await q.locator('#clkMask').count())) { await q.locator('#top .clk-card-row .clk-pill[data-pack="obed"]').click(); await q.waitForTimeout(300); await q.fill('#clkIni', 'CD'); await q.fill('#clkRoom', '3'); await q.click('[data-clk="offboard"]'); await q.waitForTimeout(300); }
+      t = Date.now(); await q.locator('[data-clk="preset"][data-id="' + id + '"]').click(); await q.waitForTimeout(250);
+      const c = (await act(q)).find(x => x.preset === id);
+      ok(c && Math.abs(c.dueAt - (t + m * 60000)) < 5000 && c.pack === 'obed', id + ' starts and is due +' + m + ' min (' + (c && c.action) + ')');
+    }
+    const cd = (await act(q)).find(x => x.preset === 'obed-eval30');
+    ok(cd && cd.room === 'OBED 3' || cd && cd.room === '3', 'OBED room accepted: ' + (cd && cd.room));
+    await q.click('#clkHeaderPill'); await q.waitForTimeout(300);
+    const dtxt = await q.locator('.clk-drawer').innerText();
+    ok(/Evaluate new OBED pt/.test(dtxt) && /Recheck Cvx/.test(dtxt) && /in (29|30)m|in 1h/.test(dtxt), 'drawer lists OBED clocks with live countdown');
+    await q.screenshot({ path: SHOTS + '/m13-drawer-obed.png' });
+    await q.keyboard.press('Escape');
+    // Unit board room picker has OBED pack + JADA
+    const qb = await c3.newPage(); await qb.goto(BASE + 'board.html'); await qb.waitForTimeout(1500);
+    await qb.locator('#clkBar [data-clk="new"]').click(); await qb.waitForTimeout(400);
+    ok(await qb.locator('.clk-pack .clk-preset[data-id="obed-cvx2"]').count() === 1 && await qb.locator('.clk-pack .clk-preset[data-id="jada6"]').count() === 1, 'Unit board + Clock picker includes OBED timers and JADA 6 h');
+    await qb.locator('.clk-pack').filter({ hasText: 'OBED / Triage' }).locator('summary').click(); await qb.waitForTimeout(200);
+    await qb.screenshot({ path: SHOTS + '/m14-board-picker-obed.png' });
+    ok(e3.length === 0, 'additions: no JS errors ' + e3.join(' | '));
+    await c3.close();
+  }
+
+  // ---------- addition (24 Dec 2026): L&D triage rooms Tr 1 and Tr 2 ----------
+  {
+    const c4 = await b.newContext(IPHONE); const q = await c4.newPage(); const e4 = watch(q);
+    await q.goto(BASE + 'board.html'); await q.waitForTimeout(1500);
+    await q.click('#viewAll'); await q.waitForTimeout(500);
+    const trs = await q.locator('article.card[data-room^="ld:TR"]').evaluateAll(els => els.map(e => e.getAttribute('data-room') + '=' + e.querySelector('.room').textContent.trim()));
+    ok(trs.join(',') === 'ld:TR1=Tr 1,ld:TR2=Tr 2', 'Unit board L&D shows Tr 1 and Tr 2 room cards: ' + trs.join(','));
+    const ldSec = q.locator('section.unit-sec[data-unit="ld"]');
+    ok(await ldSec.locator('article.card[data-room="ld:TR1"]').count() === 1 && await ldSec.locator('article.card[data-room="ld:TR2"]').count() === 1, 'Tr 1 / Tr 2 are under the Labor & Delivery unit');
+    const keys = await ldSec.locator('article.card[data-room]').evaluateAll(els => els.map(e => e.getAttribute('data-room')));
+    ok(keys.slice(-2).join(',') === 'ld:TR1,ld:TR2' && keys.includes('ld:250'), 'Tr 1 / Tr 2 sit at the end of L&D; existing room keys unchanged');
+    ok(await q.locator('article.card[data-room="ld:TR1"] .clk-room-add').count() === 1, 'Tr 1 tile has + Clock');
+    // saved layout from before this change gets Tr 1 / Tr 2 once, existing rooms kept
+    await q.evaluate(() => localStorage.setItem('ldb.layout.v1.unit', JSON.stringify({ version: 1, site: 'unit', units: [{ id: 'ld', name: '2 North (Labor & Delivery)', code: '2N', tab: '2 North', kind: 'ld', rooms: ['212', '214', '250'] }, { id: '2s', name: '2 South (Antepartum/Postpartum)', code: '2S', kind: 'appp', rooms: ['206'] }], tags: ['2n-2026-11-30', '2s-280-2026-12-04'] })));
+    await q.reload(); await q.waitForTimeout(1500); await q.click('#viewAll'); await q.waitForTimeout(500);
+    const saved = await q.evaluate(() => JSON.parse(localStorage.getItem('ldb.layout.v1.unit')));
+    ok(saved.units[0].rooms.join(',') === '212,214,250,TR1,TR2', 'previously saved layout gains TR1, TR2 at end of L&D: ' + saved.units[0].rooms.join(','));
+    await q.reload(); await q.waitForTimeout(1200);
+    const saved2 = await q.evaluate(() => JSON.parse(localStorage.getItem('ldb.layout.v1.unit')));
+    ok(saved2.units[0].rooms.filter(r => /^TR/.test(r)).length === 2, 'Tr 1 / Tr 2 not duplicated on reload');
+    await q.click('#viewAll'); await q.waitForTimeout(400);
+    // add a patient to Tr 1 via the empty-room form
+    const card = q.locator('article.card[data-room="ld:TR1"]');
+    await card.locator('button.card-head').click(); await q.waitForTimeout(300);
+    await card.locator('input[name=initials]').fill('KT'); await card.locator('button[type=submit]').click(); await q.waitForTimeout(800);
+    await q.evaluate(() => { const m = document.getElementById('logPromptMask'); if (m) m.classList.remove('show'); });
+    ok(/KT/.test(await q.locator('article.card[data-room="ld:TR1"]').innerText()) && /Tr 1/.test(await q.locator('article.card[data-room="ld:TR1"] .room').innerText()), 'patient KT added to Tr 1');
+    await q.locator('article.card[data-room="ld:TR1"] .clk-room-add').click(); await q.waitForTimeout(400);
+    ok(/KT \(Tr 1\)/.test(await q.locator('.clk-chosen').innerText().catch(() => '')), 'Tr 1 + Clock pre-links KT (Tr 1)');
+    const trBtns = await q.locator('.clk-tr').allInnerTexts();
+    ok(trBtns.length === 2 && /Tr 1\s*\(KT\)/.test(trBtns[0]) && /Tr 2\s*\(empty\)/.test(trBtns[1]), 'Clocks picker lists L&D triage rooms: ' + trBtns.join(' | ').replace(/\s+/g, ' '));
+    await q.screenshot({ path: SHOTS + '/m15-clock-picker-triage.png' });
+    await q.locator('.clk-pack summary').first().click();
+    await q.locator('[data-clk="preset"][data-id="lab1"]').click(); await q.waitForTimeout(400);
+    const kc = (await act(q)).find(c => c.initials === 'KT');
+    ok(kc && kc.roomKey === 'ld:TR1' && kc.room === 'Tr 1', 'clock saved for KT in Tr 1 linked to ld:TR1');
+    ok(await q.locator('article.card[data-room="ld:TR1"] .clk-room-badge').count() === 1, 'Tr 1 tile shows clock countdown badge');
+    ok(/KT \(Tr 1\)/.test(await q.locator('#clkBar').innerText()), 'Next Up bar shows KT (Tr 1)');
+    // empty Tr 2: pick it, enter initials
+    await q.locator('#clkBar [data-clk="new"]').click(); await q.waitForTimeout(400);
+    await q.locator('.clk-tr[data-key="ld:TR2"]').click(); await q.waitForTimeout(300);
+    await q.fill('#clkIni', 'LM'); await q.click('[data-clk="offboard"]'); await q.waitForTimeout(300);
+    await q.locator('[data-clk="preset"][data-id="obed-cvx1"]').scrollIntoViewIfNeeded().catch(() => {});
+    const op = q.locator('.clk-pack').filter({ hasText: 'OBED / Triage' }); if (!(await op.evaluate(d => d.open))) await op.locator('summary').click();
+    await q.locator('[data-clk="preset"][data-id="obed-eval30"]').click(); await q.waitForTimeout(400);
+    const lc = (await act(q)).find(c => c.initials === 'LM');
+    ok(lc && lc.room === 'Tr 2' && lc.roomKey === 'ld:TR2' && lc.preset === 'obed-eval30', 'empty Tr 2 chosen in picker -> OBED 30 min clock linked to ld:TR2: ' + JSON.stringify(lc && { room: lc.room, roomKey: lc.roomKey }));
+    await q.locator('article.card[data-room="ld:TR2"]').scrollIntoViewIfNeeded(); await q.waitForTimeout(300);
+    await q.screenshot({ path: SHOTS + '/m16-board-triage-rooms.png' });
+    // dictation
+    for (const [d, want] of [['Tr 2 NP', /Tr 2/], ['TR1 KT', /Tr 1/]]) { await q.fill('#dictation', d); await q.click('#parseBtn'); await q.waitForTimeout(300); ok(want.test(await q.locator('#preview').textContent()), 'dictation "' + d + '" resolves to triage room'); }
+    ok(e4.length === 0, 'triage rooms: no JS errors ' + e4.join(' | '));
+    await c4.close();
+  }
 
   // desktop shots
   const c2 = await b.newContext(Object.assign({}, DESKTOP, { storageState: await c1.storageState() })); const dp = await c2.newPage();

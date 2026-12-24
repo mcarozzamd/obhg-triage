@@ -205,10 +205,13 @@ function splitKey(k) {
   return i < 0 ? { unit: "", room: k } : { unit: k.slice(0, i), room: k.slice(i + 1) };
 }
 function unitOfKey(k) { return unitById(splitKey(k).unit); }
+/* Triage rooms added 24 Dec 2026 (Mike): stored as TR1 / TR2 (room keys unchanged style), shown as "Tr 1" / "Tr 2". */
+const ROOM_DISPLAY = { TR1: "Tr 1", TR2: "Tr 2" };
+function dispRoom(r) { r = String(r == null ? "" : r); return ROOM_DISPLAY[r.toUpperCase()] || r; }
 function roomLabel(k, withUnit) {
   const s = splitKey(k);
   const u = unitById(s.unit);
-  return (withUnit && u && layout.length > 1) ? (u.code + " " + s.room) : s.room;
+  return (withUnit && u && layout.length > 1) ? (u.code + " " + dispRoom(s.room)) : dispRoom(s.room);
 }
 function unitKeys(u) { return u.rooms.map(r => keyOf(u.id, r)); }
 
@@ -649,7 +652,15 @@ function parseDictation(text) {
   // Optional unit code first (LD, AP, PP, AP/PP, 2N/2S, or short N248 / North 248), then the room.
   // Codes may start with a digit and may be glued or spaced: "2S 206", "N248", "N 248", "North 248".
   s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
-  let roomM = takeUnitAndRoom(s);
+  // Triage rooms (24 Dec 2026): "TR1", "Tr 1", "TR 2", "triage 1", optionally after the L&D unit code.
+  const trM = s.match(/^(?:(?:2N|LD|L&D|LND)\s+)?(?:tr|triage)\s*[-#]?\s*([12])\b/i);
+  if (trM) {
+    const trRoom = "TR" + trM[1];
+    const ldu = layout.find(u => u.id === "ld" && u.rooms.indexOf(trRoom) >= 0) || layout.find(u => u.rooms.indexOf(trRoom) >= 0);
+    s = s.slice(trM[0].length).trim();
+    if (ldu) result.room = keyOf(ldu.id, trRoom); else result.errors.push("Room " + dispRoom(trRoom) + " is not on this board's room list.");
+    roomM = null;
+  } else roomM = takeUnitAndRoom(s);
   if (roomM) {
     const room = roomM[2].toUpperCase();
     s = s.slice(roomM[0].length).trim();
@@ -1534,7 +1545,7 @@ let moveCtx = null;
 function roomLabelFull(k) {
   const s = splitKey(k);
   const u = unitById(s.unit);
-  return ((u ? u.code : s.unit.toUpperCase()) + " " + s.room).trim();
+  return ((u ? u.code : s.unit.toUpperCase()) + " " + dispRoom(s.room)).trim();
 }
 function roomMovesHtml(p) {
   const list = (p && Array.isArray(p.roomMoves)) ? p.roomMoves : [];
@@ -1599,7 +1610,7 @@ function renderMoveBody() {
     h += '<section class="move-unit" data-unit="' + esc(u.id) + '"><p class="move-unit-name">' + esc(u.name) + ' <span class="move-empty-n">' + empty + ' empty</span></p><div class="move-rooms">';
     for (const k of rooms) {
       const occ = patientAt(k);
-      const lab = splitKey(k).room;
+      const lab = dispRoom(splitKey(k).room);
       if (occ) {
         h += '<button type="button" class="move-pick occupied" disabled aria-label="' + esc(roomLabelFull(k) + ", occupied by " + (occ.initials || "another patient")) + '"><span>' + esc(lab) + '</span><small>' + esc(occ.initials || "taken") + '</small></button>';
       } else {
@@ -2839,8 +2850,8 @@ function placeRoomOptions(unitId, keepKey) {
      (unless it is keepKey, the room this same patient is already in). */
   const opts = u.rooms.map(r => {
     const k = keyOf(u.id, r), occ = patientAt(k);
-    if (occ && k !== keepKey) return `<option value="${esc(k)}" disabled>${esc(r)} (occupied: ${esc(String(occ.initials || "?").toUpperCase())})</option>`;
-    return `<option value="${esc(k)}"${k === keepKey ? " selected" : ""}>${esc(r)}${k === keepKey ? " (this patient)" : " (empty)"}</option>`;
+    if (occ && k !== keepKey) return `<option value="${esc(k)}" disabled>${esc(dispRoom(r))} (occupied: ${esc(String(occ.initials || "?").toUpperCase())})</option>`;
+    return `<option value="${esc(k)}"${k === keepKey ? " selected" : ""}>${esc(dispRoom(r))}${k === keepKey ? " (this patient)" : " (empty)"}</option>`;
   });
   return (keepKey ? "" : `<option value="">No room yet (unassigned)</option>`) + opts.join("");
 }
@@ -2854,7 +2865,7 @@ function openAddPatientSheet() {
   for (const u of units) {
     const empty = u.rooms.filter(r => !patientAt(keyOf(u.id, r)));
     h += `<section class="addpt-unit"><p class="move-unit-name">${esc(u.name)} <span class="move-empty-n">${empty.length} empty</span></p><div class="move-rooms">` +
-      (empty.length ? empty.map(r => `<button type="button" class="addpt-room" data-add-room="${esc(keyOf(u.id, r))}" aria-label="Add patient to ${esc(u.code)} ${esc(r)}">${esc(r)}</button>`).join("") : `<span class="quiet">No empty rooms.</span>`) +
+      (empty.length ? empty.map(r => `<button type="button" class="addpt-room" data-add-room="${esc(keyOf(u.id, r))}" aria-label="Add patient to ${esc(u.code)} ${esc(dispRoom(r))}">${esc(dispRoom(r))}</button>`).join("") : `<span class="quiet">No empty rooms.</span>`) +
       `</div></section>`;
   }
   box.innerHTML = h || `<p class="quiet">No rooms on this board. Open Rooms &amp; units to add some.</p>`;
