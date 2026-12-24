@@ -619,7 +619,9 @@
     const bar = document.getElementById('section-bar'); const hdr = document.querySelector('header.hdr');
     const b = document.createElement('button'); b.type = 'button'; b.id = 'clkHeaderPill'; b.className = 'clk-pill-hdr clk-s-none';
     b.setAttribute('aria-label', 'Clinical clocks');
-    if (hdr) hdr.appendChild(b); else if (bar) bar.appendChild(b); // header is visible on the start screen and every section
+    const pick = hdr && hdr.querySelector('.site-pick');
+    if (pick) { hdr.appendChild(b); b.classList.add('clk-pill-inrow'); } // same row as the Site picker: header keeps its v76 height (compact start screen must not scroll)
+    else if (hdr) hdr.appendChild(b); else if (bar) bar.appendChild(b); // header is visible on the start screen and every section
   }
   function mountBoardBar() {
     if (PAGE !== 'board' || document.getElementById('clkBar')) return;

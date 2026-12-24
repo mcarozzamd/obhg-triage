@@ -10,8 +10,8 @@ const { execFileSync } = require('node:child_process');
 const root = path.resolve(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v74: service worker cache is v76-2026-12-23-notes-ap and js/content.js is untouched', () => {
-  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v76-2026-12-23-notes-ap';/);
+test('v74: service worker cache is v77-2026-12-24-clocks and js/content.js is untouched', () => {
+  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v77-2026-12-24-clocks';/);
   assert.equal(execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim(), '9dde7142bf28cb988bdad999aff995f740454c09');
 });
 

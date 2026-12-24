@@ -104,3 +104,8 @@ header.hdr #clkHeaderPill{display:block;margin:8px 0 0 0}
 /* compact empty-room tiles (~64px): stack countdown badge over + Clock so neither spills into the next tile */
 article.card.mini .clk-room-tools{flex-wrap:wrap;padding:0 2px 6px;gap:3px}
 article.card.mini .clk-room-add,article.card.mini .clk-room-badge{max-width:100%;font-size:11px;padding:2px 5px;white-space:nowrap}
+/* header pill floats at the top-right of the header so the start screen keeps its v76 height */
+header.hdr:has(> .clk-pill-hdr.clk-pill-inrow){position:relative}
+.clk-pill-hdr.clk-pill-inrow{position:absolute;top:calc(6px + env(safe-area-inset-top));right:10px;margin:0;min-height:32px;padding:3px 10px;font-size:12px;border-color:rgba(255,255,255,.55);background:rgba(255,255,255,.12);color:#fff}
+.clk-pill-hdr.clk-pill-inrow.clk-s-soon{background:#FDECC8;color:#7A4B00;border-color:#E0A93B}
+.clk-pill-hdr.clk-pill-inrow.clk-s-over{background:#F8D2D2;color:#8A1C1C;border-color:#C0392B}
