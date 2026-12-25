@@ -146,14 +146,14 @@
   /* Finds a room at the start of a line (after optional "Rm"/"Room"/"Bed"). */
   function takeRoom(line, ctx, sectionUnit) {
     const s = String(line || '').replace(/^\s*(?:rm|room|bed)\.?\s*#?\s*/i, '');
-    let m = s.match(/^((?:\d\s?(?:north|south|east|west))|(?:north|south)|(?:\d?[A-Za-z](?:[A-Za-z&\/]{0,5})))[\s\-.#]*0*(\d{1,4}[A-Za-z]?)\b/i);
-    if (m && (UNIT_WORDS.test(m[1].replace(/\s+/g, ' ').trim()) || (unitByCode(ctx, m[1]).length && !/^\d/.test(m[1])))) {
+    let m = s.match(/^((?:\d\s?(?:north|south|east|west))|(?:north|south)|(?:\d?[A-Za-z](?:[A-Za-z&\/]{0,5})))[\s\-.#]*0*(\d{1,4}[A-Za-z]?)(?:\/\d{1,2})?\b/i);
+    if (m && (UNIT_WORDS.test(m[1].replace(/\s+/g, ' ').trim()) || unitByCode(ctx, m[1]).length)) {
       const code = m[1], room = m[2].toUpperCase();
       const us = unitByCode(ctx, code).filter(u => roomsOf(u).indexOf(room) >= 0);
       if (us.length) return { key: keyOf(us[0], room), rest: s.slice(m[0].length), raw: m[0], unit: us[0] };
       return { key: '', rest: s.slice(m[0].length), raw: m[0], unknown: clean(code) + ' ' + room };
     }
-    m = s.match(/^0*(\d{1,4}[A-Za-z]?)\b(?!\s*(?:y\/o|yo|y\.o|yrs?\b|years?|w\d|wks?\b|weeks?|cm|%))/i);
+    m = s.match(/^0*(\d{1,4}[A-Za-z]?)(?:\/\d{1,2})?\b(?!\s*(?:y\/o|yo|y\.o|yrs?\b|years?|w\d|wks?\b|weeks?|cm|%))/i);
     if (m) {
       const room = m[1].toUpperCase();
       let cands = unitsOf(ctx).filter(u => roomsOf(u).indexOf(room) >= 0);
@@ -298,10 +298,46 @@
   }
 
   // ---------------------------------------------------------------- main parser
+  // Reorder Epic Haiku card copy/paste blocks where Name / Age lines precede "2S268/01 - AMH MOTHER/BABY"
+  function normalizeHaikuPaste(rawText) {
+    const ls = String(rawText || '').replace(/\r/g, '').split('\n');
+    const isHaikuRoom = l => /^\s*(?:[123]?[NS]|LD|PP|AP)\d{3}(?:\/\d{1,2})?\s*(?:-|\u2013)?\s*AMH\b/i.test(l);
+    if (!ls.some(isHaikuRoom)) return ls;
+    const out = [];
+    let pending = [];
+    const flushPendingToLast = () => { while (pending.length) out.push(pending.shift()); };
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i].trim();
+      if (!l) continue;
+      if (isHaikuRoom(l)) {
+        // Attach up to 2 preceding name/age lines AFTER this room line so room starts the patient group
+        const pre = pending.slice(-2);
+        const earlier = pending.slice(0, Math.max(0, pending.length - 2));
+        for (const e of earlier) out.push(e);
+        pending = [];
+        const unitLabel = /mother\s*\/\s*baby/i.test(l) ? 'Postpartum' : (/l\s*&\s*d/i.test(l) ? 'Labor' : '');
+        const roomOnly = l.replace(/\s*(?:-|\u2013)\s*AMH.*$/i, '').trim();
+        // Normalize "Last, First [Middle]" -> "Last, First" and "30 y.o. F" -> "30 yo" so middle names & stray ". F" never leak
+        const cleanPre = pre.map(x => x
+          .replace(/^([A-Za-z][A-Za-z'\-]+\s*,\s*[A-Za-z][A-Za-z'\-]+)(?:\s+[A-Za-z][A-Za-z'\-.]*){1,2}$/, '$1')
+          .replace(/\b(\d{2})\s*y\.o\.\s*F\b/gi, '$1 yo')
+        );
+        out.push(roomOnly + (unitLabel ? ' ' + unitLabel : '') + (cleanPre.length ? ' ' + cleanPre.join(' ') : ''));
+      } else if (/^([A-Za-z][A-Za-z'\-]+)\s*,\s*[A-Za-z][A-Za-z\s.\-]+,?\s*(?:MD|DO|CNM|NP|PA)\b/i.test(l)) {
+        const m = l.match(/^([A-Za-z][A-Za-z'\-]+)\s*,/);
+        if (m) out.push('Attending: ' + m[1]);
+      } else {
+        pending.push(l);
+      }
+    }
+    flushPendingToLast();
+    return out;
+  }
+
   function parseBoardText(text, ctx) {
     ctx = ctx || { units: [] };
     const counts = {};
-    const rawLines = String(text || '').replace(/\r/g, '').split('\n');
+    const rawLines = normalizeHaikuPaste(text);
     const groups = [];
     let cur = null, section = null;
     const linesIn = rawLines.map(x => x.replace(/\u00a0/g, ' '));
@@ -525,17 +561,20 @@
       '<button type="button" class="bi-secondary" id="biClearText">Clear text</button></div>' +
       '<p class="bi-msg" id="biPasteMsg" role="status" hidden></p></div>' +
       '<div id="biPanePhoto" role="tabpanel" hidden>' +
-      '<p class="bi-badge">Processed 100% on this device \u2014 photo never uploaded.</p>' +
-      '<label class="bi-file" for="biPhoto">Take or choose a board photo<input id="biPhoto" type="file" accept="image/*" capture="environment"></label>' +
-      '<div id="biPhotoPrev" class="bi-photo" hidden><img id="biPhotoImg" alt="Selected board photo (stays on this device)"></div>' +
+      '<p class="bi-badge">Processed 100% on this device \u2014 photo never leaves your phone, Patient Name column skipped.</p>' +
+      '<p class="bi-tip"><strong>Supports both:</strong> printed Epic OB Hospitalist sheets (full page or zoomed 4+ rows, even tilted/shadowed) <em>and</em> Epic Haiku iPhone screenshots. Names are masked or converted to 2-letter initials on-device.</p>' +
+      '<div class="bi-photo-btns">' +
+      '<label class="bi-file bi-file-cam" for="biPhoto">Take Photo<input id="biPhoto" type="file" accept="image/*" capture="environment"></label>' +
+      '<label class="bi-file bi-file-lib" for="biPhotoChoose">Choose Photo<input id="biPhotoChoose" type="file" accept="image/*"></label>' +
+      '</div>' +
+      '<div id="biOcrProg" class="bi-prog" hidden><div class="bi-prog-bar"><div id="biOcrBar" class="bi-prog-fill"></div></div><p id="biOcrProgTxt" class="bi-prog-txt" role="status"></p></div>' +
+      '<div id="biPhotoPrev" class="bi-photo" hidden><img id="biPhotoImg" alt="Masked board preview (Patient Name column redacted, stays on device)"></div>' +
       '<p class="bi-msg" id="biPhotoMsg" role="status"></p>' +
-      '<label class="bi-lab" for="biOcrText">Text read from the photo (edit if needed)</label>' +
-      '<textarea id="biOcrText" rows="6" autocomplete="off" spellcheck="false" placeholder="Recognized text appears here, or type / paste it"></textarea>' +
-      '<div class="bi-actions"><button type="button" class="bi-primary" id="biParsePhoto">Parse &amp; Scrub PHI</button>' +
-      '<button type="button" class="bi-secondary" id="biUseLive">Use iPhone Live Text instead</button></div>' +
+      '<div class="bi-actions"><button type="button" class="bi-secondary" id="biUseLive">Use Paste / Live Text instead</button></div>' +
       '</div></section>' +
       '<section id="biStep2" hidden>' +
       '<p class="bi-banner" id="biBanner" role="status"></p>' +
+      '<p class="bi-diag" id="biDiag" hidden></p>' +
       '<fieldset class="bi-mode"><legend>How to apply</legend>' +
       '<label><input type="radio" name="biApplyMode" value="merge" checked> <span><strong>Merge with current board</strong> (updates matched rooms, keeps other rooms)</span></label>' +
       '<label><input type="radio" name="biApplyMode" value="replace"> <span><strong>Replace entire board</strong> (removes everyone now on the board)</span></label></fieldset>' +
@@ -554,9 +593,9 @@
     $('biTabPhoto').onclick = () => setTab('photo');
     $('biClearText').onclick = () => { $('biText').value = ''; $('biText').focus(); };
     $('biParse').onclick = () => parseFrom($('biText').value, 'biPasteMsg');
-    $('biParsePhoto').onclick = () => parseFrom($('biOcrText').value, 'biPhotoMsg');
     $('biUseLive').onclick = () => { setTab('paste'); $('biText').focus(); };
     $('biPhoto').onchange = onPhoto;
+    $('biPhotoChoose').onchange = onPhoto;
     $('biBack').onclick = () => showStep(1);
     $('biApply').onclick = apply;
     modal.addEventListener('change', onEdit);
@@ -573,38 +612,60 @@
     if (t === 'photo') checkOcr();
   }
 
-  function ocrSupported() { return typeof self.TextDetector === 'function' && typeof self.createImageBitmap === 'function'; }
+  function ocrSupported() { return !!(self.OBEpicOCR && typeof self.OBEpicOCR.scanEpicPhoto === 'function'); }
   function checkOcr() {
     const msg = $('biPhotoMsg');
     if (!ocrSupported()) {
-      msg.textContent = 'This browser has no built-in on-device text reader (iPhone Safari does not), and this prototype does not download an OCR library. Use iPhone Live Text: copy the text from the photo and paste it on the Paste board text tab.';
+      msg.textContent = 'On-device Epic OCR engine did not load. Reload or use Paste board text.';
       msg.className = 'bi-msg warn';
     } else if (!msg.textContent) {
-      msg.textContent = 'Choose a photo. Text is read on this device by the browser.';
+      msg.textContent = 'Take a photo of the Epic OB Hospitalist printout or choose one from your Photos. First scan loads the local offline OCR model (~6 MB, cached on device).';
       msg.className = 'bi-msg';
     }
   }
   async function onPhoto(ev) {
-    const f = ev.target.files && ev.target.files[0];
+    const input = ev.target;
+    const f = input.files && input.files[0];
     if (!f) return;
     const msg = $('biPhotoMsg');
-    try {
-      if (photoUrl) { try { URL.revokeObjectURL(photoUrl); } catch (e) {} }
-      photoUrl = URL.createObjectURL(f);
-      $('biPhotoImg').src = photoUrl;
-      $('biPhotoPrev').hidden = false;
-    } catch (e) {}
+    const prog = $('biOcrProg');
+    const bar = $('biOcrBar');
+    const progTxt = $('biOcrProgTxt');
     if (!ocrSupported()) { checkOcr(); return; }
-    msg.textContent = 'Reading the photo on this device\u2026'; msg.className = 'bi-msg';
+    $('biPhotoPrev').hidden = true;
+    $('biPhotoImg').removeAttribute('src');
+    msg.textContent = '';
+    msg.className = 'bi-msg';
+    prog.hidden = false;
+    bar.style.width = '4%';
+    progTxt.textContent = 'Preparing photo on device...';
     try {
-      const bmp = await self.createImageBitmap(f);
-      const det = new self.TextDetector();
-      const found = await det.detect(bmp);
-      const text = (found || []).map(x => x.rawValue || '').filter(Boolean).join('\n');
-      if (text.trim()) { $('biOcrText').value = text; msg.textContent = 'Text read on this device. Check it, then tap Parse & Scrub PHI.'; }
-      else { msg.textContent = 'No text was found in the photo. Try a sharper photo or use iPhone Live Text.'; msg.className = 'bi-msg warn'; }
+      const ctx = context();
+      const res = await self.OBEpicOCR.scanEpicPhoto(f, ctx, (pct, status) => {
+        bar.style.width = Math.max(4, Math.min(100, Math.round(pct * 100))) + '%';
+        progTxt.textContent = status;
+      });
+      if (res.maskedPreviewUrl) {
+        $('biPhotoImg').src = res.maskedPreviewUrl;
+        $('biPhotoPrev').hidden = false;
+      }
+      prog.hidden = true;
+      if (!res.rows || !res.rows.length) {
+        msg.textContent = 'No patient rows were detected in the table. Try a flatter, well-lit photo of the full printed sheet.';
+        msg.className = 'bi-msg warn';
+        return;
+      }
+      parsed = { rows: res.rows, banner: res.banner, diag: res.diag || '', epicOcr: true };
+      rows = res.rows;
+      applyMode = 'merge';
+      renderReview(ctx);
+      showStep(2);
     } catch (e) {
-      msg.textContent = 'The photo could not be read on this device. Use iPhone Live Text instead.'; msg.className = 'bi-msg warn';
+      prog.hidden = true;
+      msg.textContent = (e && e.message) ? e.message : 'Could not read the Epic sheet photo on this device. Try a flatter, sharper photo.';
+      msg.className = 'bi-msg warn';
+    } finally {
+      try { input.value = ''; } catch (e) {}
     }
   }
 
@@ -635,6 +696,11 @@
     ctx = ctx || context();
     P.markOccupied(rows, ctx);
     $('biBanner').textContent = parsed.banner;
+    const diagEl = $('biDiag');
+    if (diagEl) {
+      if (parsed.diag) { diagEl.textContent = parsed.diag; diagEl.hidden = false; }
+      else { diagEl.textContent = ''; diagEl.hidden = true; }
+    }
     modal.querySelectorAll('input[name="biApplyMode"]').forEach(r => { r.checked = r.value === applyMode; });
     let h = '';
     rows.forEach((r, i) => {
@@ -645,7 +711,18 @@
       if (!P_initialsOk(r.initials)) flags.push('Initials must be 2\u20134 letters');
       h += '<article class="bi-row' + (r.include ? '' : ' skipped') + (r.occupiedBy && applyMode === 'merge' ? ' occupied' : '') + '" data-i="' + i + '">' +
         '<div class="bi-row-top"><label class="bi-inc"><input type="checkbox" data-f="include"' + (r.include ? ' checked' : '') + '> Include</label>' +
-        '<span class="bi-row-n">Row ' + (i + 1) + '</span></div>' +
+        '<span class="bi-row-n">Row ' + (i + 1) + (r.roomRaw ? ' \u00b7 ' + esc(r.roomRaw) : '') + '</span></div>' +
+        (r.epic ? (function (e) {
+          const chips = [];
+          if (e.attending) chips.push('Attg ' + e.attending);
+          if (e.bloodType) chips.push(e.bloodType);
+          if (e.bp) chips.push('BP ' + e.bp);
+          if (e.wbc) chips.push('WBC ' + e.wbc);
+          if (e.hgb) chips.push('Hgb ' + e.hgb);
+          if (e.bmi) chips.push('BMI ' + e.bmi);
+          if (e.delType) chips.push(e.delType);
+          return chips.length ? '<div class="bi-chips">' + chips.map(c => '<span class="bi-chip">' + esc(c) + '</span>').join('') + '</div>' : '';
+        })(r.epic) : '') +
         '<div class="bi-grid">' +
         '<label class="bi-f bi-room"><span>Room</span><select data-f="key">' + roomOptions(ctx, r.key) + '</select></label>' +
         '<label class="bi-f"><span>Initials</span><input data-f="initials" type="text" maxlength="6" autocapitalize="characters" autocomplete="off" value="' + esc(r.initials) + '"></label>' +
@@ -730,6 +807,8 @@
     // Do not keep pasted board text or photo text around after closing.
     ['biText', 'biOcrText'].forEach(id => { const el = $(id); if (el) el.value = ''; });
     const ph = $('biPhoto'); if (ph) ph.value = '';
+    const ph2 = $('biPhotoChoose'); if (ph2) ph2.value = '';
+    if ($('biOcrProg')) $('biOcrProg').hidden = true;
     parsed = null; rows = [];
     if ($('biRows')) $('biRows').innerHTML = '';
     B.render();

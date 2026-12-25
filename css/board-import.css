@@ -56,3 +56,17 @@ body.bi-open { overflow: hidden; }
 .bi-foot { position: sticky; bottom: 0; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--line); max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; }
 .bi-foot[hidden] { display: none; }
 @media print { .bi-view, .board-import-btn { display: none !important; } }
+
+/* v78 on-device Epic Grid OCR controls */
+.bi-photo-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.bi-photo-btns .bi-file { margin-bottom: 0; font-size: 15px; }
+.bi-file-cam { background: var(--navy); color: #fff; border-style: solid; }
+.bi-file-lib { background: #fff; color: var(--navy); border-style: solid; }
+.bi-prog { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #fff; border: 1.5px solid var(--navy); }
+.bi-prog-bar { height: 10px; border-radius: 999px; background: #e2e8f0; overflow: hidden; }
+.bi-prog-fill { height: 100%; width: 4%; background: var(--navy); transition: width .2s ease; }
+.bi-prog-txt { margin: 6px 0 0; font-size: 13px; font-weight: 700; color: var(--navy); }
+.bi-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 8px; }
+.bi-chip { font-size: 12px; font-weight: 700; color: #16324f; background: #edf3fa; border: 1px solid #c6d7eb; border-radius: 999px; padding: 2px 8px; }
+
+.bi-diag { margin: -4px 0 10px; font-size: 12px; font-weight: 700; color: var(--muted); background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 5px 10px; }

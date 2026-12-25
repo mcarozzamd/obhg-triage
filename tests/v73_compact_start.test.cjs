@@ -12,8 +12,8 @@ test('v73: start page order is Clinician hero, 2x3 grid (Notes & Templates, Brow
   for (const s of ['HPI triage, algorithms &amp; codes', 'All cards &amp; flows', 'Initials-only log', 'L&amp;D room board', 'Teaching &amp; pearls', 'Calendars &amp; links']) assert.ok(idx.includes('<span class="st-short">' + s + '</span>'), s);
   assert.ok(idx.includes('One-line HPI triage, algorithms and suggested codes'), 'full desktop subtitles kept');
 });
-test('v73: service worker cache is v77-2026-12-24-clocks', () => {
-  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v77-2026-12-24-clocks';/);
+test('v73: service worker cache is v78-2026-12-24-ocr', () => {
+  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v78-2026-12-24-ocr';/);
 });
 test('v73: clinical content untouched (js/content.js pinned to the approved v71 blob)', () => {
   const { execFileSync } = require('node:child_process');

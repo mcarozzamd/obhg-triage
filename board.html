@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16324f">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://obhgtriage.goatcounter.com; style-src 'self'; script-src 'self' https://gc.zgo.at; connect-src 'self' https://obhgtriage.goatcounter.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://obhgtriage.goatcounter.com; style-src 'self'; script-src 'self' https://gc.zgo.at 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://obhgtriage.goatcounter.com; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex, nofollow">
 <title>Unit board</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -326,6 +326,7 @@
 <script src="js/note-templates.js"></script>
 <script src="js/note-samples.js"></script>
 <script src="js/notes-ui.js"></script>
+<script src="js/epic-ocr.js"></script>
 <script src="js/board-import.js"></script>
 </body>
 </html>

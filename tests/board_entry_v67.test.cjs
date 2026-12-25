@@ -1,7 +1,7 @@
 // v67 board entry (17 Dec 2026, staging): static checks. No clinical content; made-up data only.
 const test=require('node:test');const assert=require('node:assert');const fs=require('fs');const path=require('path');const {execFileSync}=require('child_process');
 const root=path.join(__dirname,'..');const rd=f=>fs.readFileSync(path.join(root,f),'utf8');
-test('service worker cache bumped to v77-2026-12-24-clocks',()=>{assert.match(rd('sw.js'),/const CACHE = PREFIX \+ 'v77-2026-12-24-clocks';/);});
+test('service worker cache bumped to v78-2026-12-24-ocr',()=>{assert.match(rd('sw.js'),/const CACHE = PREFIX \+ 'v78-2026-12-24-ocr';/);});
 test('clinical content (js/content.js) matches the approved SYS-02 COVID VTE edit (only change since c84d474)',()=>{const h=execFileSync('git',['hash-object','js/content.js'],{cwd:root,encoding:'utf8'}).trim();assert.equal(h,'9dde7142bf28cb988bdad999aff995f740454c09');});
 test('board stays text-only: no audio capture, speech API or network calls in the board scripts (the Scan board camera is video only)',()=>{for(const f of ['js/ld-board.js','js/app.js','js/privacy-guard.js']){const s=rd(f);for(const bad of [/\bfetch\s*\(/,/XMLHttpRequest/,/WebSocket/,/SpeechRecognition/,/webkitSpeech/,/audio\s*:\s*(?:true|\{)/,/MediaRecorder/,/sendBeacon/,/AudioContext/])assert.ok(!bad.test(s),f+' has '+bad);}});
 test('board.html loads the privacy guard before the board script; dictation box no longer forces capitals',()=>{const h=rd('board.html');assert.ok(h.indexOf('js/privacy-guard.js')>0&&h.indexOf('js/privacy-guard.js')<h.indexOf('js/ld-board.js'));const inp=h.match(/<input id="dictation"[^>]*>/)[0];assert.match(inp,/autocapitalize="off"/);assert.ok(!/autocapitalize="characters"/.test(inp));});
