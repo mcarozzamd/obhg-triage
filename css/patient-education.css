@@ -1,0 +1,54 @@
+/* Patient Education library — Nurses section. Matches OB OnCall palette. */
+.pe-tabs{display:flex;background:#fff;border-bottom:1px solid var(--line);max-width:900px;margin:0 auto}
+.pe-tab{flex:1;border:0;background:none;padding:11px;font-size:15px;font-weight:700;color:#567;border-bottom:3px solid transparent;cursor:pointer}
+.pe-tab.on{color:var(--navy);border-bottom-color:var(--navy)}
+#pe-root{padding:12px 12px 48px;max-width:900px;margin:0 auto}
+#pe-root[hidden],#nurse-main[hidden]{display:none!important}
+.pe-h2{margin:4px 0 2px;font-size:20px;color:var(--navy);letter-spacing:.02em}
+.pe-sub{margin:0 0 10px;font-size:14px;color:#456}
+.pe-banner{background:#EEF4F8;border:1px solid #B9CEDB;border-left:4px solid var(--teal);color:#1d3b4a;border-radius:8px;padding:8px 10px;font-size:13px;margin:0 0 12px}
+.pe-search-lbl{display:block;font-weight:700;font-size:12px;color:var(--navy);text-transform:uppercase;letter-spacing:.06em;margin:0 0 4px}
+.pe-search{width:100%;font-size:17px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.pe-search:focus{outline:none;border-color:var(--navy)}
+.pe-pills{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 8px}
+.pe-pill{border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:999px;padding:6px 12px;font-size:13.5px;font-weight:700;cursor:pointer}
+.pe-pill.on{background:var(--navy);color:#fff}
+.pe-guard{margin:4px 0 6px;font-size:12.5px;color:#6b4e00;background:#FFF8E6;border:1px solid #E8CF8A;border-radius:8px;padding:6px 9px;font-weight:600}
+.pe-count{margin:6px 2px;font-size:12.5px;color:#567;font-weight:600}
+.pe-grid{display:grid;grid-template-columns:1fr;gap:10px}
+@media (min-width:680px){.pe-grid{grid-template-columns:1fr 1fr}}
+.pe-card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 12px 10px;display:flex;flex-direction:column;box-shadow:0 1px 2px rgba(11,61,92,.05)}
+.pe-card-counsel{border-color:#E0B44C;background:#FFFDF7}
+.pe-card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.pe-title{margin:0;font-size:16px;color:var(--navy);line-height:1.25}
+.pe-tag{flex:none;font-size:11px;font-weight:800;padding:2px 8px;border-radius:9px;background:#E6EEF2;color:var(--teal);white-space:nowrap}
+.pe-badge-counsel{display:inline-block;align-self:flex-start;margin-top:6px;font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:9px;background:#F6B93B;color:#3d2a00;border:1px solid #C98A00;letter-spacing:.01em}
+.pe-desc{margin:6px 0 10px;font-size:14px;color:#2b3a42;flex:1}
+.pe-actions{display:flex;flex-wrap:wrap;gap:6px}
+.pe-btn{display:inline-flex;align-items:center;justify-content:center;border:1.5px solid var(--navy);background:#fff;color:var(--navy);border-radius:9px;padding:7px 10px;font-size:13.5px;font-weight:700;text-decoration:none;cursor:pointer;line-height:1.2}
+.pe-btn-qr{background:var(--navy);color:#fff}
+.pe-btn-open{border-color:var(--teal);color:var(--teal)}
+.pe-empty{grid-column:1/-1;color:#567;font-size:14px;padding:12px;background:#fff;border:1px dashed var(--line);border-radius:10px}
+.pe-offrack{margin:16px 0 8px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.pe-offrack summary{padding:10px 12px;font-weight:700;color:#567;cursor:pointer;font-size:14px}
+.pe-offrack-note{margin:0 12px 8px;font-size:13px;color:#6b4e00}
+.pe-offrack .pe-card{margin:0 12px 12px}
+.pe-foot{font-size:12px;color:#678;margin:14px 2px}
+.pe-foot a{color:var(--teal)}
+.pe-toast{position:fixed;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--navy2);color:#fff;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:600;z-index:1200;box-shadow:0 4px 14px rgba(0,0,0,.25);max-width:90vw}
+.pe-mask{position:fixed;inset:0;background:rgba(6,42,64,.62);display:flex;align-items:center;justify-content:center;padding:14px;z-index:1100}
+.pe-mask[hidden]{display:none!important}
+.pe-modal{position:relative;background:#fff;border-radius:16px;padding:18px 18px 16px;width:100%;max-width:440px;text-align:center;border-top:4px solid var(--gold);max-height:calc(100vh - 28px);overflow:auto}
+.pe-modal-close{position:absolute;top:8px;right:10px;border:0;background:none;font-size:26px;line-height:1;color:#567;cursor:pointer}
+.pe-modal-kicker{margin:0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);font-weight:800}
+.pe-modal-title{margin:3px 0 4px;font-size:20px;color:var(--navy)}
+.pe-modal .pe-badge-counsel{align-self:center;margin:2px 0 4px}
+.pe-qr-box{display:flex;justify-content:center;margin:10px 0 6px}
+.pe-qr-box canvas{image-rendering:pixelated;max-width:100%;height:auto;border:1px solid #E3E9EC;border-radius:6px}
+.pe-qr-caption{margin:4px 0 12px;font-size:14px;font-weight:700;color:var(--navy)}
+.pe-modal-actions{justify-content:center}
+.pe-btn-done{background:var(--navy);color:#fff}
+.pe-clip{position:fixed;left:-9999px;top:0;opacity:0}
+body.pe-modal-open{overflow:hidden}
+.pe-tags{display:inline-flex;align-items:center;gap:4px;flex:none}
+.pe-tag-new{background:#DDF3E8;color:#145C3C}

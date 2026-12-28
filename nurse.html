@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/nurse.css">
 <link rel="stylesheet" href="css/hub.css">
+<link rel="stylesheet" href="css/patient-education.css">
 <script src="js/org-config.js"></script>
 <script data-goatcounter="https://obhgtriage.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -20,6 +21,10 @@
 <div id="nurse-app">
 <div id="nurse-test" class="nf-test" role="note"></div>
 <header class="hdr"><div class="hdr-org">CLINICAL DECISION SUPPORT</div><h1 id="nurse-title">Nurse triage</h1><a id="nurse-home" class="hdr-home" href="index.html">← Start</a></header>
+<nav class="pe-tabs" role="tablist" aria-label="Nurse sections">
+<button type="button" class="pe-tab on" role="tab" data-pe-tab="triage" aria-selected="true">Triage</button>
+<button type="button" class="pe-tab" role="tab" data-pe-tab="education" aria-selected="false">Patient Education</button>
+</nav>
 <main id="nurse-main">
   <p id="nurse-prov" class="nf-prov" hidden></p>
   <div id="nurse-banner" class="nf-banner" role="alert" aria-live="assertive"></div>
@@ -33,6 +38,7 @@
   <p class="nf-suggest"><a id="nurse-suggest" href="mailto:?subject=Triage%20app%20card%20suggestion"></a></p>
   <p id="nurse-footer" class="foot"></p>
 </main>
+<section id="pe-root" hidden aria-label="Patient Education"></section>
 </div>
 <script src="js/content.js"></script>
 <script src="js/display-names.js"></script>
@@ -44,5 +50,8 @@
 <script src="js/nurse-protocols.js"></script>
 <script src="js/ask.js"></script>
 <script src="js/nurse-ui.js"></script>
+<script src="js/vendor/qrcode-generator.min.js"></script>
+<script src="js/patient-education-data.js"></script>
+<script src="js/patient-education.js"></script>
 </body>
 </html>
