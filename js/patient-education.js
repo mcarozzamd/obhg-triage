@@ -121,8 +121,8 @@
     });
     var off = live().filter(function (h) { return h.rack === "offrack"; });
     var q = state.q.trim().toLowerCase();
-    var offMatch = off.filter(function (h) { return !q || normalize(h.title + " " + (h.keywords || []).join(" ") + (hasSpanish(h) ? " " + h.es.title + " " + (h.es.keywords || []).join(" ") : "")).indexOf(normalize(q)) >= 0; });
-    doc.getElementById("pe-offrack").hidden = state.cat !== "all" && state.cat !== "clinician" ? true : !offMatch.length;
+    var offMatch = off.filter(function (h) { return state.cat !== "spanish" || hasSpanish(h); }).filter(function (h) { return !q || normalize(h.title + " " + (h.keywords || []).join(" ") + (hasSpanish(h) ? " " + h.es.title + " " + (h.es.keywords || []).join(" ") : "")).indexOf(normalize(q)) >= 0; });
+    doc.getElementById("pe-offrack").hidden = state.cat !== "all" && state.cat !== "clinician" && state.cat !== "spanish" ? true : !offMatch.length;
     doc.getElementById("pe-offrack-body").innerHTML = offMatch.map(function (h) {
       return '<p class="pe-offrack-note">Shoulder dystocia is a post-event clinician packet. Review with the patient together; do not place on the open rack.</p>' + cardHTML(h);
     }).join("");
@@ -236,7 +236,7 @@
       var act = el.getAttribute("data-pe"), id = el.getAttribute("data-id") || modalId;
       if (act === "cat") {
         state.cat = el.getAttribute("data-cat");
-        if (state.cat === "spanish") { rack().forEach(function (h) { if (hasSpanish(h)) state.langs[h.id] = "es"; }); }
+        if (state.cat === "spanish") { live().forEach(function (h) { if (hasSpanish(h)) state.langs[h.id] = "es"; }); }
         renderList();
       }
       else if (act === "lang") {
