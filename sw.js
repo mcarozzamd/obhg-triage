@@ -36,7 +36,7 @@ const PREFIX = 'obhg-triage-';
 // v77 (24 Dec 2026): Clinical Clocks (js/clocks.js, css/clocks.css) on Cards and Unit board: preset timer packs with chaining, card Start Clock pills, header pill, Unit board Next Up bar and room badges; JADA 6 h removal timer; OBED / Triage timers; L&D triage rooms Tr 1 / Tr 2. Local storage only, initials + room.
 // v78 (24 Dec 2026): on-device Epic OCR for Scan / Import Board (printed Epic sheet + Epic Haiku screenshot; self-hosted Tesseract.js in assets/ocr, loaded only when a photo is scanned; no uploads). 2 South room 266 added.
 // v79 (28 Dec 2026): Nurses Patient Education library with 35 Drive-hosted handouts. No clinical content changed.
-const CACHE = PREFIX + 'v79-2026-12-28-patient-education';
+const CACHE = PREFIX + 'v80-2026-12-28-patient-education-wave4';
 const ASSETS = [
   './',
   './index.html',
