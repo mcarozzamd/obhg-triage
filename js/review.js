@@ -75,7 +75,9 @@ self.REVIEW = {
     'FD-SYS-05': 'Oct 2026',
     'FD-ANT-11': 'Oct 2026',
     'FD-LND-09': 'Oct 2026',
-    'FD-LND-10': 'Oct 2026'
+    'FD-LND-10': 'Oct 2026',
+    'LND-11': 'Dec 2026',
+    'FD-LND-11': 'Dec 2026'
   }
 };
 (function () {

@@ -566,8 +566,30 @@
     }
     return null;
   }
+
+  // v84 (29 Dec 2026): LND-11 Non-viable labor / IUFD routing (routing notes on FD-LND-11).
+  // LND-11 PRIMARY for confirmed IUFD / non-viable labor >=13w0d; GYN-02 PRIMARY <13w0d;
+  // SYS-03 opens FIRST when septic (LND-11 listed as source); LND-10 opens FIRST for suspected rupture;
+  // a living fetus (cardiac activity present) is never routed to LND-11.
+  const IUFD = {
+    term: /\bIUFD\b|\bIUFDs\b|stillbirth|stillborn|still birth|\bfetal demise\b|intrauterine (?:fetal )?(?:death|demise)|\bfetal death\b|\bdemise\b|non-?\s?viable/i,
+    living: /cardiac activity (?:is |was )?(?:present|seen|detected|noted)|heartbeat (?:is |was )?(?:present|seen|detected)|heart tones (?:are |were )?(?:present|heard)|living fetus|viable fetus|(?:fetus|baby) (?:is |was )?(?:alive|living|viable)|positive (?:fetal )?(?:heart|cardiac)/i,
+    earlyWord: /miscarriage|early pregnancy loss|\bSAB\b|\bEPL\b|first[- ]trimester/i,
+    rupture: /rupture|dehiscence/i,
+    sepsis: /\bsepsis\b|\bseptic\b/i,
+  };
+  function iufdRoute(f) {
+    const t = String(f.raw || '');
+    if (!IUFD.term.test(t)) return null;
+    if (IUFD.living.test(t)) return null;
+    if (IUFD.rupture.test(t) || f.kw.uterineRupture) return { id: 'LND-10', why: 'Suspected uterine rupture with IUFD / non-viable labor: uterine rupture card (LND-10) opens first; IUFD source card (LND-11) listed alongside', force: true, also: ['LND-11'] };
+    if (IUFD.sepsis.test(t)) return { id: 'SYS-03', why: 'Septic IUFD / non-viable labor: maternal sepsis card (SYS-03) opens first; IUFD source card (LND-11) listed alongside', force: true, also: ['LND-11'] };
+    const early = (f.ga !== undefined && (f.gaWeeks < 13)) || (f.ga === undefined && IUFD.earlyWord.test(t));
+    if (early) return { id: 'GYN-02', why: 'Early pregnancy loss <13w0d: GYN-02 is primary; non-viable labor / IUFD card (LND-11) listed alongside', force: true, also: ['LND-11'] };
+    return { id: 'LND-11', why: 'IUFD / stillbirth / fetal demise / non-viable labor: dedicated non-viable labor / IUFD card (LND-11)', force: true, also: ['GYN-02'] };
+  }
   function applyDedicated(f, ranked) {
-    const d = dedicatedRoute(f, ranked);
+    const d = dedicatedRoute(f, ranked) || iufdRoute(f);
     if (!d) return { ranked, route: null };
     const out = ranked.map(r => Object.assign({}, r, { why: (r.why || []).slice() }));
     let hit = out.find(r => r.id === d.id);

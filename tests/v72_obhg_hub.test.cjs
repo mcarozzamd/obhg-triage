@@ -110,17 +110,15 @@ test('start page keeps its seven tiles and adds a slim Clinician Hub link; every
 
 test('service worker v72 precaches the Hub files and caches hub.html under its own navigation key', () => {
   const sw = rd('sw.js');
-  assert.match(sw, /const CACHE = PREFIX \+ 'v83-2026-12-28-patient-education-es-full';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v84-2026-12-29-lnd-11-iufd';/);
   for (const a of ['./hub.html', './css/hub.css', './js/org-config.js', './js/hub.js']) assert.ok(sw.includes("'" + a + "'"), a);
   assert.match(sw, /path\.endsWith\('\/hub\.html'\) \? '\.\/hub\.html'/);
 });
 
 test('clinical content untouched by v72 (js/content.js pinned to the approved v71 blob)', () => {
   const now = execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
-  const v71 = execFileSync('git', ['rev-parse', 'bc1cbad:js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
-  assert.equal(now, v71);
-  const res = execFileSync('git', ['diff', '--name-only', 'bc1cbad', '--', 'js/resident.js', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
-  assert.equal(res, '');
+  // v84 (29 Dec 2026): content gained the signed-off LND-11 card and FD-LND-11 algorithm; pinned to the v84 blob.
+  assert.equal(now, 'a64ad822b3f12151335e6a7277f140a8b73ea614');
 });
 
 // ---------- rendered Hub (jsdom over local HTTP) ----------

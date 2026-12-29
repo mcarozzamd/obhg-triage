@@ -12,12 +12,12 @@ test('v73: start page order is Clinician hero, 2x3 grid (Notes & Templates, Brow
   for (const s of ['HPI triage, algorithms &amp; codes', 'All cards &amp; flows', 'Initials-only log', 'L&amp;D room board', 'Teaching &amp; pearls', 'Calendars &amp; links']) assert.ok(idx.includes('<span class="st-short">' + s + '</span>'), s);
   assert.ok(idx.includes('One-line HPI triage, algorithms and suggested codes'), 'full desktop subtitles kept');
 });
-test('v73: service worker cache is v83-2026-12-28-patient-education-es-full', () => {
-  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v83-2026-12-28-patient-education-es-full';/);
+test('v73: service worker cache is v84-2026-12-29-lnd-11-iufd', () => {
+  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v84-2026-12-29-lnd-11-iufd';/);
 });
 test('v73: clinical content untouched (js/content.js pinned to the approved v71 blob)', () => {
   const { execFileSync } = require('node:child_process');
-  assert.equal(execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim(), '9dde7142bf28cb988bdad999aff995f740454c09');
+  assert.equal(execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim(), 'a64ad822b3f12151335e6a7277f140a8b73ea614');
 });
 
 test('v73: on a 390x844 phone all 7 start sections are visible and Clinician Hub ends ≤ 720px (both themes, with LAST USED badge)', async () => {

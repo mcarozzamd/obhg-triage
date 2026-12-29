@@ -8,9 +8,9 @@ const { execFileSync } = require('node:child_process');
 const root = path.join(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v70: service worker cache is v83-2026-12-28-patient-education-es-full and precaches the new files', () => {
+test('v70: service worker cache is v84-2026-12-29-lnd-11-iufd and precaches the new files', () => {
   const sw = rd('sw.js');
-  assert.match(sw, /const CACHE = PREFIX \+ 'v83-2026-12-28-patient-education-es-full';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v84-2026-12-29-lnd-11-iufd';/);
   for (const a of ['./resident.html', './css/resident.css', './js/resident.js', './js/handoff.js', './css/handoff.css']) assert.ok(sw.includes("'" + a + "'"), a + ' precached');
 });
 test('v70: sw.js caches resident.html under its own navigation key (like board.html and nurse.html)', () => {
@@ -22,8 +22,8 @@ test('v70: sw.js caches resident.html under its own navigation key (like board.h
 test('v71: js/content.js is the approved ANT-VP + FD-ANT-TRAUMA version (Doc owns clinical cards)', () => {
   const now = execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
   // v71 (19 Dec 2026): content changed by the approved ANT-VP card + FD-ANT-TRAUMA patch; pinned to the v71 blob.
-  assert.equal(now, '9dde7142bf28cb988bdad999aff995f740454c09');
-  assert.equal(crypto.createHash('md5').update(fs.readFileSync(path.join(root, 'js/content.js'))).digest('hex'), 'f2a235f61202915baf0853472fe5d357');
+  assert.equal(now, 'a64ad822b3f12151335e6a7277f140a8b73ea614');
+  assert.equal(crypto.createHash('md5').update(fs.readFileSync(path.join(root, 'js/content.js'))).digest('hex'), 'f19f593e5271489b92bd238f0885017d');
 });
 test('v70: start page has a Resident Mode tile (no UAMS branding) linking to resident.html', () => {
   const html = rd('index.html');

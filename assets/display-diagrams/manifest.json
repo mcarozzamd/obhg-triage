@@ -214,5 +214,13 @@
     "titleBandHeight": 129,
     "bodySha256": "7423d6f50b392313762b574fe0a81fa9a5577a9c240a35566d983a60a33cd036",
     "originalSha256": "d9332071ba979fd7787c0bfc55fd5b6f2133bf0b59467855ccb4db7f86f162d9"
+  },
+  {
+    "id": "FD-LND-11",
+    "original": "assets/diagrams/LND-11_NONVIABLE_LABOR_IUFD_FLOW_2026-12-29.png",
+    "output": "assets/display-diagrams/FD-LND-11.png",
+    "titleBandHeight": 129,
+    "bodySha256": "34677af90bcf5b857b25e10440def595d36110cd45ffeaa1bc2b2ab2881b67f6",
+    "originalSha256": "fa5dea3fbc054939e8569c4c789379979125af4f00ba96cddf26e34e0a31e5b2"
   }
 ]

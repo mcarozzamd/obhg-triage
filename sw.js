@@ -1,3 +1,4 @@
+// v84 (29 Dec 2026): LND-11 Non-viable labor / IUFD card and FD-LND-11 one-page algorithm (signed off 29 Dec 2026), with IUFD / stillbirth / non-viable routing.
 // v76 (23 Dec 2026): clean clinical A&P (js/ap-clinical.js) in Patient log + Clinician; 28 note templates with on-screen fill-in and A&P merge (js/note-templates.js, js/notes-ui.js, css/notes.css); Unit board A&P / Note button. PROVISIONAL clinical wording awaiting clinical review.
 // v75 prototype (21 Dec 2026, staged locally, not pushed): Scan / Import Board on the Unit board (js/board-import.js + css/board-import.css): paste board text (iPhone Live Text) or a photo, on-device only; names -> initials and identifiers stripped before a mandatory Review & Confirm step; Merge or Replace. SW cache v75-2026-12-21-board-scan. No clinical content changed; js/content.js untouched.
 // v74 (19 Dec 2026): Handoff Print / PDF fix for iPhone Safari, Home Screen PWA and in-app WebViews (pure-JS portrait PDF + native iOS Share Sheet / download fallback; @media print overflow & beforeprint guard fixes). No clinical content changed; js/content.js untouched.
@@ -36,7 +37,7 @@ const PREFIX = 'obhg-triage-';
 // v77 (24 Dec 2026): Clinical Clocks (js/clocks.js, css/clocks.css) on Cards and Unit board: preset timer packs with chaining, card Start Clock pills, header pill, Unit board Next Up bar and room badges; JADA 6 h removal timer; OBED / Triage timers; L&D triage rooms Tr 1 / Tr 2. Local storage only, initials + room.
 // v78 (24 Dec 2026): on-device Epic OCR for Scan / Import Board (printed Epic sheet + Epic Haiku screenshot; self-hosted Tesseract.js in assets/ocr, loaded only when a photo is scanned; no uploads). 2 South room 266 added.
 // v79 (28 Dec 2026): Nurses Patient Education library with 35 Drive-hosted handouts. No clinical content changed.
-const CACHE = PREFIX + 'v83-2026-12-28-patient-education-es-full';
+const CACHE = PREFIX + 'v84-2026-12-29-lnd-11-iufd';
 const ASSETS = [
   './',
   './index.html',
@@ -121,6 +122,7 @@ const ASSETS = [
   './assets/display-diagrams/FD-LND-06.png',
   './assets/display-diagrams/FD-LND-09.png',
   './assets/display-diagrams/FD-LND-10.png',
+  './assets/display-diagrams/FD-LND-11.png',
   './assets/display-diagrams/FD-PP-01.png',
   './assets/display-diagrams/FD-SYS-02.png',
   './assets/display-diagrams/FD-SYS-03.png',

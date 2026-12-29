@@ -7,10 +7,10 @@ require('../js/content.js');
 const C = global.CONTENT, E = require('../js/engine.js'), D = require('../js/display-names.js');
 const item = id => C.items.find(i => i.id === id);
 
-test('v71: 78 items (51 cards, 27 diagrams); ANT-VP sits right after ANT-GLP1 and before FD-ANT-SUD', () => {
-  assert.equal(C.items.length, 78);
-  assert.equal(C.items.filter(i => i.kind === 'card').length, 51);
-  assert.equal(C.items.filter(i => i.kind === 'diagram').length, 27);
+test('v71: 80 items (52 cards, 28 diagrams) since LND-11, v84; ANT-VP sits right after ANT-GLP1 and before FD-ANT-SUD', () => {
+  assert.equal(C.items.length, 80);
+  assert.equal(C.items.filter(i => i.kind === 'card').length, 52);
+  assert.equal(C.items.filter(i => i.kind === 'diagram').length, 28);
   const i = C.items.findIndex(x => x.id === 'ANT-VP');
   assert.equal(C.items[i - 1].id, 'ANT-GLP1');
   assert.equal(C.items[i + 1].id, 'FD-ANT-SUD');
@@ -61,6 +61,6 @@ test('v71: FD-ANT-TRAUMA images are Doc\'s patched files and the manifest matche
   assert.equal(crypto.createHash('md5').update(fs.readFileSync(path.join(root, 'assets/display-diagrams/FD-ANT-TRAUMA.png'))).digest('hex'), 'f50fb1b0e721c5462d03be45bdd0beb5');
 });
 
-test('v71: service worker cache is v83-2026-12-28-patient-education-es-full', () => {
-  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /const CACHE = PREFIX \+ 'v83-2026-12-28-patient-education-es-full';/);
+test('v71: service worker cache is v84-2026-12-29-lnd-11-iufd', () => {
+  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /const CACHE = PREFIX \+ 'v84-2026-12-29-lnd-11-iufd';/);
 });

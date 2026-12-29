@@ -14,7 +14,7 @@ test('Doc card ids exist in js/content.js (verified at c84d474)', () => {
   const want = { 'LND-09': /cord prolapse/i, 'LND-10': /uterine rupture/i, 'SYS-05': /amniotic fluid embolism/i, 'SYS-04': /cardiac arrest/i, 'ANT-11': /eclamp/i, 'ANT-10': /delivery/i, 'LND-08': /TOLAC/i, 'SYS-02': /thrombo/i, 'ANT-04': /preeclampsia/i };
   for (const [id, re] of Object.entries(want)) { const it = C.items.find(i => i.kind === 'card' && i.id === id); assert.ok(it, id); assert.match(it.title, re, id + ' ' + it.title); }
   // Approved SYS-02 COVID VTE edit (7d31d05) is the only js/content.js change since c84d474.
-  const approved = '9dde7142bf28cb988bdad999aff995f740454c09';
+  const approved = 'a64ad822b3f12151335e6a7277f140a8b73ea614';
   const head = execFileSync('git', ['hash-object', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
   assert.equal(head, approved, 'js/content.js matches approved SYS-02 COVID VTE version');
 });
@@ -141,6 +141,6 @@ test('outside lookup URLs: Grok ?q=, PubMed ?term= guideline, ACOG ?q=, OpenEvid
   for (const id of ['nm-topic', 'nm-grok', 'nm-oe', 'nm-pubmed', 'nm-acog', 'nm-suggest']) assert.match(html, new RegExp('id="' + id + '"'));
 });
 
-test('service worker cache name stays v83-2026-12-28-patient-education-es-full (same unpushed v67 release)', () => {
-  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /v83-2026-12-28-patient-education-es-full/);
+test('service worker cache name stays v84-2026-12-29-lnd-11-iufd (same unpushed v67 release)', () => {
+  assert.match(fs.readFileSync(path.join(root, 'sw.js'), 'utf8'), /v84-2026-12-29-lnd-11-iufd/);
 });

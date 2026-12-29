@@ -1140,8 +1140,46 @@
       "ANT-SUD",
       "FD-ANT-SUD"
     ]
+  },
+  {
+    "id": "LND-11",
+    "old": "Non-viable labor / IUFD: management of intrauterine fetal death and non-viable labor",
+    "name": "Non-viable labor / IUFD",
+    "review": "Card released 29 Dec 2026",
+    "aliases": [
+      "IUFD",
+      "intrauterine fetal demise",
+      "intrauterine fetal death",
+      "fetal demise",
+      "stillbirth",
+      "stillborn",
+      "non-viable labor",
+      "nonviable",
+      "non-viable",
+      "demise",
+      "LND-11"
+    ],
+    "codes": [
+      "LND-11"
+    ]
+  },
+  {
+    "id": "FD-LND-11",
+    "old": "Non-viable labor / IUFD: what to do now",
+    "name": "Non-viable labor / IUFD: what to do now",
+    "review": "Algorithm released 29 Dec 2026",
+    "aliases": [
+      "IUFD algorithm",
+      "stillbirth algorithm",
+      "fetal demise algorithm",
+      "non-viable labor algorithm"
+    ],
+    "codes": [
+      "FD-LND-11",
+      "LND-11"
+    ]
   }
-];
+]
   const byId = Object.fromEntries(rows.map(r => [r.id, Object.freeze(r)]));
   function title(item) { const id = typeof item === 'string' ? item : item && item.id; return (byId[id] && byId[id].name) || (item && item.title) || 'Clinical reference'; }
   function topic(id) { return (byId[id] || byId['FD-' + id] || {}).name || 'Clinical reference'; }
