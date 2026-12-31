@@ -16,6 +16,7 @@
     ['triage', 'Triage / OBED'],
     ['ap', 'Antepartum'],
     ['pp', 'Postpartum'],
+    ['consult', 'ED & Off-Floor Consults'],
     ['un', 'Unassigned (no room)']
   ];
   let lastFocus = null;
@@ -37,6 +38,7 @@
   }
   function groupOf(e) {
     if (!e.key) return 'un';
+    if (String(e.key).indexOf('consult:') === 0) return 'consult';
     if (isTriage(e)) return 'triage';
     const u = e.unit;
     const mode = e.p.mode || B.defaultMode(u);
@@ -75,12 +77,46 @@
     return out;
   }
 
+
+  // ---------- active clinical clocks (js/clocks.js, localStorage obhg_clocks_v1) ----------
+  // Read fresh on every render / copy / print / PDF, so edited Start / Due times show up in the handoff.
+  const pad2 = n => String(n).padStart(2, '0');
+  function clockHHMM(ms) { const d = new Date(ms); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()); }
+  function activeClocks() {
+    try {
+      const d = JSON.parse(localStorage.getItem('obhg_clocks_v1') || 'null');
+      if (!d || !Array.isArray(d.clocks)) return [];
+      return d.clocks.filter(c => c && c.status === 'active' && typeof c.dueAt === 'number').sort((a, b) => a.dueAt - b.dueAt);
+    } catch (e) { return []; }
+  }
+  function clockLine(c, now) {
+    const left = c.dueAt - now, mins = Math.floor(Math.abs(left) / 60000);
+    const span = mins >= 60 ? Math.floor(mins / 60) + 'h ' + pad2(mins % 60) + 'm' : mins + 'm';
+    const cd = left <= 0 ? (mins < 1 ? 'DUE now' : 'OVERDUE ' + span) : 'in ' + (mins < 1 ? '<1m' : span);
+    return { due: clockHHMM(c.dueAt), start: typeof c.baseAt === 'number' ? clockHHMM(c.baseAt) : '', who: clean((c.initials || '') + ' (' + (c.room || '') + ')'), action: clean(c.action || ''), cd: cd, over: left <= 0 };
+  }
+  function clocksHtml() {
+    const list = activeClocks(); if (!list.length) return '';
+    const now = Date.now();
+    return '<section class="ho-clocks" aria-labelledby="hoClocksH"><h3 id="hoClocksH">Active clocks <span class="count">' + list.length + '</span></h3><ul class="ho-clock-list">' +
+      list.map(c => { const l = clockLine(c, now); return '<li' + (l.over ? ' class="ho-clock-over"' : '') + '><b>' + esc(l.due) + '</b> · ' + esc(l.who) + ' · ' + esc(l.action) + ' <span class="ho-clock-cd">' + esc(l.cd) + '</span>' + (l.start ? ' <span class="ho-clock-start">started ' + esc(l.start) + '</span>' : '') + '</li>'; }).join('') +
+      '</ul></section>';
+  }
+  function clocksTextLines() {
+    const list = activeClocks(); if (!list.length) return [];
+    const now = Date.now();
+    return ['ACTIVE CLOCKS (' + list.length + ')'].concat(list.map(c => { const l = clockLine(c, now); return '  ' + l.due + ' - ' + l.who + ' - ' + l.action + ' - ' + l.cd + (l.start ? ' (started ' + l.start + ')' : ''); }), ['']);
+  }
+
   function entries() {
     const out = [];
     for (const u of B.layout()) for (const k of B.unitKeys(u)) {
       const p = B.patientAt(k);
       if (p) out.push({ key: k, p: p, unit: u });
     }
+    Object.keys(B.state().patients || {}).forEach(k => {
+      if (k.indexOf('consult:') === 0 && B.state().patients[k]) out.push({ key: k, p: B.state().patients[k], unit: null });
+    });
     (B.state().unassigned || []).forEach((p, i) => { if (p) out.push({ key: '', p: p, unit: null, unIdx: i }); });
     return out.map(e => Object.assign(e, { group: groupOf(e), watch: watchItems(e.p) }));
   }
@@ -161,6 +197,7 @@
     else html += '<ul class="ho-watch-list">' + wl.map(e => '<li><span class="ho-w-who"><b>' + esc(roomText(e)) + '</b> ' + esc(e.p.initials || '—') + '</span><span class="ho-chips">' +
       e.watch.map(w => '<span class="ho-chip pri' + w.pri + '">' + esc(w.label) + '</span>').join('') + '</span></li>').join('') + '</ul>';
     html += '</section>';
+    html += clocksHtml();
     if (!list.length) html += '<p class="ho-none ho-empty">No patients on the board.</p>';
     for (const [g, label] of GROUPS) {
       const rows = list.filter(e => e.group === g);
@@ -212,6 +249,7 @@
     if (!wl.length) out.push('  None.');
     for (const e of wl) out.push('  ' + B.plain(roomText(e) + ' ' + (e.p.initials || '-')) + ': ' + e.watch.map(w => w.label).join(', '));
     out.push('');
+    clocksTextLines().forEach(l => out.push(B.plain(l)));
     for (const [g, label] of GROUPS) {
       const rows = list.filter(e => e.group === g);
       if (!rows.length) continue;
@@ -261,6 +299,8 @@
       '<p class="pv-meta">' + esc(h.board) + ' · ' + esc(h.when) + ' · ' + list.length + ' patient' + (list.length === 1 ? '' : 's') + '</p>';
     html += '<h2>Watch list (' + wl.length + ')</h2>';
     html += wl.length ? '<p class="ho-p-watch">' + wl.map(e => '<b>' + esc(roomText(e)) + ' ' + esc(e.p.initials || '—') + '</b>: ' + esc(e.watch.map(w => w.label).join(', '))).join(' &nbsp;|&nbsp; ') + '</p>' : '<p class="pv-none">None.</p>';
+    const pcl = activeClocks();
+    if (pcl.length) { const pnow = Date.now(); html += '<h2>Active clocks (' + pcl.length + ')</h2><p class="ho-p-watch">' + pcl.map(c => { const l = clockLine(c, pnow); return '<b>' + esc(l.due) + '</b> ' + esc(l.who) + ': ' + esc(l.action) + ' (' + esc(l.cd) + ')'; }).join(' &nbsp;|&nbsp; ') + '</p>'; }
     for (const [g, label] of GROUPS) {
       const rows = list.filter(e => e.group === g);
       if (!rows.length) continue;
@@ -330,6 +370,17 @@
     } else {
       const watchStr = wl.map(e => roomText(e) + ' ' + (e.p.initials || '-') + ': ' + e.watch.map(w => w.label).join(', ')).join('  |  ');
       for (const ln of wrap(watchStr, W - 2 * M - 4, 8)) { T(M + 2, y, ln, 8, false); y -= 10; }
+      y -= 5;
+    }
+    // Active clinical clocks
+    const pdfClocks = activeClocks();
+    if (pdfClocks.length) {
+      const cnow = Date.now();
+      T(M, y, 'ACTIVE CLOCKS (' + pdfClocks.length + ')', 9.5, true); y -= 11;
+      for (const c of pdfClocks) {
+        const l = clockLine(c, cnow);
+        for (const ln of wrap(l.due + ' - ' + l.who + ' - ' + l.action + ' - ' + l.cd + (l.start ? ' (started ' + l.start + ')' : ''), W - 2 * M - 4, 8)) { if (y < 48) newPage(); T(M + 2, y, ln, 8, false); y -= 10; }
+      }
       y -= 5;
     }
     // Patient groups
@@ -418,6 +469,10 @@
   window.addEventListener('beforeprint', () => {
     if (isOpen()) { renderPrint(); document.body.classList.add('print-handoff'); }
   });
+
+  // Clock edits / starts / clears re-draw an open handoff so it always shows the current times.
+  document.addEventListener('obhg-clocks-changed', () => { if (isOpen()) renderView(); });
+  window.addEventListener('storage', e => { if ((!e.key || e.key === 'obhg_clocks_v1') && isOpen()) renderView(); });
 
   // ---------- open / close ----------
   function isOpen() { const v = $('handoffView'); return !!v && !v.hidden; }

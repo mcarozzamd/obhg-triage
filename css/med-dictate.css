@@ -1,0 +1,155 @@
+/* med-dictate.css — Dictation toolbar, tap-to-undo chips, Personal Dictionary, Audio Recap Beta,
+ * Dynamic ED & Off-Floor Consults strip, Guideline Cross-Link Chips, and Back-to-Board bar. */
+
+.md-tools-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.md-tool-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; cursor: pointer;
+}
+.md-tool-btn:hover { background: #e2e8f0; }
+.md-tool-btn.md-audio-btn { border-color: #0369a1; background: #f0f9ff; color: #0c4a6e; }
+.md-tool-btn.md-audio-btn:hover { background: #e0f2fe; }
+.md-beta-tag {
+  display: inline-block; font-size: 10.5px; font-weight: 700; text-transform: uppercase;
+  padding: 1px 6px; border-radius: 999px; background: #e0f2fe; color: #0369a1; vertical-align: middle;
+}
+
+/* Tap-to-undo correction chips */
+.md-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; align-items: center; }
+.md-chips-label { font-size: 11.5px; color: #475569; font-weight: 600; margin-right: 2px; }
+.md-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 8px; border-radius: 999px; font-size: 12px;
+  background: #fef9c3; border: 1px solid #eab308; color: #713f12; cursor: pointer;
+}
+.md-chip:hover { background: #fef08a; }
+.md-chip .md-chip-x { font-weight: 700; margin-left: 2px; opacity: 0.75; }
+.md-chip-undone { background: #f1f5f9; border-color: #cbd5e1; color: #64748b; text-decoration: line-through; }
+
+/* Modals (Personal Dictionary & Audio Recap Beta & Off-Floor Consult Sheet) */
+.md-modal-mask {
+  position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+  display: none; align-items: center; justify-content: center; padding: 14px; z-index: 9500;
+}
+.md-modal-mask.open { display: flex; }
+.md-modal-card {
+  background: #fff; color: #0f172a; border-radius: 12px; width: 100%; max-width: 480px;
+  max-height: 90vh; overflow-y: auto; padding: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.25);
+}
+.md-modal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
+.md-modal-head h3 { margin: 0; font-size: 16px; }
+.md-close { border: none; background: transparent; font-size: 22px; line-height: 1; cursor: pointer; color: #475569; padding: 2px 6px; }
+.md-modal-sub { font-size: 12.5px; color: #475569; margin: 0 0 12px; line-height: 1.45; }
+.md-personal-form { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.md-personal-form input { flex: 1 1 120px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13.5px; }
+.md-arrow { font-weight: 700; color: #64748b; }
+.md-personal-list ul { list-style: none; padding: 0; margin: 0 0 10px; max-height: 220px; overflow-y: auto; }
+.md-personal-list li {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 6px 8px; border-bottom: 1px solid #e2e8f0; font-size: 13px;
+}
+.md-empty { font-size: 12.5px; color: #64748b; margin: 6px 0 12px; }
+.md-del { border: 1px solid #fca5a5; background: #fef2f2; color: #b91c1c; border-radius: 5px; padding: 3px 8px; font-size: 11.5px; cursor: pointer; }
+.md-modal-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.md-btn-primary { padding: 7px 14px; border-radius: 7px; border: none; background: #0f4c81; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+.md-btn-stop { padding: 7px 14px; border-radius: 7px; border: none; background: #dc2626; color: #fff; font-weight: 600; font-size: 13px; cursor: pointer; }
+.md-btn-sec { padding: 6px 11px; border-radius: 7px; border: 1px solid #cbd5e1; background: #f8fafc; color: #1e293b; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.md-btn-danger { padding: 6px 11px; border-radius: 7px; border: 1px solid #fca5a5; background: #fff; color: #b91c1c; font-size: 12.5px; font-weight: 600; cursor: pointer; margin-left: auto; }
+.md-modal-msg { font-size: 12px; color: #0f766e; margin-top: 8px; min-height: 16px; }
+
+/* Audio Recap Beta internals */
+.md-audio-status { padding: 8px 10px; border-radius: 8px; background: #f1f5f9; font-size: 13px; color: #0f172a; margin-bottom: 10px; }
+.md-audio-status.is-err { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+.md-progress-wrap { height: 7px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 10px; }
+.md-progress-bar { height: 100%; background: #0284c7; width: 0%; transition: width 0.2s ease; }
+.md-timer { font-variant-numeric: tabular-nums; font-size: 20px; font-weight: 700; text-align: center; margin: 6px 0 12px; color: #0f172a; }
+.md-audio-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 10px; }
+.md-audio-fallback { font-size: 11.5px; color: #64748b; margin: 0; line-height: 1.4; }
+
+/* Dynamic ED & Off-Floor Consults Strip (Unit Board) */
+.consults-strip {
+  margin: 14px 0 10px; padding: 10px 12px; border-radius: 10px;
+  border: 1px solid #cbd5e1; background: #f8fafc;
+}
+.consults-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.consults-title { margin: 0; font-size: 14px; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+.consults-count { font-size: 11.5px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: #e2e8f0; color: #334155; }
+.consults-empty { margin: 6px 0 0; font-size: 12px; color: #64748b; }
+.consults-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 10px; }
+.consult-card {
+  background: #fff; border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px;
+  display: flex; flex-direction: column; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.consult-card.is-ed { border-left: 4px solid #dc2626; }
+.consult-card.is-consult { border-left: 4px solid #4f46e5; }
+.consult-card-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.consult-loc { font-weight: 700; font-size: 14px; color: #0f172a; display: flex; align-items: center; gap: 6px; }
+.consult-badge {
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+  padding: 2px 6px; border-radius: 999px;
+}
+.consult-badge.ed { background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5; }
+.consult-badge.consult { background: #eef2ff; color: #3730a3; border: 1px solid #c7d2fe; }
+.consult-init { font-weight: 700; font-size: 14px; color: #1e293b; }
+.consult-meta { font-size: 12.5px; color: #334155; line-height: 1.35; }
+.consult-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-top: 2px; }
+.consult-signoff {
+  padding: 4px 10px; border-radius: 6px; border: 1px solid #fca5a5; background: #fff;
+  color: #b91c1c; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.consult-signoff:hover { background: #fef2f2; }
+.consult-loc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 10px; }
+.consult-loc-chip {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid #cbd5e1; background: #f8fafc;
+  color: #1e293b; font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.consult-loc-chip.sel { background: #0f4c81; color: #fff; border-color: #0f4c81; }
+.consult-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+.consult-form-row label, .consult-form-full label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; font-weight: 600; color: #334155; }
+.consult-form-row input, .consult-form-full input { padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13.5px; }
+
+/* Patient-to-Guideline Cross-Link Chips on Unit Board cards */
+.gl-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; padding-top: 5px; border-top: 1px dashed #e2e8f0; }
+.gl-chip {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  text-decoration: none; background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+  line-height: 1.4;
+}
+.gl-chip:hover { background: #dbeafe; text-decoration: none; }
+.gl-chip.is-urgent { background: #fef2f2; color: #b91c1c; border-color: #fca5a5; }
+.gl-chip.is-urgent:hover { background: #fee2e2; }
+
+/* Back-to-Board return bar in index.html */
+.board-return-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 14px; background: #0f4c81; color: #fff; font-size: 13px; font-weight: 600;
+}
+.board-return-bar[hidden] { display: none; }
+.board-return-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 6px; background: #fff; color: #0f4c81;
+  text-decoration: none; font-weight: 700; font-size: 12.5px;
+}
+.board-return-btn:hover { background: #e0f2fe; text-decoration: none; }
+
+
+/* Shift Hub top hero button on landing view (index.html) */
+.start-grid .start-tile.start-hero {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, #0f2942 0%, #164066 100%);
+  color: #fff;
+  border: 1px solid #0f2942;
+  box-shadow: 0 6px 18px rgba(15, 41, 66, 0.18);
+  padding: 16px 18px;
+}
+.start-grid .start-tile.start-hero .st-ico { stroke: #93c5fd; color: #93c5fd; }
+.start-grid .start-tile.start-hero .st-name { color: #fff; font-size: 1.18em; }
+.start-grid .start-tile.start-hero .st-sub { color: #dbeafe; }
+.start-grid .start-tile.start-hero .st-hero-pill {
+  display: inline-block; margin-left: 8px; padding: 2px 8px; border-radius: 999px;
+  background: rgba(147, 197, 253, 0.22); color: #e0f2fe; font-size: 11px; font-weight: 700;
+  vertical-align: middle; letter-spacing: 0.02em;
+}
+.start-grid .start-tile.start-hero:hover { background: linear-gradient(135deg, #133454 0%, #1b4f7d 100%); }

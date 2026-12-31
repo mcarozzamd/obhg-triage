@@ -399,17 +399,27 @@
     [/\b(to (the )?or|taken to or|or for)\b/i, 'To OR'],
     [/\btransfer\w*\b/i, 'Transferred'],
   ];
-  function parseSummary(text, E) {
-    const t = String(text || '').trim(); const out = { initials: '', age: '', ga: '', gp: '', hpi: '', disposition: '' };
-    if (!t) return out;
+  function parseSummary(text, E, opts) {
+    const rawT = String(text || '').trim();
+    const out = { initials: '', age: '', ga: '', gp: '', hpi: '', disposition: '', corrections: [], undoneIds: [] };
+    if (!rawT) return out;
+    let t = rawT;
+    const MD = typeof module !== 'undefined' && module.exports ? null : (root.MedDictate || null);
+    const mdLib = (opts && opts.medDictate) || MD;
+    if (mdLib && typeof mdLib.normalize === 'function') {
+      const mdRes = mdLib.normalize(rawT, { mode: 'shiftlog', packs: ['obgyn'], site: 'csm', undoneIds: opts && opts.undoneIds });
+      t = mdRes.text || rawT;
+      out._mdResult = mdRes;
+      out.corrections = mdRes.visibleCorrections || [];
+      out.undoneIds = mdRes.undoneIds || [];
+    }
     const f = E.parse(t);
-    // Leading initials need not be followed by an age: phone dictation often starts
-    // 'AB. leaking fluid'. Title-case tokens require a demographic prefix to avoid pronouns.
     const explicit = t.match(/\binitials?\s*:?\s*([A-Za-z]{2,3}\d{0,2})\b/i);
     const leading = t.match(/^\s*(?:pt\.?\s+)?([A-Z]{2,3}|[A-Z][a-z]{1,2})\b(?=[\s.,:;\u2013\u2014-]|$)/);
     const m = explicit || leading;
     const demographicLead = leading && /^\s*[.,:;-]?\s*\d{1,3}\s*(?:yo|y\/o|years?[- ]old)\b/i.test(t.slice(leading[0].length));
-    if (m && (explicit || demographicLead || (/^[A-Z]{2,3}$/.test(m[1]) && !NOT_INITIALS.has(m[1].toUpperCase())))) out.initials = m[1].toUpperCase();
+    const leadIsAllCapsAS = leading && leading[1] === 'AS' && !/^\s*(?:a|an|the|per|of|for|to|in|on|with|well|usual)\b/i.test(t.slice(leading[0].length));
+    if (m && (explicit || demographicLead || leadIsAllCapsAS || (/^[A-Z]{2,3}$/.test(m[1]) && !NOT_INITIALS.has(m[1].toUpperCase())))) out.initials = m[1].toUpperCase();
     if (f.age != null) out.age = String(f.age);
     if (f.G != null) out.gp = 'G' + f.G + 'P' + (f.P == null ? 0 : f.P) + (f.TPAL ? ' (' + f.TPAL + ')' : '');
     if (f.gaWeeks != null) out.ga = f.gaWeeks + 'w' + (f.gaDays || 0) + 'd';

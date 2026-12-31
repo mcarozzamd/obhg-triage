@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#16324f">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://obhgtriage.goatcounter.com; style-src 'self'; script-src 'self' https://gc.zgo.at 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://obhgtriage.goatcounter.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://obhgtriage.goatcounter.com; style-src 'self'; script-src 'self' https://gc.zgo.at https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://obhgtriage.goatcounter.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex, nofollow">
-<title>Unit board</title>
+<title>Shift Hub</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/icon-180.png">
@@ -19,6 +19,7 @@
 <link rel="stylesheet" href="css/hub.css">
 <link rel="stylesheet" href="css/notes.css">
 <link rel="stylesheet" href="css/clocks.css">
+<link rel="stylesheet" href="css/med-dictate.css">
 <script src="js/org-config.js"></script>
 <script data-goatcounter="https://obhgtriage.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
 </head>
@@ -34,7 +35,7 @@
   </div>
   <header class="top">
     <div class="top-row">
-      <h1 id="siteName">Unit board</h1>
+      <h1 id="siteName">Shift Hub</h1>
       <a class="board-home" id="board-home" href="index.html">← Start</a>
     </div>
     <div class="top-links">
@@ -83,12 +84,17 @@
       <button type="button" class="go" id="parseBtn">Parse</button>
     </div>
     <p class="hint">Room first (N248 or 2N 248; S220 or 2S 220 when room numbers repeat), then tokens. Phone mic types into this box — nothing is recorded or sent. Say it the way you talk ("LD 7 J D 28 G2P1 thirty nine and two S rom six ninety minus one epi pit GBS positive"); anything the parser corrected is highlighted in the preview. Nothing is saved until you confirm.</p>
+    <div class="md-tools-row">
+      <button type="button" class="md-tool-btn md-audio-btn" id="audioRecapBtn">🎙️ Audio Recap (Beta · On-Device)</button>
+      <button type="button" class="md-tool-btn" id="dictDictBtn">📖 Dictation Dictionary</button>
+    </div>
     <div id="preview" hidden></div>
   </section>
 
   <div id="unassignedWrap"></div>
   <div id="board"></div>
   <div id="anteWrap"></div>
+  <section id="consultsWrap" class="consults-strip" aria-label="ED and Off-Floor Consults"></section>
 
   <section class="share" id="shareSection" aria-label="Share">
     <h2>Share</h2>
@@ -314,6 +320,11 @@
 <script src="js/qr-share.js"></script>
 <script src="js/fill-empty.js"></script>
 <script src="js/ld-board-sites.js"></script>
+<script src="js/med-dictate/core.js"></script>
+<script src="js/med-dictate/lexicon-obgyn.js"></script>
+<script src="js/med-dictate/site-csm.js"></script>
+<script src="js/med-dictate/personal-dict.js"></script>
+<script src="js/med-dictate/audio-recap.js"></script>
 <script src="js/ld-board.js"></script>
 <script src="js/clocks.js"></script>
 <script src="js/handoff.js"></script>

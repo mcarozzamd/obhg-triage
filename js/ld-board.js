@@ -208,7 +208,10 @@ function unitOfKey(k) { return unitById(splitKey(k).unit); }
 /* Triage rooms added 24 Dec 2026 (Mike): stored as TR1 / TR2 (room keys unchanged style), shown as "Tr 1" / "Tr 2". */
 const ROOM_DISPLAY = { TR1: "Tr 1", TR2: "Tr 2" };
 function dispRoom(r) { r = String(r == null ? "" : r); return ROOM_DISPLAY[r.toUpperCase()] || r; }
+function isConsultKey(k) { return String(k || "").indexOf("consult:") === 0; }
+function consultLabel(k) { return String(k || "").replace(/^consult:/, ""); }
 function roomLabel(k, withUnit) {
+  if (isConsultKey(k)) return consultLabel(k);
   const s = splitKey(k);
   const u = unitById(s.unit);
   return (withUnit && u && layout.length > 1) ? (u.code + " " + dispRoom(s.room)) : dispRoom(s.room);
@@ -290,7 +293,7 @@ function sweepOrphans() {
   const keys = new Set(roomList());
   let moved = 0;
   for (const k of Object.keys(state.patients || {})) {
-    if (keys.has(k)) continue;
+    if (keys.has(k) || isConsultKey(k)) continue;
     const p = state.patients[k];
     delete state.patients[k];
     if (!p) continue;
@@ -309,6 +312,9 @@ function allPatients() {
   for (const r of roomList()) {
     const p = patientAt(r);
     if (p) out.push(Object.assign({ room: String(r) }, p));
+  }
+  for (const k of Object.keys(state.patients || {})) {
+    if (isConsultKey(k) && state.patients[k]) out.push(Object.assign({ room: k }, state.patients[k]));
   }
   for (const p of state.unassigned || []) out.push(Object.assign({ room: "", unassigned: true }, p));
   return out;
@@ -639,28 +645,49 @@ const DICT_DX = [
 const DICT_STATUS = { "stable": "stable", "watch": "watch", "watch closely": "watch", "dc today": "dc-today", "discharge today": "dc-today",
   "home today": "dc-today", "dc pending": "dc-pending", "discharge pending": "dc-pending" };
 
-function parseDictation(text) {
+function parseDictation(text, undoneIds) {
   const raw = (text || "").trim();
-  const result = { ok: false, errors: [], tokens: [], raw, room: "", initials: "", applied: {}, corrections: [] };
+  const result = { ok: false, errors: [], tokens: [], raw, room: "", initials: "", applied: {}, corrections: [], undoneIds: Array.from(undoneIds || []) };
   if (!raw) { result.errors.push("Type or dictate an update first."); return result; }
   const fixes = result.corrections;
-  // Clean punctuation the keyboard mic adds (commas, sentence periods) but keep "Dr.", 39.2, 6/90/-1 and times like 3:30.
-  let s = raw.replace(/[,;!?]+/g, " ").replace(/\b([A-Za-z]{2,})\.(?=\s|$)/g, (m, w) => (/^(?:dr|mr|mrs|ms|st)$/i.test(w) ? m : w)).replace(/\s+/g, " ").trim();
+  let pre = raw;
+  const MD = typeof self !== "undefined" ? self.MedDictate : null;
+  if (MD && typeof MD.normalize === "function") {
+    const mdRes = MD.normalize(raw, { mode: "board", packs: ["obgyn"], site: "csm", undoneIds: undoneIds });
+    pre = mdRes.text || raw;
+    result._mdResult = mdRes;
+    for (const c of mdRes.visibleCorrections || []) {
+      fixes.push({ id: c.id, heard: c.from, as: c.to, kind: c.rule === "number" ? "number" : (c.rule || "word") });
+    }
+  }
+  let s = pre.replace(/[,;!?]+/g, " ").replace(/\b([A-Za-z]{2,})\.(?=\s|$)/g, (m, w) => (/^(?:dr|mr|mrs|ms|st)$/i.test(w) ? m : w)).replace(/\s+/g, " ").trim();
   s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
   s = dictSpokenNumbers(s, fixes);
   for (const [re, to] of DICT_UNIT_WORDS) s = s.replace(re, to);
-  // Optional unit code first (LD, AP, PP, AP/PP, 2N/2S, or short N248 / North 248), then the room.
-  // Codes may start with a digit and may be glued or spaced: "2S 206", "N248", "N 248", "North 248".
   s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
-  // Triage rooms (24 Dec 2026): "TR1", "Tr 1", "TR 2", "triage 1", optionally after the L&D unit code.
-  const trM = s.match(/^(?:(?:2N|LD|L&D|LND)\s+)?(?:tr|triage)\s*[-#]?\s*([12])\b/i);
-  if (trM) {
-    const trRoom = "TR" + trM[1];
-    const ldu = layout.find(u => u.id === "ld" && u.rooms.indexOf(trRoom) >= 0) || layout.find(u => u.rooms.indexOf(trRoom) >= 0);
-    s = s.slice(trM[0].length).trim();
-    if (ldu) result.room = keyOf(ldu.id, trRoom); else result.errors.push("Room " + dispRoom(trRoom) + " is not on this board's room list.");
-    roomM = null;
-  } else roomM = takeUnitAndRoom(s);
+  const offM = s.match(/^(ED|ER|ICU|PCU|PACU|OR|NICU|CCU|MICU|SICU|Med-Surg|MedSurg|[3-6][NS])\s*[-#]?\s*([0-9]{1,4}[A-Za-z]?)\b/i);
+  let roomM = null;
+  if (offM) {
+    const rawLoc = offM[1];
+    const loc = /^er$/i.test(rawLoc) ? "ED" : (/^med-?surg$/i.test(rawLoc) ? "Med-Surg" : rawLoc.toUpperCase());
+    const rm = offM[2].toUpperCase();
+    s = s.slice(offM[0].length).trim();
+    result.room = "consult:" + loc + " " + rm;
+    result.applied.offFloor = true;
+    result.applied.offFloorLoc = loc;
+    result.applied.offFloorRoom = rm;
+    result.applied.offFloorTag = loc === "ED" ? "ED" : "Consult";
+    result.tokens.push((loc === "ED" ? "ED Consult " : "Off-Floor Consult ") + loc + " " + rm);
+  } else {
+    const trM = s.match(/^(?:(?:2N|LD|L&D|LND)\s+)?(?:tr|triage)\s*[-#]?\s*([12])\b/i);
+    if (trM) {
+      const trRoom = "TR" + trM[1];
+      const ldu = layout.find(u => u.id === "ld" && u.rooms.indexOf(trRoom) >= 0) || layout.find(u => u.rooms.indexOf(trRoom) >= 0);
+      s = s.slice(trM[0].length).trim();
+      if (ldu) result.room = keyOf(ldu.id, trRoom); else result.errors.push("Room " + dispRoom(trRoom) + " is not on this board's room list.");
+      roomM = null;
+    } else roomM = takeUnitAndRoom(s);
+  }
   if (roomM) {
     const room = roomM[2].toUpperCase();
     s = s.slice(roomM[0].length).trim();
@@ -725,7 +752,7 @@ function parseDictation(text) {
     || take(/\b(\d{1,2})\s*cm\s+(\d{1,3})\s*%\s*([+\-]\d|0)?(?![\d\/])/i, m => examSet(m[1] + "/" + m[2] + (m[3] ? "/" + m[3] : "")))
     || take(/\b(\d{1,2})\s+(\d{2,3})\s*%?\s+([+\-]\d)(?![\d\/])/i, m => { if (+m[2] > 100) return false; examSet(m[1] + "/" + m[2] + "/" + m[3]); })
     || take(/\b(\d{1,2})\s*cm\b/i, m => examSet(m[1] + " cm"));
-  take(/\b(?:pitocin|oxytocin|pit)\b(?:\s*(?:at|@))?\s*(\d+(?:\.\d+)?)?(?!\s*(?:am|pm|cm|w|wks?|weeks?)\b)/i, m => {
+  take(/\b(?:pitocin|oxytocin|pit)\b(?!\s+(?:eligible|allowed|due|hold|held|off|stop(?:ped)?|pause(?:d)?)\b)(?:\s*(?:at|@))?\s*(\d+(?:\.\d+)?)?(?!\s*(?:am|pm|cm|w|wks?|weeks?|:)\b)/i, m => {
     result.applied.oxytocin = m[1] || "on";
     result.tokens.push(m[1] ? ("Oxytocin " + m[1]) : "Oxytocin on");
   });
@@ -969,6 +996,7 @@ function applyParsed(parsed) {
     else if (a.provider_clinic) { p.provider_clinic = a.provider_clinic; p.provider_name = ""; p.provider_other = false; }
   }
   if (a.nurse) p.nurse = a.nurse;
+  if (a.offFloor) { p.offFloor = true; p.offFloorLoc = a.offFloorLoc; p.offFloorRoom = a.offFloorRoom; p.offFloorTag = a.offFloorTag; }
   if (a.mode) p.mode = a.mode;
   if (a.modeExplicit) p.modeSet = true;
   if (a.indication) {
@@ -1229,6 +1257,7 @@ function renderCard(room, p, now, forceOpen) {
   if (privacyFlash && privacyFlash.room === room) { body += `<div class="privacy-note" role="status">${esc(privacyFlash.msg)}</div>`; privacyFlash = null; }
   if (p.status) body += `<div class="field"><div class="flab">Status</div><div>${esc(p.status)}</div></div>`;
   if (gaps.length) body += `<div class="gaps"><strong>Checkout gaps</strong><br>${gaps.map(g => esc(g.text)).join("<br>")}</div>`;
+  body += guidelineChipsHtml(p);
   body += roomMovesHtml(p);
   body += `<div class="card-actions"><button type="button" class="move-room" data-move-room="${esc(room)}" aria-label="Move ${esc(p.initials || "")} from room ${esc(label)} to another room">Move room</button><button type="button" class="ap-note-btn" data-ap-note-room="${esc(room)}">A&amp;P / Note</button>${addToLogBtnHtml(room, p)}<button type="button" class="discharge" data-discharge-room="${esc(room)}" aria-label="Discharge ${esc(p.initials || "")} from room ${esc(label)}">Discharge</button></div>`;
   const cls = ["card", mode, due ? "due" : "", stale && !due ? "stale" : "", open ? "open" : ""].filter(Boolean).join(" ");
@@ -1243,6 +1272,194 @@ function renderCard(room, p, now, forceOpen) {
     </button>
     <div class="card-body">${body}</div>
   </article>`;
+}
+
+/* ---------- Patient-to-Guideline Cross-Link Chips (offline via js/engine.js, zero clinical copy edits) ---------- */
+const GL_URGENT_IDS = new Set(["SYS-03", "LND-10", "LND-05", "LND-06", "PP-01", "ANT-04", "GYN-02", "OBED-04", "LND-11"]);
+function patientSummaryForEngine(p) {
+  if (!p) return "";
+  const parts = [];
+  if (p.age) parts.push(p.age + " yo");
+  if (p.gp) parts.push("G" + String(p.gp).replace("/", "P"));
+  if (p.ga) parts.push("at " + p.ga);
+  if (p.indication) parts.push(p.indication);
+  if (p.notes) parts.push(p.notes);
+  if (p.status) parts.push(p.status);
+  if (p.next_step) parts.push(p.next_step);
+  if (p.mode === "postpartum") parts.push("postpartum");
+  const f = p.fields || {};
+  if (f.magnesium && f.magnesium.value === "yes") parts.push("magnesium preeclampsia");
+  if (f.pph && f.pph.value === "yes") parts.push("postpartum hemorrhage PPH");
+  if (f.ebl && Number(f.ebl.value) >= 1000) parts.push("QBL " + f.ebl.value + " mL postpartum hemorrhage");
+  if (f.gbs && f.gbs.value === "pos") parts.push("GBS positive");
+  return parts.join(" ").replace(/\s+/g, " ").trim();
+}
+function guidelineChipsFor(p) {
+  try {
+    const E = self.TriageEngine, C = self.CONTENT, D = self.DisplayNames;
+    if (!E || !C || !Array.isArray(C.items)) return [];
+    const txt = patientSummaryForEngine(p);
+    if (!txt || txt.length < 3) return [];
+    const res = E.triage(txt, C, self.CODE_TABLES, self.CODE_VALIDATION);
+    if (!res || !res.top) return [];
+    const cands = [res.top].concat((res.alternates || []).filter(a => a && a.score >= 18));
+    const seen = new Set();
+    const out = [];
+    for (const c of cands) {
+      const item = c.card || c.diagram || C.items.find(i => i.id === c.id);
+      if (!item || seen.has(item.id)) continue;
+      seen.add(item.id);
+      const fullTitle = (D && typeof D.title === "function") ? D.title(item) : (item.title || item.id);
+      const shortTitle = fullTitle.length > 26 ? fullTitle.slice(0, 24).replace(/\s+\S*$/, "") + "…" : fullTitle;
+      out.push({ id: item.id, title: shortTitle, fullTitle: fullTitle, urgent: GL_URGENT_IDS.has(item.id) });
+      if (out.length >= 3) break;
+    }
+    return out;
+  } catch (_) { return []; }
+}
+function guidelineChipsHtml(p) {
+  const chips = guidelineChipsFor(p);
+  if (!chips.length) return "";
+  return `<div class="gl-chips" aria-label="Related guidelines">` +
+    chips.map(c => `<a class="gl-chip${c.urgent ? " is-urgent" : ""}" href="index.html?from=board#card=${encodeURIComponent(c.id)}" title="${esc(c.id + " · " + c.fullTitle)}">${esc(c.id)} · ${esc(c.title)}</a>`).join("") +
+    `</div>`;
+}
+
+/* ---------- Dynamic ED & Off-Floor Consults Strip (zero empty room buttons) ---------- */
+function consultEntries() {
+  return Object.keys(state.patients || {})
+    .filter(k => isConsultKey(k) && state.patients[k])
+    .map(k => ({ key: k, p: state.patients[k] }))
+    .sort((a, b) => {
+      const aEd = (a.p.offFloorTag === "ED" || a.key.indexOf("consult:ED ") === 0) ? 0 : 1;
+      const bEd = (b.p.offFloorTag === "ED" || b.key.indexOf("consult:ED ") === 0) ? 0 : 1;
+      return aEd - bEd || a.key.localeCompare(b.key);
+    });
+}
+function renderConsults() {
+  const wrap = document.getElementById("consultsWrap");
+  if (!wrap) return;
+  const list = consultEntries();
+  const q = searchQ.trim().toLowerCase();
+  const shown = q ? list.filter(e => (consultLabel(e.key) + " " + (e.p.initials || "") + " " + (e.p.indication || "") + " " + (e.p.notes || "")).toLowerCase().includes(q)) : list;
+  let h = `<div class="consults-head">
+    <h2 class="consults-title">ED &amp; Off-Floor Consults <span class="consults-count">${list.length}</span></h2>
+    <button type="button" class="md-btn-primary" id="addConsultBtn">+ ED / Consult</button>
+  </div>`;
+  if (!shown.length) {
+    h += `<p class="consults-empty">${list.length ? "No off-floor consults match your search." : "No active ED or off-floor consults. Dictate “ED 14 MS 26yo ectopic” or tap + ED / Consult."}</p>`;
+  } else {
+    h += `<div class="consults-grid">` + shown.map(({ key, p }) => {
+      const loc = consultLabel(key);
+      const isED = p.offFloorTag === "ED" || /^ED\b/i.test(loc);
+      const demo = [p.age ? p.age + "yo" : "", p.gp ? "G/P " + p.gp : "", p.ga || ""].filter(Boolean).join(" · ");
+      const reason = [p.indication, p.notes].filter(Boolean).join(" — ");
+      return `<article class="consult-card ${isED ? "is-ed" : "is-consult"}" data-consult-key="${esc(key)}">
+        <div class="consult-card-top">
+          <span class="consult-loc"><span class="consult-badge ${isED ? "ed" : "consult"}">${isED ? "ED" : "Consult"}</span> ${esc(loc)}</span>
+          <span class="consult-init">${esc(p.initials || "—")}</span>
+        </div>
+        ${demo ? `<div class="consult-meta">${esc(demo)}</div>` : ""}
+        ${reason ? `<div class="consult-meta">${esc(reason)}</div>` : ""}
+        ${guidelineChipsHtml(p)}
+        <div class="consult-actions">
+          <span class="consult-meta">${p.updated ? "Updated " + esc(fmtTime(p.updated)) : ""}</span>
+          <button type="button" class="consult-signoff" data-signoff-consult="${esc(key)}">Sign Off / Close</button>
+        </div>
+      </article>`;
+    }).join("") + `</div>`;
+  }
+  wrap.innerHTML = h;
+  const addBtn = wrap.querySelector("#addConsultBtn");
+  if (addBtn) addBtn.onclick = openConsultSheet;
+  wrap.querySelectorAll("[data-signoff-consult]").forEach(btn => {
+    btn.onclick = () => {
+      const k = btn.getAttribute("data-signoff-consult");
+      if (k && state.patients[k]) {
+        delete state.patients[k];
+        saveState();
+        render();
+      }
+    };
+  });
+}
+function openConsultSheet() {
+  let mask = document.getElementById("mdConsultMask");
+  if (!mask) {
+    mask = document.createElement("div");
+    mask.id = "mdConsultMask";
+    mask.className = "md-modal-mask";
+    mask.setAttribute("role", "dialog");
+    mask.setAttribute("aria-modal", "true");
+    mask.setAttribute("aria-label", "Add ED or Off-Floor Consult");
+    const locs = ["ED", "ICU", "Med-Surg", "3N", "4N", "PACU", "Other"];
+    mask.innerHTML = `<div class="md-modal-card">
+      <div class="md-modal-head">
+        <h3>+ ED / Off-Floor Consult</h3>
+        <button type="button" class="md-close" id="mdConsultClose" aria-label="Close">×</button>
+      </div>
+      <p class="md-modal-sub">Initials only — no names, MRNs, or DOBs. Card stays in the ED &amp; Off-Floor Consults strip until you tap Sign Off / Close.</p>
+      <div class="consult-loc-chips" id="mdConsultLocs">` +
+        locs.map((l, i) => `<button type="button" class="consult-loc-chip${i === 0 ? " sel" : ""}" data-loc="${l}">${l}</button>`).join("") +
+      `</div>
+      <form id="mdConsultForm">
+        <div class="consult-form-row">
+          <label id="mdConsultOtherWrap" hidden>Custom unit<input id="mdConsultOther" type="text" maxlength="14" placeholder="e.g. PCU or 5N"></label>
+          <label>Room #<input id="mdConsultRoom" type="text" maxlength="10" placeholder="e.g. 14 or 412" required></label>
+          <label>Initials<input id="mdConsultInit" type="text" maxlength="6" placeholder="e.g. MS" autocomplete="off" autocapitalize="characters" required></label>
+        </div>
+        <div class="consult-form-full">
+          <label>Consult reason / clinical summary<input id="mdConsultReason" type="text" maxlength="180" placeholder="e.g. 26yo ectopic, or 31w sepsis consult"></label>
+        </div>
+        <div class="md-modal-foot">
+          <button type="submit" class="md-btn-primary">Add Consult</button>
+          <button type="button" class="md-btn-sec" id="mdConsultCancel">Cancel</button>
+        </div>
+      </form>
+    </div>`;
+    document.body.appendChild(mask);
+    mask.addEventListener("click", ev => { if (ev.target === mask) mask.classList.remove("open"); });
+  }
+  let pickedLoc = "ED";
+  const otherWrap = mask.querySelector("#mdConsultOtherWrap");
+  const otherIn = mask.querySelector("#mdConsultOther");
+  const roomIn = mask.querySelector("#mdConsultRoom");
+  const initIn = mask.querySelector("#mdConsultInit");
+  const reasonIn = mask.querySelector("#mdConsultReason");
+  mask.querySelectorAll(".consult-loc-chip").forEach(ch => {
+    ch.classList.toggle("sel", ch.dataset.loc === "ED");
+    ch.onclick = () => {
+      pickedLoc = ch.dataset.loc;
+      mask.querySelectorAll(".consult-loc-chip").forEach(x => x.classList.toggle("sel", x === ch));
+      otherWrap.hidden = pickedLoc !== "Other";
+      if (pickedLoc === "Other") otherIn.focus(); else roomIn.focus();
+    };
+  });
+  otherWrap.hidden = true;
+  otherIn.value = ""; roomIn.value = ""; initIn.value = ""; reasonIn.value = "";
+  mask.querySelector("#mdConsultClose").onclick = () => mask.classList.remove("open");
+  mask.querySelector("#mdConsultCancel").onclick = () => mask.classList.remove("open");
+  mask.querySelector("#mdConsultForm").onsubmit = ev => {
+    ev.preventDefault();
+    const loc = (pickedLoc === "Other" ? (otherIn.value.trim() || "Consult") : pickedLoc).replace(/:/g, "");
+    const rm = roomIn.value.trim().toUpperCase();
+    const init = initIn.value.trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+    if (!rm || !init) return;
+    let reason = reasonIn.value.trim();
+    if (PG && reason) reason = PG.scrub(reason).text;
+    const key = "consult:" + loc + " " + rm;
+    const ts = iso(clock());
+    state.patients[key] = {
+      initials: init, gp: "", ga: "", provider: "hospitalist", clinic: "", indication: reason,
+      mode: "antepartum", next_step: "", next_due: null, status: "", updated: ts, fields: {},
+      offFloor: true, offFloorLoc: loc, offFloorRoom: rm, offFloorTag: loc === "ED" ? "ED" : "Consult"
+    };
+    saveState();
+    mask.classList.remove("open");
+    render();
+  };
+  mask.classList.add("open");
+  roomIn.focus();
 }
 
 function renderCheckout(now) {
@@ -1260,7 +1477,7 @@ function renderCheckout(now) {
 }
 
 function boardTitle() {
-  return (SITE.shortName || SITE.siteName || siteId.toUpperCase()) + " · Unit board";
+  return (SITE.shortName || SITE.siteName || siteId.toUpperCase()) + " · Shift Hub";
 }
 function matchesSearch(key, p) {
   const q = searchQ.trim().toUpperCase();
@@ -1390,6 +1607,7 @@ function render() {
 
   const saved = state.savedAt ? ("Last saved on this device " + fmtDateTime(state.savedAt) + ". Auto-purge 24 h after that.") : "Not yet saved on this device.";
   document.getElementById("savedLine").textContent = saved;
+  renderConsults();
   bindDynamic();
 }
 
@@ -1849,9 +2067,11 @@ function showPreview(parsed) {
   const li = t => { const m = String(t).match(KEYS); return m ? `<li><span class="k">${esc(m[1])}</span>${esc(String(t).slice(m[1].length))}</li>` : `<li>${esc(t)}</li>`; };
   const fx = parsed.corrections || [];
   const fxWords = fx.filter(f => f.kind !== "number"), fxNums = fx.filter(f => f.kind === "number");
-  const fixHtml = fx.length ? `<div class="dict-fixes" role="note"><p class="fix-h">Auto-corrected. Check before saving:</p><ul>` +
-    fxWords.map(f => `<li><mark>heard “${esc(f.heard)}” → ${esc(f.as)}</mark></li>`).join("") +
-    (fxNums.length ? `<li><mark>spoken numbers: ${fxNums.map(f => "“" + esc(f.heard) + "” → " + esc(f.as)).join(", ")}</mark></li>` : "") + `</ul></div>` : "";
+  const fixHtml = fx.length ? `<div class="dict-fixes" role="note"><p class="fix-h">Auto-corrected (tap any chip to undo):</p><div class="md-chips">` +
+    fx.map(f => f.id
+      ? `<button type="button" class="md-chip" data-undo-id="${esc(f.id)}" title="Tap to undo this correction">heard “${esc(f.heard)}” → <strong>${esc(f.as)}</strong> <span class="md-chip-x">×</span></button>`
+      : `<span class="md-chip">heard “${esc(f.heard)}” → <strong>${esc(f.as)}</strong></span>`
+    ).join("") + `</div></div>` : "";
   box.innerHTML = `<h3>Parsed preview — confirm to save</h3>
     ${parsed.errors.length ? `<p class="err">${parsed.errors.map(esc).join(" ")}</p>` : ""}
     ${warn}
@@ -1862,6 +2082,14 @@ function showPreview(parsed) {
       <button type="button" class="cancel" id="parseCancel">Cancel</button>
       <button type="button" class="ok" id="parseConfirm" ${parsed.ok ? "" : "disabled"}>Confirm and save</button>
     </div>`;
+  box.querySelectorAll("[data-undo-id]").forEach(btn => {
+    btn.onclick = () => {
+      const uid = btn.getAttribute("data-undo-id");
+      const nextUndone = new Set(parsed.undoneIds || []);
+      if (uid) nextUndone.add(uid);
+      showPreview(parseDictation(parsed.raw, nextUndone));
+    };
+  });
   document.getElementById("parseCancel").onclick = () => { pendingParse = null; box.hidden = true; };
   const c = document.getElementById("parseConfirm");
   if (c) c.onclick = () => {
@@ -3108,6 +3336,26 @@ async function init() {
   const addPtCancel = document.getElementById("addPtCancel");
   if (addPtCancel) addPtCancel.onclick = () => document.getElementById("addPtMask").classList.remove("show");
   document.getElementById("parseBtn").onclick = () => showPreview(parseDictation(document.getElementById("dictation").value));
+  const audioBtn = document.getElementById("audioRecapBtn");
+  if (audioBtn) audioBtn.onclick = () => {
+    if (self.MedDictateAudio && self.MedDictateAudio.open) {
+      self.MedDictateAudio.open({
+        onTranscript: txt => {
+          const inp = document.getElementById("dictation");
+          if (inp) inp.value = txt;
+          showPreview(parseDictation(txt));
+        }
+      });
+    }
+  };
+  const dictBtn = document.getElementById("dictDictBtn");
+  if (dictBtn) dictBtn.onclick = () => {
+    if (self.MedDictatePersonalUI && self.MedDictatePersonalUI.open) {
+      self.MedDictatePersonalUI.open(() => {
+        if (pendingParse && pendingParse.raw) showPreview(parseDictation(pendingParse.raw, new Set(pendingParse.undoneIds || [])));
+      });
+    }
+  };
   document.getElementById("dictation").addEventListener("keydown", ev => {
     if (ev.key === "Enter") { ev.preventDefault(); showPreview(parseDictation(ev.target.value)); }
   });

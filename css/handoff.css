@@ -58,3 +58,9 @@ body.handoff-open { overflow: hidden; }
 }
 @page hoPortrait { size: letter portrait; margin: 0.4in; }
 @media print { body.print-handoff { page: hoPortrait; } }
+/* Active clinical clocks in the Shift-End Handoff Summary */
+.ho-clock-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.ho-clock-list li{font-size:14px;line-height:1.35}
+.ho-clock-over{color:#B00020}
+.ho-clock-cd{font-weight:700}
+.ho-clock-start{color:#667085;font-size:12px}

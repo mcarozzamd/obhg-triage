@@ -50,7 +50,16 @@
     }
   }
   function remember(s) { try { localStorage.setItem(LAST_KEY, s); } catch (e) { /* storage unavailable */ } }
+  function updateBoardReturnBar() {
+    const bar = $('boardReturnBar');
+    if (!bar) return;
+    const fromBoard = /[?&]from=board(?:&|$)/i.test(location.search);
+    bar.hidden = !fromBoard;
+    const btn = $('boardReturnBtn');
+    if (fromBoard && btn) btn.setAttribute('href', boardUrl());
+  }
   function route() {
+    updateBoardReturnBar();
     section = hashSection();
     const start = section === 'start';
     $('view-start').hidden = !start; $('section-bar').hidden = start;
@@ -139,7 +148,16 @@
 
   let current = null, lastRun = { text: '', title: '' };
   function run() {
-    const text = $('hpi').value.trim();
+    const rawHpi = $('hpi').value.trim();
+    const mdHpi = (rawHpi && self.MedDictate && typeof self.MedDictate.normalize === 'function')
+      ? self.MedDictate.normalize(rawHpi, { mode: 'shiftlog', packs: ['obgyn'], site: 'csm' }) : null;
+    const text = (mdHpi && mdHpi.text) ? mdHpi.text : rawHpi;
+    const hpiChips = $('hpi-md-chips');
+    if (hpiChips) {
+      const fx = (mdHpi && mdHpi.visibleCorrections) || [];
+      hpiChips.hidden = !fx.length;
+      hpiChips.innerHTML = fx.length ? '<span class="md-chips-label">Normalized:</span>' + fx.map(c => '<span class="md-chip">“' + esc(c.from) + '” → <strong>' + esc(c.to) + '</strong></span>').join('') : '';
+    }
     const warns = E.privacyCheck(text);
     $('privacy-warn').hidden = !warns.length;
     $('privacy-warn').innerHTML = warns.length ? '<b>Check for identifiers:</b> ' + warns.map(esc).join(' ') + ' Remove them before continuing.' : '';
@@ -286,7 +304,11 @@
 
   // ---------- browse ----------
   function renderList() {
-    const q = $('q').value.trim().toLowerCase();
+    const rawQ = $('q').value.trim();
+    const normQ = (rawQ && self.MedDictate && typeof self.MedDictate.normalize === 'function')
+      ? self.MedDictate.normalize(rawQ, { mode: 'search', packs: ['obgyn'], site: 'csm' }).text
+      : rawQ;
+    const q = normQ.trim().toLowerCase();
     const terms = q.split(/\s+/).filter(Boolean);
     // v67: hyphen, plural and minor-typo tolerance; short shorthands (PE, CS, Rh) match whole words only.
     const match = it => !terms.length || (D.browseMatch ? D.browseMatch(it, q) : terms.every(t => D.searchText(it).includes(t)));
@@ -607,11 +629,32 @@
   function toast(msg) { const t = $('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast.h); toast.h = setTimeout(() => { t.hidden = true; }, 1800); }
   function flash(ids) { ids.forEach(id => { const el = $(id); if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }); }
   // Re-runs triage + DDx/codes from structured fields. carry=true parses the summary into fields first.
+  let lgUndoneIds = new Set();
+  function renderLgChips(ps) {
+    const box = $('lg-md-chips');
+    if (!box) return;
+    const fx = (ps && ps.corrections) || [];
+    box.hidden = !fx.length;
+    box.innerHTML = fx.length ? '<span class="md-chips-label">Auto-corrected (tap to undo):</span>' + fx.map(c =>
+      '<button type="button" class="md-chip" data-lg-undo="' + esc(c.id) + '">“' + esc(c.from) + '” → <strong>' + esc(c.to) + '</strong> <span class="md-chip-x">×</span></button>'
+    ).join('') : '';
+    box.querySelectorAll('[data-lg-undo]').forEach(btn => {
+      btn.onclick = () => {
+        lgUndoneIds.add(btn.getAttribute('data-lg-undo'));
+        auto.add('lg-initials'); auto.add('lg-age'); auto.add('lg-gp'); auto.add('lg-ga'); auto.add('lg-hpi2'); auto.add('lg-disposition');
+        runTriage(true);
+      };
+    });
+  }
   function runTriage(carry) {
     const text = $('lg-hpi').value.trim(); const w = E.privacyCheck(text + ' ' + $('lg-hpi2').value);
     $('lg-warn').hidden = !w.length; $('lg-warn').innerHTML = w.length ? '<b>Check for identifiers:</b> ' + w.map(esc).join(' ') : '';
     if (w.length) return;
-    if (carry && text) { const ps = SL.parseSummary(text, E); setIf('initials', ps.initials); setIf('age', ps.age); setIf('gp', ps.gp); setIf('ga', ps.ga); setIf('hpi2', ps.hpi); setIf('disposition', ps.disposition); }
+    if (carry && text) {
+      const ps = SL.parseSummary(text, E, { undoneIds: lgUndoneIds });
+      renderLgChips(ps);
+      setIf('initials', ps.initials); setIf('age', ps.age); setIf('gp', ps.gp); setIf('ga', ps.ga); setIf('hpi2', ps.hpi); setIf('disposition', ps.disposition);
+    } else if (!text) { lgUndoneIds.clear(); renderLgChips(null); }
     // The structured HPI is another supported entry point for leading initials.
     // Never overwrite a manually edited Initials value.
     const hpiParsed = SL.parseSummary($('lg-hpi2').value, E);
@@ -641,7 +684,25 @@
       r.alternates.map(a => { const it = a.diagram || a.card; return it ? '<details class="companion"><summary>Also consider: ' + esc(label(it)) + '</summary>' + itemHTML(it, a.diagram ? a.card : null) + '</details>' : ''; }).join('');
   }
   let deb = null; const schedule = carry => { clearTimeout(deb); deb = setTimeout(() => { try { runTriage(carry); } catch (err) { console.error(err); } }, 600); };
-  $('lg-hpi').addEventListener('input', () => schedule(true));
+  $('lg-hpi').addEventListener('input', () => { lgUndoneIds.clear(); schedule(true); });
+  const lgAudioBtn = $('lgAudioRecapBtn');
+  if (lgAudioBtn) lgAudioBtn.onclick = () => {
+    if (self.MedDictateAudio && self.MedDictateAudio.open) {
+      self.MedDictateAudio.open({
+        onTranscript: txt => {
+          $('lg-hpi').value = txt;
+          lgUndoneIds.clear();
+          runTriage(true);
+        }
+      });
+    }
+  };
+  const lgDictBtn = $('lgDictDictBtn');
+  if (lgDictBtn) lgDictBtn.onclick = () => {
+    if (self.MedDictatePersonalUI && self.MedDictatePersonalUI.open) {
+      self.MedDictatePersonalUI.open(() => { if ($('lg-hpi').value.trim()) runTriage(true); });
+    }
+  };
   ['lg-initials', 'lg-age', 'lg-gp', 'lg-ga', 'lg-hpi2'].forEach(id => $(id).addEventListener('input', () => schedule(false)));
   $('lg-suggest').onclick = () => { clearTimeout(deb); runTriage(true); $('lg-hpi').value = ''; toast('Triage refreshed'); };
   function insertAP() {

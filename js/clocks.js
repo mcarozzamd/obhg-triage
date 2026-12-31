@@ -84,7 +84,20 @@
   add('obed', { id: 'obed-cvx1', label: 'Recheck Cvx — 1 hr', action: 'Recheck Cvx', min: 60, urg: 'routine', next: [] });
   add('obed', { id: 'obed-cvx2', label: 'Recheck Cvx — 2 hr', action: 'Recheck Cvx', min: 120, urg: 'routine', next: [] });
 
+  // Quick clinical clocks (31 Dec 2026): high-value timer presets. Pure timer mechanics; no protocol text.
+  add('quick', { id: 'q-bp20', label: 'Severe-BP Recheck — 20 min', action: 'Severe-BP recheck', min: 20, urg: 'urgent', next: [] });
+  add('quick', { id: 'q-gbs4', label: 'GBS Abx Redose — 4 h (PCN / Amp)', action: 'GBS abx redose (4 h, PCN/Amp)', min: 240, urg: 'routine', next: ['q-gbs4'], loop: 1 });
+  add('quick', { id: 'q-gbs8', label: 'GBS Abx Redose — 8 h (Ancef)', action: 'GBS abx redose (8 h, Ancef)', min: 480, urg: 'routine', next: ['q-gbs8'], loop: 1 });
+  add('quick', { id: 'q-mag24', label: 'PP MgSO4 24 h Stop — 24 h from delivery', action: 'PP MgSO4 24 h stop', min: 1440, urg: 'routine', dose: 1, next: [] });
+  add('quick', { id: 'q-exam2', label: 'Active-Labor / SROM Exam — 2 h', action: 'Active-labor / SROM exam check (2 h)', min: 120, urg: 'routine', next: ['q-exam2', 'q-exam4'], loop: 1 });
+  add('quick', { id: 'q-exam4', label: 'Active-Labor / SROM Exam — 4 h', action: 'Active-labor / SROM exam check (4 h)', min: 240, urg: 'routine', next: ['q-exam4', 'q-exam2'], loop: 1 });
+  add('quick', { id: 'q-pph15', label: 'PPH / Fundal / QBL Recheck — 15 min', action: 'PPH / fundal / QBL recheck (15 min)', min: 15, urg: 'urgent', next: ['q-pph15', 'q-pph30'], loop: 1 });
+  add('quick', { id: 'q-pph30', label: 'PPH / Fundal / QBL Recheck — 30 min', action: 'PPH / fundal / QBL recheck (30 min)', min: 30, urg: 'urgent', next: ['q-pph30', 'q-pph15'], loop: 1 });
+  add('quick', { id: 'q-oxyna6', label: 'Conc. Oxytocin Na+ Check — 6 h', action: 'Conc. oxytocin Na+ check (6 h)', min: 360, urg: 'routine', next: ['q-oxyna6'], loop: 1 });
+  add('quick', { id: 'q-oxyrest12', label: 'Conc. Oxytocin Rest Pause — 12 h', action: 'Conc. oxytocin rest pause (12 h)', min: 720, urg: 'routine', next: [] });
+
   const PACKS = [
+    { id: 'quick', title: 'Quick Clinical Clocks', cards: 'tap to start · tap a running clock to edit', urg: 'routine', ids: ['q-bp20', 'q-gbs4', 'q-gbs8', 'q-mag24', 'q-exam2', 'q-exam4', 'q-pph15', 'q-pph30', 'q-oxyna6', 'q-oxyrest12'] },
     { id: 'htn', title: 'Severe HTN / Preeclampsia', cards: 'ANT-04', urg: 'urgent', ids: ['htn-confirm', 'lab1', 'hyd1', 'nif1', 'bp-curve', 'mag-load', 'mag-q1', 'mag-q2', 'mag-24', 'pp-24bp', 'pp-72', 'pp-710'] },
     { id: 'pph', title: 'Postpartum Hemorrhage', cards: 'PP-01', urg: 'urgent', ids: ['txa', 'carboprost', 'methergine', 'tamponade', 'jada6', 'bakri12', 'labs-active', 'labs-post'] },
     { id: 'labor', title: 'Labor, Ripening & NTSV', cards: 'LND-02 / LND-03', urg: 'routine', ids: ['miso25po', 'miso50po', 'miso25pv', 'balloon', 'arrest4', 'arrest6', 'ss-n3', 'ss-n4', 'ss-m2', 'ss-m3', 'rom18', 'cat2'] },
@@ -132,7 +145,11 @@
       return d;
     } catch (e) { return blank(); }
   }
-  function save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* storage unavailable */ } emit(); }
+  function save(d) {
+    try { localStorage.setItem(KEY, JSON.stringify(d)); } catch (e) { /* storage unavailable */ }
+    emit();
+    try { document.dispatchEvent(new CustomEvent('obhg-clocks-changed')); } catch (e) {}
+  }
   const listeners = [];
   function emit() { listeners.forEach(f => { try { f(); } catch (e) {} }); }
   const uid = () => 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -238,6 +255,49 @@
     const d = load(); const c = find(d, id); if (!c) return;
     c.dueAt = Math.max(c.dueAt, Date.now()) + min * MIN; c.snoozed = (c.snoozed || 0) + 1; c.chimed = false; save(d);
   }
+  // ---------------- edit running clocks (tap-to-edit) ----------------
+  /* Occurrence of HH:MM on the day before, the same day, or the day after the anchor; the closest one wins.
+   * Keeps midnight rollover right: anchor 00:10 with "23:40" -> 23:40 the previous day. */
+  function nearestOccurrence(hm, anchor) {
+    const m = /^(\d{1,2}):(\d{2})$/.exec(String(hm || '')); if (!m) return null;
+    const h = +m[1], mi = +m[2]; if (h > 23 || mi > 59) return null;
+    let best = null;
+    for (const off of [-1, 0, 1]) {
+      const d = new Date(anchor); d.setSeconds(0, 0); d.setDate(d.getDate() + off); d.setHours(h, mi, 0, 0);
+      const t = d.getTime();
+      if (best == null || Math.abs(t - anchor) < Math.abs(best - anchor)) best = t;
+    }
+    return best;
+  }
+  /* Clock length: the stored start -> due span (keeps snoozes / earlier edits); preset length as fallback. */
+  function durationOf(c) {
+    const span = c.dueAt - c.baseAt;
+    if (span > 0) return span;
+    const st = P[c.preset];
+    return st && st.min ? st.min * MIN : 0;
+  }
+  function editStart(id, hm) {
+    const d = load(); const c = find(d, id); if (!c || c.status !== 'active') return null;
+    const t = nearestOccurrence(hm, c.baseAt); if (t == null) return null;
+    const dur = durationOf(c);
+    c.baseAt = t; c.dueAt = t + dur; c.chimed = c.dueAt <= Date.now(); c.editedAt = Date.now();
+    save(d); return c;
+  }
+  function editDue(id, hm) {
+    const d = load(); const c = find(d, id); if (!c || c.status !== 'active') return null;
+    const t = nearestOccurrence(hm, c.dueAt); if (t == null) return null;
+    c.dueAt = t; c.chimed = c.dueAt <= Date.now(); c.editedAt = Date.now();
+    save(d); return c;
+  }
+  /* Nudge moves start and due together, so the clock length is unchanged. */
+  function nudgeClock(id, min) {
+    const d = load(); const c = find(d, id); if (!c || c.status !== 'active') return null;
+    const delta = (+min || 0) * MIN;
+    c.baseAt += delta; c.dueAt += delta; c.chimed = c.dueAt <= Date.now(); c.editedAt = Date.now();
+    save(d); return c;
+  }
+  function removeClock(id) { return close(id, 'cancelled'); }
+
   /* Next steps available after a clock is done. Returns [] when nothing chains. */
   function nextOptions(c) {
     const st = P[c.preset]; if (!st) return [];
@@ -310,6 +370,11 @@
     return out;
   }
 
+  /* Consult key "consult:ED 14" -> room label "ED 14" (fits the room rule: <= 8 chars, has a digit). */
+  function consultRoom(k) {
+    const lab = String(k || '').replace(/^consult:/, '').trim();
+    const r = cleanRoom(lab); return r.ok ? r.value : '';
+  }
   /* If a typed room is an L&D triage room on the board, link the clock to that room tile. */
   function triageKeyFor(room) { const t = triageRooms([]); const hit = t.find(x => x.room === room); return hit ? hit.roomKey : ''; }
   /* L&D triage rooms (Tr 1 / Tr 2) on the board layout, occupied or empty, for the clock patient picker. */
@@ -456,15 +521,18 @@
   function presetHtml() {
     let h = '<div class="clk-sec"><div class="clk-lab">Clock</div>';
     PACKS.forEach(pk => {
-      const open = draft.pack === pk.id || draft.pack === 'all';
+      const open = draft.pack === pk.id || draft.pack === 'all' || (pk.id === 'quick' && !draft.pack);
       h += '<details class="clk-pack"' + (open ? ' open' : '') + '><summary>' + esc(pk.title) + ' <small>' + esc(pk.cards) + '</small></summary><div class="clk-presets">';
       pk.ids.forEach(id => { const s = P[id]; h += '<button type="button" class="clk-preset" data-clk="preset" data-id="' + id + '"><span>' + esc(s.label) + '</span><span class="clk-tier clk-' + s.urg + '">' + s.urg.toUpperCase() + '</span></button>'; });
       h += '</div></details>';
     });
-    h += '<details class="clk-pack"' + (draft.pack === 'custom' ? ' open' : '') + '><summary>Custom timer</summary><div class="clk-custom">' +
+    h += '<details class="clk-pack"' + (draft.pack === 'custom' ? ' open' : '') + '><summary>Custom Quick Clock</summary><div class="clk-custom">' +
+      '<input id="clkAction" maxlength="80" autocomplete="off" placeholder="Short label, e.g. Repeat labs" aria-label="Custom clock label">' +
       '<div class="clk-quick">' + [15, 30, 60, 120, 240, 360, 720, 1440].map(m => '<button type="button" class="clk-q" data-clk="quick" data-min="' + m + '" aria-pressed="false">' + (m < 60 ? m + 'm' : (m / 60) + 'h') + '</button>').join('') +
       '<label class="clk-at">at <input type="time" id="clkAt" aria-label="Exact time"></label></div>' +
-      '<input id="clkAction" maxlength="80" autocomplete="off" placeholder="Action, e.g. BP recheck" aria-label="Custom action">' +
+      '<div class="clk-cust-len"><span class="clk-lab">or custom length</span>' +
+      '<label><input type="number" id="clkCustH" min="0" max="72" step="1" inputmode="numeric" placeholder="0" aria-label="Custom hours"> h</label>' +
+      '<label><input type="number" id="clkCustM" min="0" max="59" step="1" inputmode="numeric" placeholder="0" aria-label="Custom minutes"> min</label></div>' +
       '<div class="clk-urg"><label><input type="radio" name="clkUrg" value="routine" checked> Routine</label><label><input type="radio" name="clkUrg" value="urgent"> Urgent</label></div>' +
       '<button type="button" class="clk-btn clk-primary" data-clk="startcustom">Start custom clock</button></div></details>';
     h += '</div>';
@@ -482,12 +550,21 @@
     const q = document.querySelector('.clk-q[aria-pressed="true"]'); const qm = q ? q.getAttribute('data-min') : '';
     const at = (document.getElementById('clkAt') || {}).value || '', act = (document.getElementById('clkAction') || {}).value || '';
     const urg = (document.querySelector('input[name="clkUrg"]:checked') || {}).value;
+    const ch = (document.getElementById('clkCustH') || {}).value || '', cm = (document.getElementById('clkCustM') || {}).value || '';
     renderNew();
     document.querySelectorAll('.clk-pack').forEach((d, i) => { if (open[i] != null) d.open = open[i]; });
     if (qm) { const b = document.querySelector('.clk-q[data-min="' + qm + '"]'); if (b) b.setAttribute('aria-pressed', 'true'); }
     if (at && document.getElementById('clkAt')) document.getElementById('clkAt').value = at;
     if (act && document.getElementById('clkAction')) document.getElementById('clkAction').value = act;
     if (urg) { const r = document.querySelector('input[name="clkUrg"][value="' + urg + '"]'); if (r) r.checked = true; }
+    if (ch && document.getElementById('clkCustH')) document.getElementById('clkCustH').value = ch;
+    if (cm && document.getElementById('clkCustM')) document.getElementById('clkCustM').value = cm;
+  }
+  function customLenMin() {
+    const h = parseFloat((document.getElementById('clkCustH') || {}).value || '0') || 0;
+    const m = parseFloat((document.getElementById('clkCustM') || {}).value || '0') || 0;
+    const tot = Math.round(h * 60 + m);
+    return tot > 0 ? Math.min(tot, 7 * 24 * 60) : 0;
   }
   function readOffBoard() {
     const i = document.getElementById('clkIni'), r = document.getElementById('clkRoom');
@@ -503,25 +580,73 @@
   }
   function showErr(msg) { const e = document.getElementById('clkErr'); if (e) { e.textContent = msg; e.hidden = false; } else toast(msg); }
 
-  // ---------------- resolution sheet ----------------
+  // ---------------- edit clock mini-sheet (tap a running clock) ----------------
   let resolveId = null;
-  function openResolve(id) {
+  const NUDGES = [-30, -15, 15, 30, 60];
+  const nudgeLab = m => (m < 0 ? '−' : '+') + (Math.abs(m) === 60 ? '1h' : Math.abs(m) + 'm');
+  function dayTag(ms, ref) {
+    const a = new Date(ms), b = new Date(ref);
+    const da = new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime(), db = new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime();
+    const diff = Math.round((da - db) / DAY);
+    return diff === 0 ? '' : (diff === 1 ? ' (next day)' : (diff === -1 ? ' (prev day)' : ''));
+  }
+  function editPreviewHtml(c, now) {
+    return '<div class="clk-edit-prev-line"><span>Started <b id="clkEditStartTxt">' + hhmm(c.baseAt) + '</b>' + dayTag(c.baseAt, now) + '</span>' +
+      '<span>Due <b id="clkEditDueTxt">' + hhmm(c.dueAt) + '</b>' + dayTag(c.dueAt, now) + '</span></div>' +
+      '<div class="clk-edit-prev-sub">' + tier(c) + ' <span class="clk-cd" id="clkEditCd">' + esc(countdown(c, now)) + '</span></div>';
+  }
+  function openEdit(id) {
     const d = load(); const c = find(d, id); if (!c || c.status !== 'active') return;
     resolveId = id;
     const now = Date.now(), s = stateOf(c, now), st = P[c.preset];
-    sheet('<div class="clk-head"><h2>Clock</h2>' + closeBtn + '</div>' +
-      '<div class="clk-focus clk-s-' + s + '"><div class="clk-focus-line"><span class="clk-time">' + hhmm(c.dueAt) + '</span> · <b>' + esc(who(c)) + '</b> · ' + esc(c.action) + '</div>' +
-      '<div class="clk-focus-sub">' + tier(c) + ' <span class="clk-cd">' + esc(countdown(c, now)) + '</span>' + (c.offBoard && !c.roomKey ? ' <span class="clk-off">off-board</span>' : '') + '</div>' +
+    const durMin = Math.round(durationOf(c) / MIN);
+    const durTxt = durMin >= 60 ? (Math.floor(durMin / 60) + ' h' + (durMin % 60 ? ' ' + (durMin % 60) + ' min' : '')) : durMin + ' min';
+    sheet('<div class="clk-head"><h2>Edit Clock</h2>' + closeBtn + '</div>' +
+      '<div class="clk-focus clk-edit-focus clk-s-' + s + '"><div class="clk-edit-title">' + esc(c.action) + '</div>' +
+      '<div class="clk-edit-who"><b>' + esc(who(c)) + '</b>' + (c.offBoard && !c.roomKey ? ' <span class="clk-off">off-board</span>' : '') + ' · length ' + esc(durTxt) + '</div>' +
+      '<div class="clk-edit-prev" id="clkEditPrev" aria-live="polite">' + editPreviewHtml(c, now) + '</div>' +
       (c.dose ? '<div class="clk-dose">' + DOSE_NOTE + '</div>' : '') + '</div>' +
-      (st && st.esc ? '<p class="clk-hint">' + esc(st.esc) + '. Tap Done, then pick the next step.</p>' : '') +
-      '<div class="clk-actions">' +
-      '<button type="button" class="clk-btn clk-primary clk-big" data-clk="done">✓ Done (now)</button>' +
+      '<div class="clk-edit-times">' +
+      '<label class="clk-edit-field"><span>Start Time</span><input type="time" id="clkEditStart" value="' + hhmm(c.baseAt) + '" aria-label="Start time"></label>' +
+      '<label class="clk-edit-field"><span>Due Time</span><input type="time" id="clkEditDue" value="' + hhmm(c.dueAt) + '" aria-label="Due time"></label></div>' +
+      '<p class="clk-hint">Changing Start Time moves Due Time by the same clock length. Changing Due Time sets the due time directly.</p>' +
+      '<div class="clk-nudges" role="group" aria-label="Nudge clock"><span class="clk-lab">Nudge</span>' +
+      NUDGES.map(m => '<button type="button" class="clk-btn clk-nudge" data-clk="nudge" data-min="' + m + '">' + nudgeLab(m) + '</button>').join('') + '</div>' +
+      '<div class="clk-edit-btns"><button type="button" class="clk-btn clk-primary clk-big" data-clk="editsave">Save / Done</button>' +
+      '<button type="button" class="clk-btn clk-danger" data-clk="editclear">Clear / Remove Clock</button></div>' +
+      (st && st.esc ? '<p class="clk-hint">' + esc(st.esc) + '. Tap Mark done, then pick the next step.</p>' : '') +
+      '<details class="clk-more"><summary>Mark done, snooze, alert</summary><div class="clk-actions">' +
+      '<button type="button" class="clk-btn clk-big" data-clk="done">✓ Mark done (now)</button>' +
       '<div class="clk-customdone"><label>Done at <input type="time" id="clkDoneAt" aria-label="Actual time done"></label><button type="button" class="clk-btn" data-clk="donecustom">Done (custom time)</button></div>' +
-      '<div class="clk-snooze"><span>Snooze</span><button type="button" class="clk-btn" data-clk="snooze" data-min="15">+15m</button><button type="button" class="clk-btn" data-clk="snooze" data-min="30">+30m</button><button type="button" class="clk-btn" data-clk="snooze" data-min="60">+1h</button></div>' +
+      '<div class="clk-snooze"><span>Snooze due</span><button type="button" class="clk-btn" data-clk="snooze" data-min="15">+15m</button><button type="button" class="clk-btn" data-clk="snooze" data-min="30">+30m</button><button type="button" class="clk-btn" data-clk="snooze" data-min="60">+1h</button></div>' +
       '<button type="button" class="clk-btn" data-clk="ics">📅 Add to iPhone Alert (.ics)</button>' +
-      '<button type="button" class="clk-btn clk-cancel" data-clk="cancel">Cancel / Plan changed</button>' +
-      '</div>', 'clk-resolve');
+      '</div></details>', 'clk-edit');
   }
+  function openResolve(id) { return openEdit(id); }
+  function refreshEdit(id) {
+    const box = document.getElementById('clkEditPrev'); if (!box) return;
+    const c = find(load(), id); if (!c || c.status !== 'active') { closeSheet(); return; }
+    const now = Date.now();
+    box.innerHTML = editPreviewHtml(c, now);
+    const f = box.closest('.clk-focus'); if (f) { f.classList.remove('clk-s-ok', 'clk-s-soon', 'clk-s-over'); f.classList.add('clk-s-' + stateOf(c, now)); }
+    const si = document.getElementById('clkEditStart'), di = document.getElementById('clkEditDue');
+    if (si && document.activeElement !== si) si.value = hhmm(c.baseAt);
+    if (di && document.activeElement !== di) di.value = hhmm(c.dueAt);
+  }
+  function renderEditLive() {
+    const box = document.getElementById('clkEditPrev'); if (!box || !resolveId) return;
+    const c = find(load(), resolveId); if (!c) return;
+    const cd = document.getElementById('clkEditCd'); if (cd) cd.textContent = countdown(c, Date.now());
+  }
+  function commitEditInputs() {
+    // Apply any typed time that has not fired its change event yet (e.g. desktop keyboard entry before Save).
+    const si = document.getElementById('clkEditStart'), di = document.getElementById('clkEditDue');
+    const c = find(load(), resolveId); if (!c) return;
+    if (si && si.value && si.value !== hhmm(c.baseAt)) editStart(resolveId, si.value);
+    const c2 = find(load(), resolveId);
+    if (di && c2 && di.value && di.value !== hhmm(c2.dueAt)) editDue(resolveId, di.value);
+  }
+
   function afterDone(c, doneAt) {
     const opts = nextOptions(c);
     if (!opts.length) { closeSheet(); toast('Done · ' + who(c)); return; }
@@ -553,6 +678,16 @@
       const ini = art && art.querySelector('.name') ? cleanInitials(art.querySelector('.name').textContent) : '';
       const rm = art && art.querySelector('.room') ? art.querySelector('.room').textContent.trim() : k.split(':').pop();
       openNew({ pt: ini && initialsOk(ini) ? { initials: ini, room: rm, roomKey: k } : null });
+      return;
+    }
+    const cb = e.target.closest('[data-clk-consult-add]');
+    if (cb) {
+      e.preventDefault(); e.stopPropagation();
+      const k = cb.getAttribute('data-clk-consult-add'); const art = cb.closest('article.consult-card');
+      const iniEl = art && art.querySelector('.consult-init');
+      const ini = iniEl ? cleanInitials(iniEl.textContent) : '';
+      const rm = consultRoom(k);
+      openNew({ pt: ini && initialsOk(ini) && rm ? { initials: ini, room: rm, roomKey: k } : null });
       return;
     }
     const badge = e.target.closest('[data-clk-room-badge]');
@@ -587,12 +722,16 @@
       const ok = ensurePatient(); if (!ok.ok) { showErr(ok.error); return; }
       const q = t.closest('.clk-custom').querySelector('.clk-q[aria-pressed="true"]');
       const at = (document.getElementById('clkAt') || {}).value || '';
-      if (!q && !at) { showErr('Pick a quick timer or an exact time.'); return; }
+      const custMin = customLenMin();
+      if (!q && !at && !custMin) { showErr('Pick a quick timer, enter a custom length, or pick an exact time.'); return; }
       const urg = (t.closest('.clk-custom').querySelector('input[name="clkUrg"]:checked') || {}).value;
-      const r = startCustom(draft.pt, { min: q ? +q.getAttribute('data-min') : 0, at: at, action: (document.getElementById('clkAction') || {}).value, urg: urg });
+      const r = startCustom(draft.pt, { min: custMin || (q ? +q.getAttribute('data-min') : 0), at: custMin ? '' : at, action: (document.getElementById('clkAction') || {}).value, urg: urg });
       if (r.error) { showErr(r.error); return; }
       closeSheet(); toast((r.removed && r.removed.length ? 'Removed ' + r.removed.join(', ') + '. ' : '') + 'Clock set ' + hhmm(r.clock.dueAt) + ' · ' + who(r.clock)); return;
     }
+    if (a === 'nudge') { const c = nudgeClock(resolveId, +t.getAttribute('data-min')); if (c) { refreshEdit(resolveId); renderAll(); } return; }
+    if (a === 'editsave') { commitEditInputs(); const c = find(load(), resolveId); closeSheet(); renderAll(); if (c && c.status === 'active') toast('Saved · due ' + hhmm(c.dueAt) + ' · ' + who(c)); return; }
+    if (a === 'editclear') { const c = find(load(), resolveId); removeClock(resolveId); closeSheet(); renderAll(); toast('Clock cleared' + (c ? ' · ' + who(c) : '')); return; }
     if (a === 'done' || a === 'donecustom') {
       let at = Date.now();
       if (a === 'donecustom') { const v = (document.getElementById('clkDoneAt') || {}).value; const p = pastAt(v, at); if (p == null) { toast('Enter the time done as HH:MM'); return; } at = p; }
@@ -604,7 +743,19 @@
     if (a === 'chain') { if (!chainCtx) return; const o = chainCtx.opts[+t.getAttribute('data-i')]; const n = chain(chainCtx.from.id, o, chainCtx.doneAt); closeSheet(); if (n) toast('Next clock ' + hhmm(n.dueAt) + ' · ' + who(n)); return; }
     if (a === 'stopchain') { closeSheet(); toast('Ladder stopped'); return; }
   }, true);
-  document.addEventListener('input', e => { if (e.target && e.target.id === 'clkAt' && e.target.value) document.querySelectorAll('.clk-q').forEach(b => b.setAttribute('aria-pressed', 'false')); });
+  document.addEventListener('input', e => {
+    if (!e.target) return;
+    if (e.target.id === 'clkAt' && e.target.value) document.querySelectorAll('.clk-q').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    if ((e.target.id === 'clkCustH' || e.target.id === 'clkCustM') && customLenMin()) {
+      document.querySelectorAll('.clk-q').forEach(b => b.setAttribute('aria-pressed', 'false'));
+      const at = document.getElementById('clkAt'); if (at) at.value = '';
+    }
+  });
+  document.addEventListener('change', e => {
+    if (!e.target || !resolveId) return;
+    if (e.target.id === 'clkEditStart' && e.target.value) { if (editStart(resolveId, e.target.value)) { refreshEdit(resolveId); renderAll(); } }
+    else if (e.target.id === 'clkEditDue' && e.target.value) { if (editDue(resolveId, e.target.value)) { refreshEdit(resolveId); renderAll(); } }
+  });
 
   // ---------------- rendering: header pill, board bar, room badges ----------------
   function summary() {
@@ -665,7 +816,28 @@
         const tl = toolsFor(head); if (badge.parentNode !== tl) tl.insertBefore(badge, tl.firstChild);
         badge.className = 'clk-room-badge clk-s-' + s; badge.setAttribute('data-clk-room-badge', c.id);
         badge.innerHTML = '⏱ ' + esc(countdown(c, now)) + (mine.length > 1 ? ' +' + (mine.length - 1) : '');
-        badge.setAttribute('aria-label', 'Clock ' + line(c));
+        badge.setAttribute('aria-label', 'Edit clock ' + line(c)); badge.title = 'Tap to edit clock';
+      } else if (badge) badge.remove();
+    });
+    // ED & Off-Floor Consults strip: same clock badge + "+ Clock" on each consult card.
+    document.querySelectorAll('#consultsWrap article.consult-card[data-consult-key]').forEach(art => {
+      const k = art.getAttribute('data-consult-key');
+      const mine = list.filter(c => c.roomKey === k);
+      let tools = art.querySelector('.clk-room-tools');
+      if (!tools) { tools = document.createElement('div'); tools.className = 'clk-room-tools clk-consult-tools'; art.appendChild(tools); }
+      let add = tools.querySelector('.clk-room-add');
+      if (!add) {
+        add = document.createElement('button'); add.type = 'button'; add.className = 'clk-room-add'; add.setAttribute('data-clk-consult-add', k);
+        add.textContent = '+ Clock'; add.setAttribute('aria-label', 'Add a clock for ' + k.replace(/^consult:/, '')); tools.appendChild(add);
+      }
+      let badge = tools.querySelector('.clk-room-badge');
+      if (mine.length) {
+        const c = mine[0], s = stateOf(c, now);
+        if (!badge) { badge = document.createElement('button'); badge.type = 'button'; tools.insertBefore(badge, tools.firstChild); }
+        badge.className = 'clk-room-badge clk-s-' + s; badge.setAttribute('data-clk-room-badge', c.id);
+        badge.innerHTML = '⏱ ' + esc(countdown(c, now)) + (mine.length > 1 ? ' +' + (mine.length - 1) : '');
+        badge.setAttribute('aria-label', 'Edit clock ' + line(c));
+        badge.title = 'Tap to edit clock';
       } else if (badge) badge.remove();
     });
     // Unassigned (no room) patients: match by initials.
@@ -754,7 +926,7 @@
   }
   function renderAll() {
     mountHeaderPill(); mountBoardBar();
-    renderHeaderPill(); renderBoardBar(); renderRoomBits(); renderDrawerLive(); decorateCards();
+    renderHeaderPill(); renderBoardBar(); renderRoomBits(); renderDrawerLive(); renderEditLive(); decorateCards();
   }
   function tick() { checkChime(); renderAll(); lastTick = Date.now(); }
   listeners.push(() => setTimeout(renderAll, 0));
@@ -768,7 +940,7 @@
     renderAll();
     if (PAGE === 'board') {
       const obs = new MutationObserver(() => { renderRoomBits(); });
-      ['board', 'unassignedWrap', 'anteWrap'].forEach(id => { const el = document.getElementById(id); if (el) obs.observe(el, { childList: true, subtree: false }); });
+      ['board', 'unassignedWrap', 'anteWrap', 'consultsWrap'].forEach(id => { const el = document.getElementById(id); if (el) obs.observe(el, { childList: true, subtree: false }); });
     } else {
       const top = document.getElementById('top');
       if (top) new MutationObserver(() => decorateCards()).observe(top, { childList: true });
@@ -784,6 +956,7 @@
     KEY: KEY, PRESETS: P, PACKS: PACKS, CARD_MAP: CARD_MAP, DOSE_NOTE: DOSE_NOTE,
     load: load, active: active, startPreset: startPreset, startCustom: startCustom, validatePatient: validatePatient,
     copyText: copyText, icsFor: icsFor, nextOptions: nextOptions, chain: chain, close: close, snooze: snooze,
-    openNew: openNew, openDrawer: openDrawer, openResolve: openResolve, renderAll: renderAll, boardPatients: boardPatients
+    openNew: openNew, openDrawer: openDrawer, openResolve: openResolve, openEdit: openEdit, renderAll: renderAll, boardPatients: boardPatients,
+    editStart: editStart, editDue: editDue, nudgeClock: nudgeClock, removeClock: removeClock, nearestOccurrence: nearestOccurrence, durationOf: durationOf, hhmm: hhmm
   };
 })();

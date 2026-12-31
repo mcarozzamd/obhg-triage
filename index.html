@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0B3D5C">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://obhgtriage.goatcounter.com; style-src 'self'; script-src 'self' https://gc.zgo.at; connect-src 'self' https://obhgtriage.goatcounter.com; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://obhgtriage.goatcounter.com; style-src 'self'; script-src 'self' https://gc.zgo.at https://cdn.jsdelivr.net 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' https://obhgtriage.goatcounter.com https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co; form-action 'none'; base-uri 'none'">
 <meta name="robots" content="noindex, nofollow">
 <title>OB OnCall</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -20,8 +20,13 @@
 <link rel="stylesheet" href="css/clocks.css">
 <script src="js/org-config.js"></script>
 <script data-goatcounter="https://obhgtriage.goatcounter.com/count" async src="https://gc.zgo.at/count.js"></script>
+<link rel="stylesheet" href="css/med-dictate.css">
 </head>
 <body>
+<div id="boardReturnBar" class="board-return-bar" hidden>
+  <span>Opened from Shift Hub</span>
+  <a id="boardReturnBtn" class="board-return-btn" href="board.html">← Back to Shift Hub</a>
+</div>
 <header class="hdr">
   <div class="hdr-org">CLINICAL DECISION SUPPORT</div>
   <h1>OB OnCall</h1>
@@ -38,6 +43,10 @@
 <section id="view-start" class="start" aria-labelledby="start-h">
   <h2 id="start-h" class="start-h">Choose a section</h2>
   <div class="start-grid">
+    <a class="start-tile start-hero" id="start-board" href="board.html" data-last="board">
+      <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="8" width="36" height="32" rx="3"/><path d="M12 16h24M12 24h24M12 32h14"/></svg>
+      <span class="st-txt"><span class="st-name">Shift Hub<span class="st-hero-pill">Live Board</span></span><span class="st-sub"><span class="st-long">Live rooms, ED &amp; off-floor consults, medical dictation, clocks &amp; one-tap guidelines</span><span class="st-short">Live rooms, consults, dictation &amp; guidelines</span></span></span>
+    </a>
     <button type="button" class="start-tile" id="start-clinician" data-go="clinician">
       <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><path d="M14 6v12a8 8 0 0 0 16 0V6M22 26v6a10 10 0 0 0 20 0v-4"/><circle cx="42" cy="24" r="4"/></svg>
       <span class="st-txt"><span class="st-name">Clinician</span><span class="st-sub"><span class="st-long">One-line HPI triage, algorithms and suggested codes</span><span class="st-short">HPI triage, algorithms &amp; codes</span></span></span>
@@ -54,10 +63,6 @@
       <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="6" width="30" height="36" rx="3"/><path d="M16 16h16M16 24h16M16 32h10"/></svg>
       <span class="st-txt"><span class="st-name">Patient log</span><span class="st-sub"><span class="st-long">Shift patient log on this device (initials only)</span><span class="st-short">Initials-only log</span></span></span>
     </button>
-    <a class="start-tile" id="start-board" href="board.html" data-last="board">
-      <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="8" width="36" height="32" rx="3"/><path d="M12 16h24M12 24h24M12 32h14"/></svg>
-      <span class="st-txt"><span class="st-name">Unit board</span><span class="st-sub"><span class="st-long">L&amp;D, antepartum and postpartum rooms on this device (initials only)</span><span class="st-short">L&amp;D room board</span></span></span>
-    </a>
     <a class="start-tile" id="start-resident" href="resident.html" data-last="resident">
       <svg class="st-ico" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="15" r="7"/><path d="M10 42c0-8 6-13 14-13s14 5 14 13M14 8l10-4 10 4-10 4z"/></svg>
       <span class="st-txt"><span class="st-name">Resident Mode</span><span class="st-sub"><span class="st-long">Escalation, supervision, checklists &amp; cards</span><span class="st-short">Teaching &amp; pearls</span></span></span>
@@ -83,6 +88,7 @@
         placeholder="e.g. 20 yo G2P1 at 37 weeks with blood pressure 150/100 and headache"></textarea>
     </div>
     <p class="privacy-line">Do not enter names, MRNs, dates of birth, or other identifiers.</p>
+    <div id="hpi-md-chips" class="md-chips" hidden></div>
     <div id="privacy-warn" class="privacy-warn" hidden></div>
     <div class="btns">
       <button id="go" class="primary" type="button">Triage</button>
@@ -162,6 +168,11 @@
       <div id="lg-amend-note" class="amend-note" hidden></div>
       <label class="lbl" for="lg-hpi">One-line summary (auto-fills fields below; never saved)</label>
       <textarea id="lg-hpi" rows="2" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="e.g. AB 22 yo G1P0 at 32 weeks with leaking fluid, admit antepartum"></textarea>
+      <div class="md-tools-row">
+        <button type="button" class="md-tool-btn md-audio-btn" id="lgAudioRecapBtn">🎙️ Audio Recap (Beta · On-Device)</button>
+        <button type="button" class="md-tool-btn" id="lgDictDictBtn">📖 Dictation Dictionary</button>
+      </div>
+      <div id="lg-md-chips" class="md-chips" hidden></div>
       <div id="lg-warn" class="privacy-warn" hidden></div>
       <div class="lgrid">
         <label>Initials<input id="lg-initials" maxlength="6" pattern="[A-Za-z]{2,4}[0-9]{0,2}" title="2-4 letters, e.g. JS or CS2" autocomplete="off" autocapitalize="characters" aria-describedby="lg-initials-hint"><span class="privacy-hint" id="lg-initials-hint">Initials only. No names, MRNs, or DOBs.</span></label>
@@ -282,6 +293,11 @@
 <script src="js/site.js"></script>
 <script src="js/privacy-guard.js"></script>
 <script src="js/ap-clinical.js"></script>
+<script src="js/med-dictate/core.js"></script>
+<script src="js/med-dictate/lexicon-obgyn.js"></script>
+<script src="js/med-dictate/site-csm.js"></script>
+<script src="js/med-dictate/personal-dict.js"></script>
+<script src="js/med-dictate/audio-recap.js"></script>
 <script src="js/shiftlog.js"></script>
 <script src="js/flow-cues.js"></script>
 <script src="super-coder-data.js"></script>
