@@ -1470,7 +1470,7 @@ function renderCheckout(now) {
     const loc = p.room ? ("Rm " + roomLabel(p.room, true)) : "No room";
     return `<article class="checkout-item">
       <h3>${esc(loc)} · ${esc(p.initials || "—")} · ${esc(p.mode || "")}</h3>
-      <div class="sub" style="color:var(--muted);font-size:13px;margin-bottom:6px">${esc([p.gp, p.ga, provLabel(p), p.indication].filter(Boolean).join(" · "))}</div>
+      <div class="sub">${esc([p.gp, p.ga, provLabel(p), p.indication].filter(Boolean).join(" · "))}</div>
       <ul>${gaps.map(g => `<li><span class="tag ${esc(g.kind)}">${esc(g.kind)}</span> — ${esc(g.text)}</li>`).join("")}</ul>
     </article>`;
   }).join("") + `</div>`;

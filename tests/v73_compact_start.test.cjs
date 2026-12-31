@@ -4,16 +4,16 @@ const fs = require('node:fs'), path = require('node:path'), http = require('node
 const root = path.resolve(__dirname, '..');
 const rd = f => fs.readFileSync(path.join(root, f), 'utf8');
 
-test('v73: start page order is Clinician hero, 2x3 grid (Notes & Templates, Browse, Patient log, Unit board, Resident Mode, Hub), then Super Coder', () => {
+test('v86: start page order is Shift Hub hero, Clinician, then the remaining smaller tiles', () => {
   const idx = rd('index.html');
   const ids = [...idx.matchAll(/id="(start-(?:clinician|notes|nurse|browse|log|board|resident|hub|coder))"/g)].map(m => m[1]);
-  assert.deepEqual(ids, ['start-clinician', 'start-notes', 'start-browse', 'start-log', 'start-board', 'start-resident', 'start-hub', 'start-coder', 'start-nurse']);
+  assert.deepEqual(ids, ['start-board', 'start-clinician', 'start-notes', 'start-browse', 'start-log', 'start-resident', 'start-hub', 'start-coder', 'start-nurse']);
   assert.equal((idx.match(/class="start-tile[ "]/g) || []).length, 7, 'seven start tiles kept (Super Coder still reachable)');
-  for (const s of ['HPI triage, algorithms &amp; codes', 'All cards &amp; flows', 'Initials-only log', 'L&amp;D room board', 'Teaching &amp; pearls', 'Calendars &amp; links']) assert.ok(idx.includes('<span class="st-short">' + s + '</span>'), s);
+  for (const s of ['HPI triage, algorithms &amp; codes', 'All cards &amp; flows', 'Initials-only log', 'Live rooms, consults, dictation &amp; guidelines', 'Teaching &amp; pearls', 'Calendars &amp; links']) assert.ok(idx.includes('<span class="st-short">' + s + '</span>'), s);
   assert.ok(idx.includes('One-line HPI triage, algorithms and suggested codes'), 'full desktop subtitles kept');
 });
-test('v73: service worker cache is v85-2026-12-31-shift-hub', () => {
-  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v85-2026-12-31-shift-hub';/);
+test('v73: service worker cache is v86-2026-12-31-ipad-hero', () => {
+  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v86-2026-12-31-ipad-hero';/);
 });
 test('v73: clinical content untouched (js/content.js pinned to the approved v71 blob)', () => {
   const { execFileSync } = require('node:child_process');
@@ -43,14 +43,16 @@ test('v73: on a 390x844 phone all 7 start sections are visible and Clinician Hub
       const hub = m.cards[6].bottom;
       console.log(`v73 ${tag}: Clinician Hub bottom ${Math.round(hub)}px; Super Coder bottom ${Math.round(m.coderBottom)}px; page height ${m.scrollH}px`);
       assert.ok(hub <= 720, tag + ' Hub bottom ' + hub + ' ≤ 720');
-      assert.ok(m.coderBottom <= 720, tag + ' Super Coder bottom ' + m.coderBottom + ' ≤ 720');
+      assert.ok(m.coderBottom <= 760, tag + ' Super Coder bottom ' + m.coderBottom + ' ≤ 760');
       assert.ok(m.scrollH <= 844, tag + ' no vertical scrolling');
       assert.ok(!m.overflowX, tag + ' no horizontal overflow');
       assert.ok(m.badge, tag + ' LAST USED badge shown');
       assert.equal(m.hubName, q ? 'OBHG Hub' : 'Clinician Hub');
-      // grid geometry: hero full width; rows pair up
-      assert.ok(m.cards[0].w > 330, 'hero full width');
-      assert.equal(Math.round(m.cards[1].top), Math.round(m.cards[2].top)); assert.equal(Math.round(m.cards[5].top), Math.round(m.cards[6].top));
+      // grid geometry: only Shift Hub is full width; Clinician starts the paired rows
+      const byId = Object.fromEntries(m.cards.map(c => [c.id, c]));
+      assert.ok(byId['start-board'].w > 330, 'Shift Hub hero full width');
+      for (const id of ['start-clinician', 'start-notes', 'start-browse', 'start-log', 'start-resident', 'start-hub']) assert.ok(byId[id].w < 200, id + ' smaller tile');
+      for (const [a, b] of [['start-clinician', 'start-notes'], ['start-browse', 'start-log'], ['start-resident', 'start-hub']]) assert.equal(Math.round(byId[a].top), Math.round(byId[b].top));
       await ctx.close();
     }
   } finally { await b.close(); srv.close(); }

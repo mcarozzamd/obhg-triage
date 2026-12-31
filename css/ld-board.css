@@ -406,3 +406,5 @@
 .preview .dict-fixes ul { padding-left: 18px; font-size: 13px; }
 .preview .dict-fixes mark { background: #ffe08a; color: inherit; padding: 0 2px; border-radius: 3px; }
 @media print { .add-pt-row { display: none !important; } }
+
+.checkout-item .sub { color: var(--muted); font-size: 13px; margin-bottom: 6px; }

@@ -1,0 +1,478 @@
+/* v86: Shift Hub is the sole start-page hero; responsive iPad and desktop layout. */
+@media screen {
+  #view-start .start-grid > :not(.start-hero) { grid-column: auto; min-width: 0; }
+  #view-start .start-grid .start-tile.start-hero { grid-column: 1 / -1; }
+  html[data-brand="obhg"] #view-start .start-grid .start-tile.start-hero {
+    background: linear-gradient(135deg, #0f2942 0%, #164066 100%);
+    color: #fff;
+  }
+}
+
+@media screen and (max-width: 639px) {
+  #view-start .start-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  #view-start .start-grid .start-tile.start-hero {
+    flex-direction: row;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    min-height: 100px;
+    padding: 14px 16px;
+    border: 2px solid #0f2942;
+  }
+  #view-start .start-grid .start-tile.start-hero .st-ico { width: 44px; height: 44px; }
+  #view-start .start-grid .start-tile.start-hero .st-name { font-size: 24px; margin-top: 0; }
+  #view-start .start-grid .start-tile.start-hero .st-sub { font-size: 13px; white-space: normal; }
+}
+
+/* Index: centered landing page and readable clinical cards. */
+@media screen and (min-width: 700px) {
+  body:has(> main > #view-start) {
+    --page-width: 1000px;
+    --page-pad: 24px;
+  }
+  body:has(> main > #view-start).on-start { --page-width: 880px; }
+  body:has(> main > #view-start) > main {
+    width: 100%;
+    max-width: var(--page-width);
+    margin: 0 auto;
+    padding: 20px var(--page-pad) 48px;
+  }
+  body:has(> main > #view-start) > .hdr,
+  body:has(> main > #view-start) > .secbar,
+  body:has(> main > #view-start) > .board-return-bar {
+    padding-left: max(var(--page-pad), calc((100% - var(--page-width)) / 2 + var(--page-pad)));
+    padding-right: max(var(--page-pad), calc((100% - var(--page-width)) / 2 + var(--page-pad)));
+  }
+  body:has(> main > #view-start) > .hdr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 16px;
+    align-items: center;
+    padding-top: calc(14px + env(safe-area-inset-top));
+    padding-bottom: 14px;
+  }
+  body:has(> main > #view-start) > .hdr > .hdr-org { grid-column: 1; grid-row: 1; }
+  body:has(> main > #view-start) > .hdr > h1 { grid-column: 1; grid-row: 2; font-size: 28px; }
+  body:has(> main > #view-start) > .hdr > .site-pick { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; min-width: 0; }
+  body:has(> main > #view-start) > .hdr .site-pick select { min-height: 44px; }
+  body:has(> main > #view-start) header.hdr .clk-pill-hdr.clk-pill-inrow {
+    position: static;
+    grid-column: 3;
+    grid-row: 1 / span 2;
+    align-self: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px 14px;
+    font-size: 14px;
+  }
+
+  #view-start .start { padding-top: 0; }
+  #view-start .start-h { margin: 0 2px 12px; }
+  #view-start .start-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  #view-start .start-grid .start-tile,
+  #view-start .start-grid .start-hub {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 152px;
+    margin: 0;
+    padding: 18px 16px;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+  }
+  #view-start .start-grid .start-tile .st-ico,
+  #view-start .start-grid .start-hub .sh-ico { width: 38px; height: 38px; }
+  #view-start .start-grid .start-tile .st-name,
+  #view-start .start-grid .start-hub .sh-name { font-size: 20px; line-height: 1.2; margin-top: 0; }
+  #view-start .start-grid .start-tile .st-sub,
+  #view-start .start-grid .start-hub .sh-sub { font-size: 14px; line-height: 1.35; margin-top: 4px; }
+  #view-start .start-grid .start-tile.start-hero {
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+    min-height: 136px;
+    padding: 24px 28px;
+    border: 2px solid #0f2942;
+  }
+  #view-start .start-grid .start-tile.start-hero .st-ico { width: 56px; height: 56px; }
+  #view-start .start-grid .start-tile.start-hero .st-name { font-size: 30px; }
+  #view-start .start-grid .start-tile.start-hero .st-sub { font-size: 16px; }
+  #view-start .start-grid .st-last { position: absolute; top: 12px; right: 12px; margin: 0; }
+  /* Seven secondary sections: center the final tile without stretching it. */
+  #view-start .start-grid > #start-coder { grid-column: 2; }
+
+  #view-start .start-secondary { margin-top: 16px; }
+  #view-start .start-nurse-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    font-size: 15px;
+    padding: 8px 16px;
+  }
+
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse, #view-log, #view-coder) {
+    overflow-wrap: break-word;
+  }
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) {
+    font-size: 17px;
+    line-height: 1.55;
+  }
+  body:has(> main > #view-start) .topcard { margin: 14px 0; }
+  body:has(> main > #view-start) .topcard .th { padding: 16px 20px; }
+  body:has(> main > #view-start) .topcard .th .t { font-size: 22px; line-height: 1.3; }
+  body:has(> main > #view-start) .cardtext { padding: 12px 20px 20px; font-size: 17px; line-height: 1.55; }
+  body:has(> main > #view-start) .cardtext h4,
+  body:has(> main > #view-start) .cardtext h5 { font-size: 17px; margin: 18px 0 6px; }
+  body:has(> main > #view-start) .cardtext li { margin: 6px 0; }
+  body:has(> main > #view-start) .bottomline { padding: 12px 14px; }
+  body:has(> main > #view-start) .pearl { padding: 10px 14px; }
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) .box { padding: 16px 20px; margin: 14px 0; }
+  body:has(> main > #view-start) .cardtext table,
+  body:has(> main > #view-start) .dm-table { table-layout: fixed; overflow-wrap: anywhere; }
+  body:has(> main > #view-start) .cardtext td,
+  body:has(> main > #view-start) .cardtext th { padding: 8px 10px; font-size: 15px; }
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) :is(button, select, input[type="search"], textarea, a.linkbtn),
+  body:has(> main > #view-start) .board-return-btn,
+  body:has(> main > #view-start) .viewer-bar button {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) summary {
+    padding-top: 11px;
+    padding-bottom: 11px;
+    min-height: 44px;
+  }
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) > p a,
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) .cardtext a,
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) #top > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Intermediate widths: two columns remain readable. */
+@media screen and (min-width: 640px) and (max-width: 699px) {
+  #view-start .start-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #view-start .start-grid .start-tile,
+  #view-start .start-grid .start-hub { padding: 14px; gap: 10px; }
+  #view-start .start-grid .st-ico,
+  #view-start .start-grid .sh-ico { width: 36px; height: 36px; }
+  #view-start .start-grid .st-name,
+  #view-start .start-grid .sh-name { font-size: 20px; }
+}
+
+/* Shift Hub */
+@media screen and (min-width: 700px) {
+  body:has(> #board) {
+    --board-width: 1240px;
+  }
+  body:has(> #board) > :is(.tab-banner, .unit-tabs, .filters, .add-pt-row, .search, .dictate,
+      #unassignedWrap, #board, #anteWrap, .consults-strip, .share, footer.foot, #clkBar, .strip) {
+    width: calc(100% - 32px);
+    max-width: var(--board-width);
+    margin-left: auto;
+    margin-right: auto;
+  }
+  body:has(> #board) > header.top {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 8px 16px;
+    padding: calc(10px + env(safe-area-inset-top)) max(24px, calc((100% - var(--board-width)) / 2 + 16px)) 10px;
+  }
+  body:has(> #board) > header.top > * { max-width: 100%; min-width: 0; margin: 0; }
+  body:has(> #board) > header.top > .top-row { grid-column: 1; grid-row: 1; align-items: center; gap: 16px; }
+  body:has(> #board) > header.top h1 { flex: 0 1 auto; font-size: 24px; }
+  body:has(> #board) > header.top > .meta { grid-column: 2; grid-row: 1; justify-content: flex-end; }
+  body:has(> #board) > header.top > .site-switch.program-site { grid-column: 1; grid-row: 2; }
+  body:has(> #board) > header.top > .site-switch:not(.program-site) { grid-column: 2; grid-row: 2; }
+  body:has(> #board) > header.top > .top-links { grid-column: 1 / -1; grid-row: 3; }
+  body:has(> #board) > header.top .site-switch select { flex: 1; min-width: 0; max-width: 100%; }
+
+  body:has(> #board) .board-link { min-height: 44px; padding: 6px 12px; font-size: 14px; }
+  body:has(> #board) .site-switch select { min-height: 44px; }
+  body:has(> #board) header.top .top-row { gap: 16px; }
+  body:has(> #board) header.top h1 { flex: 0 1 auto; }
+
+  body:has(> #board) > .filters { padding: 14px 16px 0; }
+  body:has(> #board) > .unit-tabs { padding: 12px 16px 0; }
+  body:has(> #board) > .add-pt-row,
+  body:has(> #board) > .search { padding: 10px 16px 0; }
+  body:has(> #board) > .dictate {
+    /* align the outer edges with the padded room lists */
+    width: calc(100% - 64px);
+    max-width: calc(var(--board-width) - 32px);
+    margin-top: 14px;
+    margin-bottom: 14px;
+    padding: 16px 18px;
+  }
+  body:has(> #board) > :is(.consults-strip, .share, footer.foot) {
+    width: calc(100% - 64px);
+    max-width: calc(var(--board-width) - 32px);
+  }
+  body:has(> #board) > .consults-strip { padding: 16px; }
+  body:has(> #board) .section-label {
+    max-width: none;
+    margin-left: 18px;
+    margin-right: 16px;
+  }
+  body:has(> #board) .list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    max-width: none;
+    margin: 0 auto;
+    padding: 0 16px;
+    align-items: stretch;
+  }
+  body:has(> #board) .list:empty { display: none; }
+  body:has(> #board) .list > * { min-width: 0; }
+  body:has(> #board) .list > .checkout-empty { grid-column: 1 / -1; }
+  body:has(> #board) .list > .card { display: flex; flex-direction: column; overflow-wrap: anywhere; }
+  body:has(> #board) .card-head { gap: 10px; padding: 12px; }
+  body:has(> #board) .card:not(.mini) .room { font-size: 24px; min-width: 42px; }
+  body:has(> #board) .card:not(.mini) .ident .sub { overflow-wrap: break-word; }
+
+  body:has(> #board) .card:not(.mini) .clk-room-tools,
+  body:has(> #board) .consult-card .clk-room-tools {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+    padding: 0 12px 10px;
+  }
+  body:has(> #board) .consult-card .clk-consult-tools { padding: 6px 0 0; }
+  body:has(> #board) .card:not(.mini) :is(.clk-room-add, .clk-room-badge),
+  body:has(> #board) .consult-card :is(.clk-room-add, .clk-room-badge) {
+    min-height: 44px;
+    max-width: 100%;
+    white-space: normal;
+    padding: 6px 12px;
+    font-size: 13px;
+    text-align: left;
+  }
+  body:has(> #board) .gl-chip,
+  body:has(> #board) .consult-signoff,
+  body:has(> #board) .md-tool-btn,
+  body:has(> #board) .md-chip {
+    min-height: 44px;
+    padding: 6px 12px;
+  }
+  body:has(> #board) .gl-chip { font-size: 13px; max-width: 100%; white-space: normal; }
+  body:has(> #board) .room-grid {
+    max-width: none;
+    margin: 0 auto;
+    padding: 0 16px;
+    grid-template-columns: repeat(auto-fill, minmax(88px, 1fr));
+    gap: 10px;
+  }
+  body:has(> #board) .consults-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  body:has(> #board) .list .field input,
+  body:has(> #board) .list select { max-width: 100%; min-width: 0; }
+  body:has(> #board) .list :is(.inline-inputs, .add-patient) input { max-width: 100%; }
+
+  body:has(> #board) > #clkBar { padding: 6px 16px; }
+  body:has(> #board) #clkBar .clk-btn,
+  body:has(> #board) #clkBar .clk-bar-item,
+  body:has(> #board) #clkBar .clk-bar-more { min-height: 44px; }
+  body:has(> #board) #clkBar .clk-bar-list {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: none;
+  }
+  body:has(> #board) #clkBar .clk-bar-item {
+    width: auto;
+    max-width: 100%;
+    font-size: 13px;
+    padding: 4px 10px;
+  }
+
+  body:has(> #board) .share .actions-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media screen and (min-width: 1100px) {
+  body:has(> #board) .list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body:has(> #board) .consults-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body:has(> #board) > header.top {
+    grid-template-columns: minmax(285px, .9fr) minmax(0, 1.15fr) minmax(0, .7fr) minmax(0, 1fr);
+  }
+  body:has(> #board) > header.top > .top-row { grid-column: 1; grid-row: 1; }
+  body:has(> #board) > header.top > .site-switch.program-site { grid-column: 2; grid-row: 1; }
+  body:has(> #board) > header.top > .site-switch:not(.program-site) { grid-column: 3; grid-row: 1; }
+  body:has(> #board) > header.top > .meta { grid-column: 4; grid-row: 1; justify-content: flex-end; font-size: 12px; gap: 2px 10px; }
+  body:has(> #board) > header.top > .top-links { grid-column: 1 / -1; grid-row: 2; }
+}
+@media screen and (min-width: 1680px) {
+  body:has(> #board) { --board-width: 1280px; }
+}
+
+/* Centered tablet/desktop dialogs */
+@media screen and (min-width: 700px) {
+  .clk-mask, .md-modal-mask, .modal-mask, .confirm-mask, .confirm-mask.sheet {
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .clk-mask > .clk-sheet,
+  .md-modal-mask > .md-modal-card,
+  .modal-mask > .modal-box {
+    width: 100%;
+    max-width: 500px;
+    max-height: calc(100vh - 40px);
+    max-height: calc(100dvh - 40px);
+    margin: auto;
+    border-radius: 16px;
+    overflow: auto;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, .3);
+  }
+  .clk-mask > .clk-sheet { padding: 14px 20px 20px; }
+  .clk-mask .clk-head { top: -14px; }
+  .md-modal-mask > .md-modal-card { padding: 20px; }
+  .confirm-mask > .confirm-box { margin: auto; border-radius: 16px; max-height: calc(100vh - 40px); overflow: auto; }
+  :is(.clk-sheet, .md-modal-card) :is(button, input:not([type="checkbox"]):not([type="radio"]), select, summary) {
+    min-height: 44px;
+  }
+  :is(.clk-sheet, .md-modal-card) button { min-width: 44px; }
+}
+
+@media screen and (max-width: 639px) {
+  /* Keep the seventh secondary tile the same size, centered beneath the paired rows. */
+  #view-start .start-grid > #start-coder {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: calc((100% - 8px) / 2);
+  }
+  #view-start .start-grid #start-coder .st-sub {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
+
+/* Compact board controls and give patient details more room on tablets. */
+@media screen and (min-width: 700px) {
+  body:has(> #board) {
+    --board-side: max(0px, calc((100% - 1240px) / 2));
+    display: grid;
+    grid-template-columns: var(--board-side) repeat(12, minmax(0, 1fr)) var(--board-side);
+    align-items: stretch;
+  }
+  body:has(> #board) > * {
+    grid-column: 1 / -1;
+  }
+  body:has(> #board) > .filters {
+    grid-column: 2 / 8;
+    width: 100%;
+    padding: 12px 0 0 16px;
+  }
+  body:has(> #board) > .add-pt-row {
+    grid-column: 8 / 11;
+    width: 100%;
+    padding: 12px 0 0 10px;
+  }
+  body:has(> #board) > .search {
+    grid-column: 11 / 14;
+    width: 100%;
+    padding: 12px 16px 0 10px;
+  }
+  body:has(> #board):has(> #searchWrap[hidden]) > .filters {
+    grid-column: 2 / 14;
+    padding-right: 16px;
+  }
+
+  body:has(> #board) .list > .card:not(.mini) > .card-head {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 6px 8px;
+    padding: 12px;
+  }
+  body:has(> #board) .list > .card:not(.mini) > .card-head > .room {
+    grid-column: 1; grid-row: 1 / span 2; min-width: 0; line-height: 1.1;
+  }
+  body:has(> #board) .list > .card:not(.mini) > .card-head > .ident { grid-column: 2; grid-row: 1; }
+  body:has(> #board) .list > .card:not(.mini) > .card-head > .badges {
+    grid-column: 2 / 4; grid-row: 2; max-width: 100%; justify-content: flex-start;
+  }
+  body:has(> #board) .list > .card:not(.mini) > .card-head > .chev { grid-column: 3; grid-row: 1; }
+
+  body:has(> #board) #clkBar .clk-bar-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 24vh;
+    overflow-y: auto;
+  }
+  body:has(> #board) #clkBar .clk-bar-item { width: 100%; font-size: 12.5px; line-height: 1.2; }
+
+  body:has(> main > #view-start) .ask-suggest a,
+  body:has(> main > #view-start) main :is(#view-triage, #view-browse) a:not(.st-ico) {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  body:has(> #board) > header.top > .top-row { justify-content: flex-start; }
+}
+
+@media screen and (min-width: 1100px) {
+  body:has(> #board) > header.top {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+  body:has(> #board) > header.top > .top-row { order: 0; flex: 1 0 310px; }
+  body:has(> #board) > header.top h1 { white-space: nowrap; }
+  body:has(> #board) > header.top > .site-switch.program-site { order: 1; flex: 0 1 auto; }
+  body:has(> #board) > header.top > .site-switch:not(.program-site) { order: 2; flex: 0 1 auto; }
+  body:has(> #board) > header.top > .top-links { order: 4; flex: 3 1 740px; }
+  body:has(> #board) > header.top > .meta { order: 5; flex: 1 1 240px; justify-content: flex-end; font-size: 12px; gap: 2px 10px; }
+  body:has(> #board) #clkBar .clk-bar-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media screen and (min-width: 700px) {
+  body:has(> #board) .list > .card:not(.mini) > .card-head { column-gap: 16px; grid-template-columns: 48px minmax(0, 1fr) auto; }
+}
+@media screen and (min-width: 1100px) {
+  body:has(> #board) > header.top { row-gap: 12px; }
+  body:has(> #board) > header.top .site-switch select { flex: 0 1 auto; }
+  body:has(> #board) > header.top > .top-links { flex: 2 1 720px; }
+  body:has(> #board) > header.top > .meta { flex: 1 1 300px; }
+}
+
+/* Keep all starter sections on one iPhone screen in both brand themes. */
+@media screen and (max-width: 639px) {
+  #view-start .start-grid > .start-tile:not(.start-hero),
+  #view-start .start-grid > .start-hub {
+    min-height: 98px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+  }
+  #view-start .start-grid .start-tile.start-hero {
+    min-height: 88px;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+}
+
+@media screen and (max-width: 639px) {
+  body.on-start:has(> main > #view-start) > main { padding-bottom: 8px; }
+}

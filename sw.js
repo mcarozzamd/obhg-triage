@@ -38,7 +38,8 @@ const PREFIX = 'obhg-triage-';
 // v78 (24 Dec 2026): on-device Epic OCR for Scan / Import Board (printed Epic sheet + Epic Haiku screenshot; self-hosted Tesseract.js in assets/ocr, loaded only when a photo is scanned; no uploads). 2 South room 266 added.
 // v79 (28 Dec 2026): Nurses Patient Education library with 35 Drive-hosted handouts. No clinical content changed.
 // v85 (31 Dec 2026): Shift Hub hero, offline med-dictate, Audio Recap Beta, ED / Off-Floor Consults, guideline chips, tap-to-edit running clocks (Edit Clock mini-sheet: Start / Due time pickers, nudge chips, Save / Done, Clear), Quick Clinical Clocks presets, Custom Quick Clock, clock badges on ED / Off-Floor Consult cards, active clocks in the handoff. No clinical content changed; js/content.js untouched.
-const CACHE = PREFIX + 'v85-2026-12-31-shift-hub';
+// v86 (31 Dec 2026): sole Shift Hub hero and responsive iPad/desktop layout.
+const CACHE = PREFIX + 'v86-2026-12-31-ipad-hero';
 const ASSETS = [
   './',
   './index.html',
@@ -69,6 +70,7 @@ const ASSETS = [
   './js/fill-empty.js',
   './js/ld-board-sites.js',
   './css/med-dictate.css',
+  './css/responsive-v86.css',
   './js/med-dictate/core.js',
   './js/med-dictate/lexicon-obgyn.js',
   './js/med-dictate/site-csm.js',
