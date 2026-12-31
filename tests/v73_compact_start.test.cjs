@@ -12,8 +12,8 @@ test('v86: start page order is Shift Hub hero, Clinician, then the remaining sma
   for (const s of ['HPI triage, algorithms &amp; codes', 'All cards &amp; flows', 'Initials-only log', 'Live rooms, consults, dictation &amp; guidelines', 'Teaching &amp; pearls', 'Calendars &amp; links']) assert.ok(idx.includes('<span class="st-short">' + s + '</span>'), s);
   assert.ok(idx.includes('One-line HPI triage, algorithms and suggested codes'), 'full desktop subtitles kept');
 });
-test('v73: service worker cache is v86-2026-12-31-ipad-hero', () => {
-  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v86-2026-12-31-ipad-hero';/);
+test('v73: service worker cache is v86-2026-12-31-ipad-hero-2', () => {
+  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v86-2026-12-31-ipad-hero-2';/);
 });
 test('v73: clinical content untouched (js/content.js pinned to the approved v71 blob)', () => {
   const { execFileSync } = require('node:child_process');

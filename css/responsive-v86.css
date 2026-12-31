@@ -476,3 +476,10 @@
 @media screen and (max-width: 639px) {
   body.on-start:has(> main > #view-start) > main { padding-bottom: 8px; }
 }
+
+/* Keep the Clinician subtitle inside its iPhone tile. */
+@media screen and (max-width: 639px) {
+  #view-start .start-grid .start-tile > .st-txt,
+  #view-start .start-grid .start-hub > .sh-txt { max-width: 100%; }
+  #view-start .start-grid #start-clinician .st-sub { font-size: 11.25px; }
+}
