@@ -11,6 +11,7 @@ self.LD_BOARD_SITES = {
       222,
       224,
       226,
+      228,
       234,
       236,
       238,
@@ -910,6 +911,8 @@ self.LD_BOARD_EXAMPLES = {
   S.unit.roomAdds.push({ tag: "ld-tr-2026-12-24", unit: "ld", code: "2N", rooms: ["TR1", "TR2"], end: true });
   /* 24 Dec 2026 (Mike): 2 South room 266 added before 268 (saved layouts gain it once). */
   S.unit.roomAdds.push({ tag: "2s-266-2026-12-24", unit: "2s", code: "2S", rooms: ["266"] });
+  /* 1 Jan 2027 (Mike): 2 North room 228 is now in use (saved layouts gain it once, in number order). */
+  S.unit.roomAdds.push({ tag: "ld-228-2027-01-01", unit: "ld", code: "2N", rooms: ["228"] });
   S.demo.shortName = "Demo";
   S.large = {
     siteName: "Large unit: L&D 1-20, AP/PP 1-93",
