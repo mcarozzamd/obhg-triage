@@ -47,7 +47,7 @@ const PREFIX = 'obhg-triage-';
 // v92 (1 Jan 2027): Browse guidelines clinical search (synonyms, abbreviations, drug names, typo tolerance, ranked Cards + Flow Diagrams) + Shift Hub Card | Flow chip choice; guideline chips redraw once all scripts load so they show right after ← Back to Shift Hub or a reload. js/content.js untouched.
 // v93 (1 Jan 2027): Q1 2027 clinical audit fixes (P0 FORMULARY LMWH neuraxial hold, P0 ANT-07 PAS wording, High LND-11 proposed concentrated oxytocin banner, P1 ANT-11 US IV benzos, new SYS-03 Maternal Sepsis card, P1 GYN-02 Dec 2024 RhIg update, P1 GYNB-FORMULARY AUB VTE contraindications, P2 typos/IDs, all 81 items stamped lastReviewed Jan 2027).
 // v93.1 (1 Jan 2027): Group 1 clinical parity/safety fixes (stimulant/labetalol cross-warning, MgSO4 neuroprotection vs seizure dosing, promethazine IV tissue-injury warning, uterotonic gates, sepsis vs pyelo dose parity + SYS-03/FD-SYS-03 wound sync, gentamicin ABW/renal + SYS-02 enoxaparin CrCl <30, ANT-GLP1 T2DM insulin transition + tirzepatide OC backup).
-const CACHE = PREFIX + 'v93.1-2027-01-01-parity-fixes';
+const CACHE = PREFIX + 'v93.2-2027-01-01-q1-final';
 const ASSETS = [
   './',
   './index.html',
