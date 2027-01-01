@@ -2186,6 +2186,95 @@ function showConfirmBlocked(box, parsed, extra) {
   }
 }
 
+
+/* v91: 1-Tap Room Fix inside the Parsed Preview Card.
+   Whenever a dictation parse fails to resolve a valid room (or hits a skipped room like 230),
+   show compact 1-tap room pills so tapping a room immediately assigns it and enables Confirm and save. */
+function assignRoomToParsed(parsed, roomKey, consultMeta) {
+  if (!parsed || !roomKey) return parsed;
+  const next = Object.assign({}, parsed, {
+    room: roomKey,
+    errors: (parsed.errors || []).filter(e => !/room|not on|not an off-floor|no room/i.test(String(e))),
+    applied: Object.assign({}, parsed.applied || {})
+  });
+  if (consultMeta) {
+    next.applied.offFloor = true;
+    next.applied.offFloorLoc = consultMeta.loc;
+    next.applied.offFloorRoom = consultMeta.rm;
+    next.applied.offFloorTag = consultMeta.loc === "ED" ? "ED" : "Consult";
+  } else {
+    delete next.applied.offFloor;
+    delete next.applied.offFloorLoc;
+    delete next.applied.offFloorRoom;
+    delete next.applied.offFloorTag;
+  }
+  const hasPayload = !!(next.initials || (next.tokens && next.tokens.length) || Object.keys(next.applied || {}).length);
+  next.ok = !!(next.room && next.errors.length === 0 && hasPayload);
+  return next;
+}
+
+function buildRoomFixHtml(activeTabId) {
+  const tabs = layout.map(u => ({ id: u.id, label: u.tab || u.code || u.name, u: u }));
+  tabs.push({ id: "__consult", label: "ED / Off-Floor", u: null });
+  const tabId = activeTabId || (tabs[0] && tabs[0].id) || "__consult";
+  const tabBtns = tabs.map(t =>
+    `<button type="button" class="rf-tab${t.id === tabId ? " is-active" : ""}" data-rf-tab="${esc(t.id)}">${esc(t.label)}</button>`
+  ).join("");
+  let bodyHtml = "";
+  if (tabId === "__consult") {
+    bodyHtml = `<div class="rf-consult-row">
+      <select id="rfConsultLoc" aria-label="Consult unit">
+        <option value="ED">ED</option><option value="3S">3S</option><option value="5S">5S</option>
+        <option value="6S">6S</option><option value="ICU">ICU</option><option value="Med-Surg">Med-Surg</option>
+      </select>
+      <input id="rfConsultRm" type="text" placeholder="Room #" aria-label="Consult room number" maxlength="8">
+      <button type="button" class="rf-pill rf-assign-btn" id="rfConsultAssign">Assign</button>
+    </div>`;
+  } else {
+    const u = layout.find(x => x.id === tabId) || layout[0];
+    const keys = u ? unitKeys(u) : [];
+    bodyHtml = `<div class="rf-pills">` + keys.map(k => {
+      const occ = patientAt(k);
+      const lbl = roomLabel(k, false);
+      const tag = occ && occ.initials ? ` <span class="rf-occ">(${esc(occ.initials)})</span>` : "";
+      return `<button type="button" class="rf-pill${occ ? " is-occ" : ""}" data-rf-room="${esc(k)}">${esc(lbl)}${tag}</button>`;
+    }).join("") + `</div>`;
+  }
+  return `<div class="room-fix-wrap" id="roomFixWrap" role="region" aria-label="Quick room fix">
+    <div class="rf-head"><span class="rf-title">⚡ Quick room fix — tap to assign:</span><div class="rf-tabs">${tabBtns}</div></div>
+    <div class="rf-body">${bodyHtml}</div>
+  </div>`;
+}
+
+function wireRoomFix(box, parsed, activeTabId) {
+  const wrap = box.querySelector("#roomFixWrap");
+  if (!wrap) return;
+  wrap.querySelectorAll("[data-rf-tab]").forEach(btn => {
+    btn.onclick = () => {
+      const nextTab = btn.getAttribute("data-rf-tab");
+      wrap.outerHTML = buildRoomFixHtml(nextTab);
+      wireRoomFix(box, parsed, nextTab);
+    };
+  });
+  wrap.querySelectorAll("[data-rf-room]").forEach(btn => {
+    btn.onclick = () => {
+      const rk = btn.getAttribute("data-rf-room");
+      const updated = assignRoomToParsed(parsed, rk);
+      showPreview(updated);
+    };
+  });
+  const assignBtn = wrap.querySelector("#rfConsultAssign");
+  if (assignBtn) {
+    assignBtn.onclick = () => {
+      const loc = (wrap.querySelector("#rfConsultLoc") || {}).value || "ED";
+      const rm = String((wrap.querySelector("#rfConsultRm") || {}).value || "").trim().toUpperCase();
+      if (!rm) return;
+      const updated = assignRoomToParsed(parsed, "consult:" + loc + " " + rm, { loc: loc, rm: rm });
+      showPreview(updated);
+    };
+  }
+}
+
 function showPreview(parsed) {
   try {
     if (boardTeach && parsed && parsed._mdResult && !(parsed.undoneIds || []).length) {
@@ -2197,8 +2286,11 @@ function showPreview(parsed) {
   pendingParse = parsed;
   box.hidden = false;
   box.className = "preview";
-  if (!parsed || (!parsed.ok && !parsed.tokens.length)) {
-    box.innerHTML = `<h3>Parsed preview</h3><p class="err">${esc((parsed && parsed.errors || []).join(" "))}</p>`;
+  if (!parsed || (!parsed.ok && !parsed.tokens.length && !parsed.initials)) {
+    const canFixRoom = !!(parsed && parsed.raw && !parsed.room);
+    box.innerHTML = `<h3>Parsed preview</h3><p class="err">${esc((parsed && parsed.errors || []).join(" "))}</p>` +
+      (canFixRoom ? buildRoomFixHtml() : "");
+    if (canFixRoom) wireRoomFix(box, parsed);
     return;
   }
   const existing = parsed.room ? patientAt(parsed.room) : null;
@@ -2220,6 +2312,7 @@ function showPreview(parsed) {
     ).join("") + `</div></div>` : "";
   box.innerHTML = `<h3>Parsed preview — confirm to save</h3>
     ${parsed.errors.length ? `<p class="err">${parsed.errors.map(esc).join(" ")}</p>` : ""}
+    ${!parsed.room ? buildRoomFixHtml() : ""}
     ${warn}
     <ul class="dict-fields">${items.map(li).join("")}</ul>
     ${fixHtml}
@@ -2229,6 +2322,7 @@ function showPreview(parsed) {
       <button type="button" class="ok" id="parseConfirm" ${parsed.ok ? "" : 'aria-disabled="true"'}>Confirm and save</button>
     </div>
     <p class="err" id="parseConfirmWhy" hidden></p>`;
+  if (!parsed.room) wireRoomFix(box, parsed);
   box.querySelectorAll("[data-undo-id]").forEach(btn => {
     btn.onclick = () => {
       const uid = btn.getAttribute("data-undo-id");
@@ -3514,7 +3608,22 @@ async function init() {
       });
     }
   };
-  const dictBtn = document.getElementById("dictDictBtn");
+  const tuneBtn = document.getElementById("tuneVoiceBtn");
+  if (tuneBtn) tuneBtn.onclick = () => {
+    if (self.MedDictateCalibrator && self.MedDictateCalibrator.open) {
+      self.MedDictateCalibrator.open({
+        onSaved: () => {
+          if (pendingParse && pendingParse.raw) showPreview(parseDictation(pendingParse.raw, new Set(pendingParse.undoneIds || [])));
+        }
+      });
+    }
+  };
+  const openSbar = () => { if (self.OBBoardSbar && self.OBBoardSbar.open) self.OBBoardSbar.open(); };
+  const sbarTopBtn = document.getElementById("sbarTopBtn");
+  if (sbarTopBtn) sbarTopBtn.onclick = openSbar;
+  const copySbarBtn = document.getElementById("copySbarBtn");
+  if (copySbarBtn) copySbarBtn.onclick = openSbar;
+    const dictBtn = document.getElementById("dictDictBtn");
   if (dictBtn) dictBtn.onclick = () => {
     if (self.MedDictatePersonalUI && self.MedDictatePersonalUI.open) {
       self.MedDictatePersonalUI.open(() => {
@@ -3588,7 +3697,7 @@ self.OBBoard = {
   layout: () => layout,
   patientAt, unitKeys, roomLabel, fget, fieldSummary, optionLabel, defaultMode, boardTitle, plain, fmtTime, render, saveState, showToast, openQrShare,
   safeAge: a => (PG ? PG.safeAge(a) : a),
-  sharePayload, decodeBoardHash, encodeBoardHash,
+  sharePayload, decodeBoardHash, encodeBoardHash, parseDictation, showPreview, assignRoomToParsed,
   /* v75 prototype: Scan / Import Board (js/board-import.js). Writes only when the clinician taps Apply to Board. */
   importRows: (rows, mode, validKeys) => {
     const BI = self.OBBoardImport;

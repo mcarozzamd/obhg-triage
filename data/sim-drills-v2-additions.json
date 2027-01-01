@@ -1,0 +1,1568 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedDate": "2027-01-01",
+  "clinicalOwner": "Doc (OB/GYN Hospitalist Clinical Decision Support)",
+  "liveContentSource": "/workspace/live/js/content.js",
+  "zeroPhiVerified": true,
+  "disclaimers": [
+    "Doses to be checked against CSM pharmacy build.",
+    "Clinical reference / educational drill — verify against institutional protocol and current patient context.",
+    "De-identified educational/clinical decision-support content only; zero PHI."
+  ],
+  "gradingGuidance": {
+    "multipleChoice": "Exact match against correctIndex (0–3).",
+    "freeTextAndVoice": "For med-dictate or typed responses, score correct when the normalized transcript matches at least one term from each required synonym group in acceptedKeywords (or ≥70% of groups when 3+ groups are listed)."
+  },
+  "scenarios": [
+    {
+      "scenarioId": "cord_prolapse",
+      "title": "Umbilical Cord Prolapse",
+      "summary": "Immediate recognition after ROM, continuous manual elevation of the presenting part, team activation and positioning, tocolysis/bladder filling only if delivery is delayed, and the fastest safe delivery with paired cord gases.",
+      "liveCardIds": [
+        "LND-09",
+        "FD-LND-09",
+        "LND-07"
+      ],
+      "tracks": {
+        "nurse": {
+          "role": "nurse",
+          "roleLabel": "L&D RN Track",
+          "steps": [
+            {
+              "stepId": "cord_rn_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 30,
+              "vignette": "A G2P1 at 39w1d in active labor has spontaneous rupture of membranes. Seconds later the FHR falls abruptly from 140 to 60 bpm and stays there. On vaginal exam you feel a pulsating loop of cord beside the fetal head; the cervix is 6 cm.",
+              "prompt": "What is your immediate action?",
+              "options": [
+                "Push the cord back above the head and continue labor with oxytocin.",
+                "Call for help, keep your hand in the vagina, and elevate the presenting part off the cord with two gloved fingers; note the time.",
+                "Remove your hand to get the ultrasound and confirm the bradycardia.",
+                "Start a terbutaline infusion before examining or calling anyone."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "elevate",
+                  "lift",
+                  "push up",
+                  "manual elevation",
+                  "presenting part"
+                ],
+                [
+                  "keep hand",
+                  "hand stays",
+                  "do not remove",
+                  "leave hand",
+                  "hold"
+                ],
+                [
+                  "call",
+                  "help",
+                  "stat"
+                ]
+              ],
+              "rationale": "LND-09 (RCOG GTG 50): cord felt or seen at or past the presenting part, or sudden bradycardia/variables after ROM, means examine now. Elevate the presenting part manually with two gloved fingers and keep it there until delivery. Never replace the cord to continue labor, and stop oxytocin.",
+              "teachingPearl": "Hand up, hold it. The hand that finds the cord stays on the presenting part until the baby is delivered.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "Removing the hand or replacing the cord lets the presenting part compress the cord again, prolonging fetal hypoxia.",
+              "nextStepId": "cord_rn_2"
+            },
+            {
+              "stepId": "cord_rn_2",
+              "stepNumber": 2,
+              "timeSec": 20,
+              "timeLabel": "0:20",
+              "timerLimitSec": 30,
+              "vignette": "Your hand is elevating the head. The FHR is still 70 bpm. The oxytocin infusion is running at 12 mU/min.",
+              "prompt": "Which set of actions should happen at the same time?",
+              "options": [
+                "Increase oxytocin to speed delivery, and place her flat supine.",
+                "Stop oxytocin, call the OB hospitalist, anesthesia, charge RN, OR, and neonatal team STAT, and position her knee–chest or steep Trendelenburg (or head-down left lateral with a hip pillow).",
+                "Leave oxytocin running and wait for the next scheduled cervical exam.",
+                "Walk her to the OR herself while you remove your hand to push the bed."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "stop oxytocin",
+                  "stop pitocin",
+                  "oxytocin off",
+                  "pit off",
+                  "discontinue oxytocin"
+                ],
+                [
+                  "knee chest",
+                  "knee-chest",
+                  "trendelenburg",
+                  "head down",
+                  "left lateral"
+                ],
+                [
+                  "call",
+                  "stat",
+                  "anesthesia",
+                  "or",
+                  "neonatal",
+                  "nicu"
+                ]
+              ],
+              "rationale": "LND-09: call the hospitalist, anesthesia, charge RN, neonatal team, and OR, and prepare for immediate birth. Stop oxytocin. Position knee–chest, or left lateral head-down with a pillow under the left hip; Trendelenburg is an option. None of these may delay the birth.",
+              "teachingPearl": "Positioning and the call-out are team tasks — the person elevating the head does not leave the bedside.",
+              "cardId": "FD-LND-09",
+              "wrongChoiceConsequence": "Continued oxytocin increases cord compression; delayed team activation lengthens decision-to-delivery time.",
+              "nextStepId": "cord_rn_3"
+            },
+            {
+              "stepId": "cord_rn_3",
+              "stepNumber": 3,
+              "timeSec": 60,
+              "timeLabel": "1:00",
+              "timerLimitSec": 30,
+              "vignette": "The team is mobilizing, but the OR will not be ready for several minutes. The FHR remains abnormal despite elevation and positioning. The physician orders terbutaline.",
+              "prompt": "Which measures are appropriate while delivery is delayed?",
+              "options": [
+                "Give terbutaline 0.25 mg SQ per order and, if ordered, fill the bladder through a Foley with 500–750 mL saline and clamp it; keep preparing for immediate cesarean.",
+                "Give terbutaline 0.25 mg IV push rapidly and empty the bladder now.",
+                "Restart oxytocin at a lower rate to keep contractions coordinated.",
+                "Delay the cesarean until the bladder fill has been in place for 30 minutes."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "terbutaline",
+                  "tocolysis",
+                  "tocolytic"
+                ],
+                [
+                  "0.25"
+                ],
+                [
+                  "bladder",
+                  "foley",
+                  "500",
+                  "750",
+                  "fill"
+                ]
+              ],
+              "rationale": "LND-09: persistent FHR abnormality despite elevation, especially if birth will be delayed, is the setting for terbutaline 0.25 mg SQ. Bladder fill if delivery will be delayed: Foley, instill 500–750 mL saline, clamp. Empty the bladder before any delivery attempt. None of these may delay the birth. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "Bladder filling lifts the presenting part only while there is a delay — empty the bladder before delivery.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "Restarting a uterotonic worsens cord compression; letting adjuncts delay the cesarean costs fetal oxygen time.",
+              "nextStepId": "cord_rn_4"
+            },
+            {
+              "stepId": "cord_rn_4",
+              "stepNumber": 4,
+              "timeSec": 120,
+              "timeLabel": "2:00",
+              "timerLimitSec": 30,
+              "vignette": "A loop of cord is now visible outside the introitus. A colleague reaches to push it back in and rinse it with cold antiseptic.",
+              "prompt": "How should the exposed cord be managed?",
+              "options": [
+                "Push the exposed loop back into the vagina to protect it.",
+                "Handle it as little as possible, keep it warm and moist (for example, cover with a warm saline-soaked gauze if it can be done without manipulation), and keep the presenting part elevated.",
+                "Clamp the exposed cord to stop pulsation loss.",
+                "Apply firm traction on the cord to keep it straight."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "minimal",
+                  "little as possible",
+                  "do not manipulate",
+                  "avoid handling",
+                  "handle as little"
+                ],
+                [
+                  "warm",
+                  "moist",
+                  "wet",
+                  "saline",
+                  "gauze"
+                ],
+                [
+                  "do not push back",
+                  "do not replace",
+                  "never replace",
+                  "not replace"
+                ]
+              ],
+              "rationale": "LND-09 (GTG 50): do not try to replace the cord above the presenting part, and handle loops of cord outside the vagina as little as possible because manipulation can cause vasospasm.",
+              "teachingPearl": "Touching the cord is the hazard — minimal handling beats a perfect dressing.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "Manipulation or replacement can trigger cord vessel spasm and worsen fetal hypoxia.",
+              "nextStepId": "cord_rn_5"
+            },
+            {
+              "stepId": "cord_rn_5",
+              "stepNumber": 5,
+              "timeSec": 240,
+              "timeLabel": "4:00",
+              "timerLimitSec": 30,
+              "vignette": "The OR is ready. The patient must be moved from the labor bed to the OR table, and the bladder was filled earlier.",
+              "prompt": "What is the priority during transfer and OR preparation?",
+              "options": [
+                "Remove the elevating hand during transfer so the team can move faster, then replace it on the OR table.",
+                "Keep continuous manual elevation of the presenting part throughout transfer, positioning, prep, and anesthesia, until the surgeon delivers the baby; empty the filled bladder before delivery.",
+                "Empty the bladder before transfer and stop elevating once she is in the OR.",
+                "Transfer in the supine position with the hand removed to avoid delaying anesthesia."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "continuous",
+                  "keep",
+                  "maintain",
+                  "throughout",
+                  "until delivery",
+                  "until the baby"
+                ],
+                [
+                  "elevate",
+                  "elevation",
+                  "hand"
+                ],
+                [
+                  "empty",
+                  "drain",
+                  "bladder"
+                ]
+              ],
+              "rationale": "LND-09: keep the hand on the presenting part during prep and until the surgeon delivers. Empty the bladder before any delivery attempt. Anesthesia chooses general vs regional by urgency.",
+              "teachingPearl": "Hand-off of the elevating hand, if unavoidable, is done only once the receiving hand is in place — elevation is never interrupted.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "A gap in elevation lets the presenting part recompress the cord during the most time-critical minutes.",
+              "nextStepId": "cord_rn_6"
+            },
+            {
+              "stepId": "cord_rn_6",
+              "stepNumber": 6,
+              "timeSec": 480,
+              "timeLabel": "8:00",
+              "timerLimitSec": 45,
+              "vignette": "The baby is delivered by cesarean. The neonatal team is present. The recorder asks what must be captured.",
+              "prompt": "Which documentation and follow-up are required after cord prolapse?",
+              "options": [
+                "Only the delivery time and Apgar scores are needed.",
+                "Record diagnosis time, who elevated the presenting part and for how long, position, bladder volume, terbutaline time, FHR, decision and birth times, route, paired cord gases, neonatal team, and who was present; file the event report and offer a debrief.",
+                "Document only if the neonate required resuscitation.",
+                "Wait to document until the cord gas results are finalized the next day."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "diagnosis",
+                  "time",
+                  "decision",
+                  "birth time",
+                  "times"
+                ],
+                [
+                  "cord gas",
+                  "cord gases",
+                  "paired"
+                ],
+                [
+                  "debrief",
+                  "event report",
+                  "documentation"
+                ]
+              ],
+              "rationale": "LND-09: neonatal team at every birth after cord prolapse; paired cord gases. Document time of diagnosis, who elevated the presenting part and how long, position, bladder volume, terbutaline time, FHR, decision and birth times, route, cord gases, neonatal team, and who was present. Event report per local policy; offer the patient a debrief.",
+              "teachingPearl": "A timed record protects the team and supports debrief — write times, not impressions.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "Missing times and cord gases weakens the clinical review and the later debrief.",
+              "nextStepId": null
+            }
+          ]
+        },
+        "physician": {
+          "role": "physician",
+          "roleLabel": "OB Physician (MD/DO) Track",
+          "steps": [
+            {
+              "stepId": "cord_md_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 30,
+              "vignette": "You are called to L&D for sudden prolonged bradycardia immediately after AROM in a G1P0 at 38w5d. On exam the cord is palpable in front of a head at −2 station; cervix 7 cm.",
+              "prompt": "What is your immediate diagnosis and first maneuver?",
+              "options": [
+                "Cord prolapse: elevate the presenting part manually with your hand and keep it there until the infant is delivered; stop oxytocin.",
+                "Cord prolapse: replace the cord into the uterus and continue labor.",
+                "Uterine rupture: proceed to laparotomy without elevating the presenting part.",
+                "Variable decelerations from head compression: change position and reassess in 10 minutes."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "cord prolapse",
+                  "prolapse"
+                ],
+                [
+                  "elevate",
+                  "lift",
+                  "manual elevation",
+                  "presenting part"
+                ],
+                [
+                  "until delivery",
+                  "until delivered",
+                  "keep",
+                  "continuous",
+                  "stop oxytocin",
+                  "stop pitocin"
+                ]
+              ],
+              "rationale": "LND-09: sudden bradycardia or variables after ROM warrants immediate exam. Elevate the presenting part manually and hold it until delivery; do not replace the cord; stop oxytocin. Note the time of diagnosis.",
+              "teachingPearl": "Diagnosis and treatment are the same motion: the examining hand becomes the elevating hand.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "Observing a prolonged bradycardia without elevation prolongs cord compression.",
+              "nextStepId": "cord_md_2"
+            },
+            {
+              "stepId": "cord_md_2",
+              "stepNumber": 2,
+              "timeSec": 30,
+              "timeLabel": "0:30",
+              "timerLimitSec": 30,
+              "vignette": "Your hand is elevating the head. FHR is 65 bpm. The patient has an epidural catheter in place.",
+              "prompt": "What activation and timing target apply?",
+              "options": [
+                "Category 2 cesarean, decision-to-delivery within 75 minutes; notify anesthesia electively.",
+                "Activate a STAT (category 1) cesarean and mobilize anesthesia, OR team, and neonatal team/NICU; with an abnormal FHR, decision-to-delivery is ≤30 minutes with a goal of 10 minutes.",
+                "Wait for the tracing to recover before calling the OR.",
+                "Plan operative vaginal delivery now at 7 cm."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "stat",
+                  "crash",
+                  "emergent",
+                  "category 1",
+                  "immediate cesarean",
+                  "emergency cesarean"
+                ],
+                [
+                  "anesthesia",
+                  "or",
+                  "nicu",
+                  "neonatal"
+                ],
+                [
+                  "30",
+                  "10"
+                ]
+              ],
+              "rationale": "LND-09: not fully dilated or birth not imminent → cesarean. Abnormal FHR → category 1 cesarean: decision-to-delivery ≤30 minutes; goal 10 minutes. Call the hospitalist, anesthesia, charge RN, neonatal team, and OR. Anesthesia chooses general vs regional by urgency.",
+              "teachingPearl": "Abnormal FHR makes this a category 1 cesarean — say the clock out loud.",
+              "cardId": "FD-LND-09",
+              "wrongChoiceConsequence": "Treating an abnormal tracing as a non-urgent cesarean lengthens fetal hypoxia.",
+              "nextStepId": "cord_md_3"
+            },
+            {
+              "stepId": "cord_md_3",
+              "stepNumber": 3,
+              "timeSec": 90,
+              "timeLabel": "1:30",
+              "timerLimitSec": 30,
+              "vignette": "OR setup will take several minutes. The FHR remains abnormal despite elevation and knee–chest positioning.",
+              "prompt": "Which adjunct plan is appropriate?",
+              "options": [
+                "Continue oxytocin to maintain contraction quality.",
+                "Stop uterotonics; give terbutaline 0.25 mg SQ (or consider nitroglycerin if hypertonus persists and the OR is delayed); fill the bladder with 500–750 mL saline if delivery will be delayed, and empty it before delivery.",
+                "Give methylergonovine to reduce uterine tone.",
+                "Perform bladder filling and delay the cesarean until the FHR normalizes."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "terbutaline",
+                  "nitroglycerin",
+                  "tocolysis",
+                  "tocolytic"
+                ],
+                [
+                  "stop oxytocin",
+                  "stop pitocin",
+                  "uterotonic",
+                  "stop uterotonics"
+                ],
+                [
+                  "bladder",
+                  "500",
+                  "750",
+                  "fill"
+                ]
+              ],
+              "rationale": "LND-09: stop oxytocin. Persistent FHR abnormality despite elevation, especially if birth will be delayed: terbutaline 0.25 mg SQ. Nitroglycerin is an alternative acute tocolytic used by some teams for hypertonus when the OR is delayed. Bladder fill 500–750 mL saline if delayed; empty before any delivery attempt. None of these may delay the birth. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "Tocolysis and bladder filling buy perfusion time; they never buy a later incision.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "A uterotonic or a delayed incision increases cord compression and fetal hypoxia.",
+              "nextStepId": "cord_md_4"
+            },
+            {
+              "stepId": "cord_md_4",
+              "stepNumber": 4,
+              "timeSec": 180,
+              "timeLabel": "3:00",
+              "timerLimitSec": 30,
+              "vignette": "Reassessment: the cervix is now fully dilated, the vertex is at +3 station, the pelvis is adequate, and you judge an operative vaginal birth can be quick and safe. The cord is alongside, not in front of, the path of the instrument.",
+              "prompt": "How do you choose the delivery route?",
+              "options": [
+                "Cesarean is mandatory for every cord prolapse regardless of station or dilation.",
+                "Operative vaginal birth is acceptable only because she is fully dilated, the vertex is low (+2/+3), and birth can be immediate and safe while avoiding the cord; otherwise proceed to emergent cesarean.",
+                "Attempt operative vaginal birth at any dilation if the FHR is abnormal.",
+                "Allow spontaneous pushing without instruments or elevation."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "operative vaginal",
+                  "vacuum",
+                  "forceps",
+                  "ovd"
+                ],
+                [
+                  "fully dilated",
+                  "complete",
+                  "10 cm"
+                ],
+                [
+                  "cesarean",
+                  "c-section",
+                  "c section"
+                ]
+              ],
+              "rationale": "LND-09: fully dilated and birth can be quick and safe → operative vaginal birth (LND-07), avoiding the cord. Not fully dilated or birth not imminent → cesarean. If no FHR, confirm with bedside ultrasound; confirmed fetal death means no emergency cesarean for the fetus.",
+              "teachingPearl": "Operative vaginal birth is the exception: complete dilation, low station, and an immediate, safe birth.",
+              "cardId": "LND-07",
+              "wrongChoiceConsequence": "An operative vaginal attempt without full dilation or at a high station delays definitive delivery.",
+              "nextStepId": "cord_md_5"
+            },
+            {
+              "stepId": "cord_md_5",
+              "stepNumber": 5,
+              "timeSec": 360,
+              "timeLabel": "6:00",
+              "timerLimitSec": 45,
+              "vignette": "The decision is cesarean. You are at the field; the elevating hand is still in the vagina. The neonatal team is present.",
+              "prompt": "What should happen during surgical delivery and immediately after birth?",
+              "options": [
+                "Remove the vaginal hand before the incision to keep the field sterile.",
+                "Keep the presenting part elevated until the surgeon delivers the infant; have the neonatal team at the birth and obtain paired cord blood gases.",
+                "Obtain only a neonatal heel-stick glucose; cord gases are unnecessary after cord prolapse.",
+                "Delay neonatal team arrival until Apgar scores are assigned."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "elevate",
+                  "elevation",
+                  "hand",
+                  "until delivery",
+                  "until delivered"
+                ],
+                [
+                  "cord gas",
+                  "cord gases",
+                  "paired",
+                  "arterial and venous"
+                ],
+                [
+                  "neonatal",
+                  "nicu",
+                  "peds"
+                ]
+              ],
+              "rationale": "LND-09: keep the hand on the presenting part during prep and until the surgeon delivers. Neonatal team at every birth after cord prolapse. Paired cord gases.",
+              "teachingPearl": "The elevating hand comes out only when the baby does.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "Early removal of elevation recompresses the cord in the final minutes; missing paired gases loses key neonatal data.",
+              "nextStepId": "cord_md_6"
+            },
+            {
+              "stepId": "cord_md_6",
+              "stepNumber": 6,
+              "timeSec": 600,
+              "timeLabel": "10:00",
+              "timerLimitSec": 45,
+              "vignette": "Mother and neonate are stable after cesarean. The team gathers for review.",
+              "prompt": "What belongs in the post-event documentation and debrief?",
+              "options": [
+                "A brief note that cord prolapse occurred, without times.",
+                "Diagnosis-to-delivery interval (DDI), who elevated the presenting part and how long, position, bladder volume, terbutaline time, FHR, route, paired cord gases, neonatal resuscitation and team present; event report and an offered patient/team debrief, using de-identified details only in teaching review.",
+                "Only the operative report dictation.",
+                "Documentation can be deferred until discharge."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "decision to delivery",
+                  "diagnosis to delivery",
+                  "ddi",
+                  "interval",
+                  "times"
+                ],
+                [
+                  "cord gas",
+                  "cord gases",
+                  "resuscitation",
+                  "neonatal"
+                ],
+                [
+                  "debrief",
+                  "event report"
+                ]
+              ],
+              "rationale": "LND-09: document time of diagnosis, who elevated the presenting part and how long, position, bladder volume, terbutaline time, FHR, decision and birth times, route, cord gases, neonatal team, and who was present. Event report per local policy. Offer the patient a debrief.",
+              "teachingPearl": "Debrief the sequence — recognition, elevation, activation, delivery interval — while it is fresh.",
+              "cardId": "LND-09",
+              "wrongChoiceConsequence": "An untimed record prevents meaningful review of decision-to-delivery performance.",
+              "nextStepId": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenarioId": "maternal_sepsis",
+      "title": "Maternal Sepsis / Sepsis in Pregnancy",
+      "summary": "Pregnancy-adjusted CMQCC screen, 1-hour bundle (cultures, lactate, source-directed antibiotics, measured balanced crystalloid), norepinephrine for fluid-refractory shock, and source control without automatic cesarean.",
+      "liveCardIds": [
+        "FD-SYS-03",
+        "SYS-01",
+        "LND-04",
+        "ANT-UTI",
+        "FD-SYS-02"
+      ],
+      "tracks": {
+        "nurse": {
+          "role": "nurse",
+          "roleLabel": "L&D RN Track",
+          "steps": [
+            {
+              "stepId": "sepsis_rn_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 45,
+              "vignette": "A G2P1 at 32w0d, not in labor, is admitted with fever and flank pain. Vitals: T 39.1 °C, HR 124 sustained over 15 min, RR 28, BP 88/50 (MAP 63), SpO2 95%. She is drowsy. FHR baseline is 175.",
+              "prompt": "How do you interpret this pregnancy-adjusted sepsis screen?",
+              "options": [
+                "Normal pregnancy physiology; recheck vitals in 4 hours.",
+                "Positive maternal sepsis screen (temperature ≥38 °C, HR >110, RR >24) with MAP <65 and altered mentation: suspected infection plus MAP <65 means start the sepsis protocol now and notify the hospitalist and charge RN.",
+                "Isolated fever; give acetaminophen only.",
+                "Fetal tachycardia alone is diagnostic of sepsis, so maternal vitals can wait."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "sepsis",
+                  "positive screen",
+                  "screen positive",
+                  "septic"
+                ],
+                [
+                  "110",
+                  "24",
+                  "map",
+                  "65",
+                  "fever"
+                ],
+                [
+                  "notify",
+                  "call",
+                  "hospitalist",
+                  "protocol"
+                ]
+              ],
+              "rationale": "FD-SYS-03 (CMQCC screen): temp <36 or ≥38 °C; HR >110 sustained 15 min; RR >24 sustained 15 min; WBC >15,000 or <4,000/mm³ or >10% bands. Two or more = positive screen = time zero. MAP <65 with suspected infection: sepsis protocol now. Fever is not required. RN notifies the hospitalist and charge RN; hospitalist to the bedside.",
+              "teachingPearl": "Pregnancy shifts baselines: HR >110 and RR >24 are the maternal thresholds, and MAP <65 with infection is sepsis until proven otherwise.",
+              "cardId": "FD-SYS-03",
+              "wrongChoiceConsequence": "Attributing tachycardia and tachypnea to pregnancy delays the 1-hour bundle.",
+              "nextStepId": "sepsis_rn_2"
+            },
+            {
+              "stepId": "sepsis_rn_2",
+              "stepNumber": 2,
+              "timeSec": 300,
+              "timeLabel": "5:00",
+              "timerLimitSec": 45,
+              "vignette": "The hospitalist is at the bedside. Time zero is now. Two IV attempts are needed.",
+              "prompt": "Which access, culture, and timing steps start the 1-hour bundle?",
+              "options": [
+                "Place one small IV, give antibiotics first, and draw cultures the next morning.",
+                "Place 2 large-bore IVs; draw blood cultures ×2 and site cultures (urine/other source) before antibiotics if that does not delay them; do not let cultures push antibiotics past the first hour.",
+                "Wait for culture results before any antibiotic.",
+                "Draw a single blood culture after the first antibiotic dose."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "two",
+                  "2",
+                  "large bore",
+                  "iv",
+                  "access"
+                ],
+                [
+                  "culture",
+                  "cultures",
+                  "blood cultures"
+                ],
+                [
+                  "before antibiotics",
+                  "before abx",
+                  "without delay",
+                  "one hour",
+                  "1 hour",
+                  "1-hour"
+                ]
+              ],
+              "rationale": "FD-SYS-03: within 1 h — lactate; blood cultures ×2 before antibiotics if no delay; broad-spectrum antibiotics by source; fluids if hypotension or hypoperfusion. SYS-01: cultures before the first dose only if they do not delay it.",
+              "teachingPearl": "Cultures before antibiotics — but never at the cost of the antibiotic clock.",
+              "cardId": "FD-SYS-03",
+              "wrongChoiceConsequence": "Delaying antibiotics for cultures, or skipping cultures entirely when they are quick, both harm care.",
+              "nextStepId": "sepsis_rn_3"
+            },
+            {
+              "stepId": "sepsis_rn_3",
+              "stepNumber": 3,
+              "timeSec": 600,
+              "timeLabel": "10:00",
+              "timerLimitSec": 45,
+              "vignette": "Labs are being drawn. The provider asks for the sepsis lab set.",
+              "prompt": "Which labs are indicated now?",
+              "options": [
+                "Serum lactate plus CBC with bands, CMP (including bilirubin and creatinine), and coagulation studies (PT/INR, PTT); add source studies and blood gas as ordered.",
+                "CBC only.",
+                "Type and screen only.",
+                "No labs until antibiotics have infused."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "lactate"
+                ],
+                [
+                  "cbc",
+                  "bands",
+                  "cmp",
+                  "creatinine",
+                  "bilirubin"
+                ],
+                [
+                  "coag",
+                  "pt",
+                  "inr",
+                  "ptt",
+                  "abg"
+                ]
+              ],
+              "rationale": "FD-SYS-03 Step 2 labs: CBC with bands, PT/INR, PTT, CMP with bilirubin and creatinine, plus lactate within 1 h. Organ injury includes lactate >2 mmol/L not in labor, platelets <100 × 10^9/L, INR >1.5, PTT >60 s, bilirubin >2 mg/dL, creatinine ≥1.2 mg/dL.",
+              "teachingPearl": "Lactate plus organ-function labs decide sepsis vs infection — draw them in the first hour.",
+              "cardId": "FD-SYS-03",
+              "wrongChoiceConsequence": "Missing lactate or organ-injury labs delays recognition of sepsis and shock.",
+              "nextStepId": "sepsis_rn_4"
+            },
+            {
+              "stepId": "sepsis_rn_4",
+              "stepNumber": 4,
+              "timeSec": 1200,
+              "timeLabel": "20:00",
+              "timerLimitSec": 45,
+              "vignette": "BP is 86/48. Weight-based fluid is ordered. She has no history of preeclampsia or cardiac disease.",
+              "prompt": "How should fluid resuscitation be given?",
+              "options": [
+                "Give 30 mL/kg balanced crystalloid as one rapid uncontrolled infusion and do not reassess.",
+                "Give balanced crystalloid (LR or Plasma-Lyte), up to 30 mL/kg in the first 3 h for septic shock, in measured aliquots with reassessment after each bolus (lungs, perfusion); no starches.",
+                "Use hydroxyethyl starch for faster expansion.",
+                "Restrict all fluid because she is pregnant."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "balanced crystalloid",
+                  "lactated",
+                  "lr",
+                  "plasma-lyte",
+                  "crystalloid"
+                ],
+                [
+                  "30",
+                  "ml/kg",
+                  "bolus",
+                  "aliquot"
+                ],
+                [
+                  "reassess",
+                  "lung",
+                  "pulmonary edema",
+                  "fluid responsive"
+                ]
+              ],
+              "rationale": "FD-SYS-03 strip B: hypotension or suspected hypoperfusion — 1 to 2 L balanced crystalloid in the first 3 h; septic shock may need 30 mL/kg in the first 3 h, individualized. SMFM notes 30 mL/kg may be overly aggressive in pregnancy; extra caution in preeclampsia, cardiac disease, or pulmonary edema risk; measured aliquots (SYS-01). Reassess after each bolus. No starches or gelatin. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "In pregnancy, fluid is titrated in aliquots — the 30 mL/kg figure is a ceiling to reassess against, not a mandate.",
+              "cardId": "FD-SYS-03",
+              "wrongChoiceConsequence": "Unmonitored large-volume crystalloid can cause pulmonary edema, especially with preeclampsia.",
+              "nextStepId": "sepsis_rn_5"
+            },
+            {
+              "stepId": "sepsis_rn_5",
+              "stepNumber": 5,
+              "timeSec": 1800,
+              "timeLabel": "30:00",
+              "timerLimitSec": 45,
+              "vignette": "Cultures are drawn. The working source is pyelonephritis. She has no drug allergies. Antibiotics are ordered.",
+              "prompt": "What is the antibiotic priority?",
+              "options": [
+                "Give the ordered broad-spectrum IV antibiotic within 1 hour of time zero (for pyelonephritis, e.g., ceftriaxone or cefepime per order), after verifying allergies.",
+                "Give oral nitrofurantoin and observe.",
+                "Hold antibiotics until the urine culture returns.",
+                "Give antibiotics only after transfer to the floor."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "antibiotic",
+                  "antibiotics",
+                  "abx",
+                  "ceftriaxone",
+                  "cefepime",
+                  "broad spectrum",
+                  "broad-spectrum"
+                ],
+                [
+                  "within 1 hour",
+                  "within one hour",
+                  "1 hour",
+                  "one hour",
+                  "now"
+                ],
+                [
+                  "allerg",
+                  "iv"
+                ]
+              ],
+              "rationale": "FD-SYS-03: broad-spectrum antibiotics by source within 1 h. Pyelonephritis (CMQCC): ceftriaxone 2 g IV q24h or cefepime 2 g IV q12h. SYS-01: early antibiotics reduce mortality (Level A). CSM practice: pyelonephritis is admitted. Verify allergies and the CSM pharmacy build. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "Every hour of antibiotic delay in septic shock increases mortality — the clock starts at recognition.",
+              "cardId": "ANT-UTI",
+              "wrongChoiceConsequence": "Oral therapy or waiting for cultures leaves bacteremia untreated.",
+              "nextStepId": "sepsis_rn_6"
+            },
+            {
+              "stepId": "sepsis_rn_6",
+              "stepNumber": 6,
+              "timeSec": 3600,
+              "timeLabel": "60:00",
+              "timerLimitSec": 45,
+              "vignette": "After fluid aliquots, MAP is 61. Lactate was 3.6 mmol/L. Urine output is low. Continuous EFM is in place.",
+              "prompt": "What reassessment and escalation are required?",
+              "options": [
+                "Continue observation; MAP 61 is acceptable in pregnancy.",
+                "Repeat lactate (initial >2 mmol/L), track urine output (goal ≥0.5 mL/kg/h), continue maternal reassessment and EFM, and escalate for vasopressor support (norepinephrine first-line) because MAP remains <65 after fluids.",
+                "Stop fetal monitoring to reduce alarms.",
+                "Give another uncontrolled 3 L crystalloid bolus before notifying anyone."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "repeat lactate",
+                  "lactate",
+                  "recheck lactate"
+                ],
+                [
+                  "urine",
+                  "uop",
+                  "0.5",
+                  "foley"
+                ],
+                [
+                  "norepinephrine",
+                  "vasopressor",
+                  "pressor",
+                  "escalate",
+                  "map"
+                ]
+              ],
+              "rationale": "FD-SYS-03: repeat lactate if >2 mmol/L; urine <0.5 mL/kg/h ×2 h is organ injury. Septic shock: MAP <65 sustained after fluids, or vasopressor needed to keep MAP 65 with lactate >2. Norepinephrine is first line (SMFM); initial target MAP 65, individualized to perfusion. Fetal monitoring after maternal stabilization if viable.",
+              "teachingPearl": "Fluid-refractory MAP <65 is shock — escalate to norepinephrine rather than endless crystalloid.",
+              "cardId": "FD-SYS-03",
+              "wrongChoiceConsequence": "Failing to repeat lactate or escalate pressors misses persistent hypoperfusion.",
+              "nextStepId": null
+            }
+          ]
+        },
+        "physician": {
+          "role": "physician",
+          "roleLabel": "OB Physician (MD/DO) Track",
+          "steps": [
+            {
+              "stepId": "sepsis_md_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 45,
+              "vignette": "You arrive at the bedside of a postpartum day 2 patient with fever 39.4 °C, HR 128, RR 30, BP 84/46 (MAP 59), and new confusion. Lochia is foul.",
+              "prompt": "How do you stratify sepsis vs septic shock?",
+              "options": [
+                "Uncomplicated endometritis; oral antibiotics.",
+                "Suspected infection with a positive CMQCC screen and MAP <65 plus altered mentation: treat as sepsis with shock physiology now; qSOFA is insensitive in pregnancy and should not be used to rule sepsis out.",
+                "qSOFA 0, so sepsis is excluded.",
+                "Wait for blood culture results before classifying severity."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "sepsis",
+                  "septic shock",
+                  "shock"
+                ],
+                [
+                  "map",
+                  "65",
+                  "lactate",
+                  "organ",
+                  "end organ",
+                  "mentation"
+                ],
+                [
+                  "qsofa",
+                  "screen",
+                  "cmqcc"
+                ]
+              ],
+              "rationale": "FD-SYS-03: no single screening tool alone; qSOFA missed half of maternal sepsis (sensitivity 50%). MAP <65 with suspected infection: sepsis protocol now. Septic shock: MAP <65 sustained 15 min after fluids, or vasopressor needed to keep MAP 65 with lactate >2 mmol/L. Altered mentation is organ injury.",
+              "teachingPearl": "Do not let a low qSOFA reassure you in pregnancy.",
+              "cardId": "FD-SYS-03",
+              "wrongChoiceConsequence": "Under-calling shock delays fluids, antibiotics, and ICU involvement.",
+              "nextStepId": "sepsis_md_2"
+            },
+            {
+              "stepId": "sepsis_md_2",
+              "stepNumber": 2,
+              "timeSec": 300,
+              "timeLabel": "5:00",
+              "timerLimitSec": 45,
+              "vignette": "Time zero is documented. You are writing orders.",
+              "prompt": "Which order set is the 1-hour bundle?",
+              "options": [
+                "Lactate, blood cultures ×2 before antibiotics if no delay, source cultures, CBC with bands, coagulation studies, CMP, broad-spectrum IV antibiotics, and balanced crystalloid for hypotension/hypoperfusion with reassessment for pulmonary edema; Foley with urometer.",
+                "CBC only and oral antibiotics.",
+                "CT first, antibiotics after imaging.",
+                "Fluid restriction and observation."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "lactate"
+                ],
+                [
+                  "culture",
+                  "cultures"
+                ],
+                [
+                  "antibiotic",
+                  "antibiotics",
+                  "crystalloid",
+                  "fluid",
+                  "bundle"
+                ]
+              ],
+              "rationale": "FD-SYS-03: within 1 h — lactate; blood cultures ×2 before antibiotics if no delay; broad-spectrum antibiotics by source; 1 to 2 L balanced crystalloid if hypotension or hypoperfusion; Step 2 labs; Foley with urometer. Measured aliquots, especially with preeclampsia risk (SYS-01).",
+              "teachingPearl": "Write the bundle as one order set so no element waits on another.",
+              "cardId": "SYS-01",
+              "wrongChoiceConsequence": "Partial bundles leave hypoperfusion or untreated infection in place.",
+              "nextStepId": "sepsis_md_3"
+            },
+            {
+              "stepId": "sepsis_md_3",
+              "stepNumber": 3,
+              "timeSec": 900,
+              "timeLabel": "15:00",
+              "timerLimitSec": 45,
+              "vignette": "Source appears to be postpartum endometritis. No allergies.",
+              "prompt": "Which empiric regimen fits this source?",
+              "options": [
+                "Ampicillin alone.",
+                "Endometritis regimen: clindamycin 900 mg IV q8h (or metronidazole 500 mg IV q8h) + gentamicin 5 mg/kg IV q24h + ampicillin 2 g IV q6h, or ampicillin-sulbactam + gentamicin; give within 1 hour.",
+                "Nitrofurantoin orally.",
+                "Vancomycin monotherapy."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "clindamycin",
+                  "gentamicin",
+                  "ampicillin",
+                  "ampicillin-sulbactam",
+                  "unasyn",
+                  "metronidazole"
+                ],
+                [
+                  "endometritis",
+                  "source"
+                ],
+                [
+                  "1 hour",
+                  "one hour",
+                  "within"
+                ]
+              ],
+              "rationale": "FD-SYS-03 strip A: endometritis (CMQCC) — clindamycin 900 mg IV q8h (or metronidazole 500 mg IV q8h) + gentamicin 5 mg/kg IV q24h + ampicillin 2 g IV q6h; or ampicillin-sulbactam 3 g IV q6h + gentamicin. IAI: ampicillin + gentamicin, add anaerobic coverage for cesarean (LND-04). Pyelonephritis: ceftriaxone or cefepime; admitted at CSM. Unknown or necrotizing source: broaden (e.g., piperacillin-tazobactam + vancomycin ± clindamycin). Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "Match the drug to the source, and match the clock to one hour.",
+              "cardId": "LND-04",
+              "wrongChoiceConsequence": "Too-narrow therapy or delayed dosing allows progression to shock.",
+              "nextStepId": "sepsis_md_4"
+            },
+            {
+              "stepId": "sepsis_md_4",
+              "stepNumber": 4,
+              "timeSec": 1800,
+              "timeLabel": "30:00",
+              "timerLimitSec": 45,
+              "vignette": "After balanced crystalloid aliquots, MAP is 58 and lactate is 4.1 mmol/L. Lungs have crackles.",
+              "prompt": "What is the next hemodynamic step?",
+              "options": [
+                "Give another 30 mL/kg crystalloid regardless of lung findings.",
+                "Start norepinephrine as first-line vasopressor to target MAP ≥65 mmHg (individualize to perfusion), stop further fluid loading if not fluid responsive or lungs are wet, and involve ICU/critical care, anesthesia, and MFM as needed.",
+                "Start a phenylephrine infusion as the preferred obstetric vasopressor for septic shock.",
+                "Observe for 2 hours before escalating."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "norepinephrine",
+                  "levophed",
+                  "vasopressor",
+                  "pressor"
+                ],
+                [
+                  "65",
+                  "map"
+                ],
+                [
+                  "icu",
+                  "critical care",
+                  "anesthesia",
+                  "mfm"
+                ]
+              ],
+              "rationale": "FD-SYS-03: septic shock — norepinephrine first line (SMFM); initial target MAP 65, individualized to mentation, urine, lactate, and fetal status. Vasopressin second line; dobutamine for myocardial dysfunction. Not fluid responsive or lungs wet: vasopressor. Adult ICU accepts the pregnant/postpartum patient.",
+              "teachingPearl": "Wet lungs plus low MAP means pressors, not more crystalloid.",
+              "cardId": "SYS-01",
+              "wrongChoiceConsequence": "More fluid into pulmonary edema worsens hypoxia without restoring MAP.",
+              "nextStepId": "sepsis_md_5"
+            },
+            {
+              "stepId": "sepsis_md_5",
+              "stepNumber": 5,
+              "timeSec": 2700,
+              "timeLabel": "45:00",
+              "timerLimitSec": 45,
+              "vignette": "She is postpartum day 2 with suspected endometritis and retained products on ultrasound. A colleague suggests that sepsis always requires immediate cesarean in antepartum patients.",
+              "prompt": "How should source control and delivery timing be decided?",
+              "options": [
+                "Sepsis is always an immediate indication for cesarean.",
+                "Sepsis alone is not an automatic indication for immediate delivery — stabilize the mother first; pursue prompt source control, and for an intrauterine source (IAI, infected retained tissue, septic abortion) deliver or evacuate promptly. Here, evacuate retained products; cesarean is for obstetric indications.",
+                "Never intervene on the uterus during sepsis.",
+                "Delay source control until antibiotics have been given for 48 hours."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "stabilize",
+                  "mother first",
+                  "maternal stabilization",
+                  "not automatic",
+                  "not an indication"
+                ],
+                [
+                  "source control",
+                  "evacuate",
+                  "evacuation",
+                  "d&c",
+                  "delivery",
+                  "deliver"
+                ],
+                [
+                  "intrauterine",
+                  "retained",
+                  "iai",
+                  "septic abortion"
+                ]
+              ],
+              "rationale": "FD-SYS-03 strip D: sepsis alone is not an immediate indication for delivery, except IAI (SMFM). Stabilize her first; maternal resuscitation usually improves the FHR. Strip C: uterine source (IAI, infected retained tissue, septic abortion) — prompt delivery or evacuation regardless of GA. IAI alone is not a cesarean indication (LND-04). Cesarean usually reserved for obstetric indications after stabilization.",
+              "teachingPearl": "Resuscitate the mother first; remove an intrauterine source promptly, but do not default to cesarean.",
+              "cardId": "FD-SYS-03",
+              "wrongChoiceConsequence": "Either rushing to cesarean for sepsis alone or leaving an infected intrauterine source untreated worsens outcomes.",
+              "nextStepId": "sepsis_md_6"
+            },
+            {
+              "stepId": "sepsis_md_6",
+              "stepNumber": 6,
+              "timeSec": 5400,
+              "timeLabel": "90:00",
+              "timerLimitSec": 60,
+              "vignette": "After source control and resuscitation, MAP is 70 on a low-dose norepinephrine wean. Repeat lactate is falling. Cultures are pending.",
+              "prompt": "What completes early ongoing management?",
+              "options": [
+                "Stop all monitoring once MAP is normal.",
+                "Trend lactate clearance, narrow antimicrobials when cultures and source allow, start VTE prophylaxis when safe, and debrief the team.",
+                "Continue the broadest regimen indefinitely without cultures.",
+                "Discharge once afebrile for 1 hour."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "lactate",
+                  "clearance",
+                  "repeat lactate"
+                ],
+                [
+                  "narrow",
+                  "de-escalate",
+                  "culture",
+                  "cultures"
+                ],
+                [
+                  "vte",
+                  "prophylaxis",
+                  "debrief"
+                ]
+              ],
+              "rationale": "FD-SYS-03: repeat lactate; source control; VTE prophylaxis is part of septic shock supportive care. Narrow therapy when the organism and source are known. Debrief and escalate concerns through charge RN pathways.",
+              "teachingPearl": "Falling lactate, narrower antibiotics, and VTE prophylaxis mark recovery — confirm each explicitly.",
+              "cardId": "FD-SYS-02",
+              "wrongChoiceConsequence": "Skipping lactate trends or VTE prophylaxis misses deterioration and a preventable clot.",
+              "nextStepId": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenarioId": "amniotic_fluid_embolism",
+      "title": "Amniotic Fluid Embolism (AFE)",
+      "summary": "Sudden collapse with coagulopathy: maternal ACLS with LUD, early MTP, RV support without fluid overload, bedside resuscitative hysterotomy at 4 minutes, and A-OK framed only as a non-routine adjunct.",
+      "liveCardIds": [
+        "SYS-05",
+        "FD-SYS-05",
+        "SYS-04",
+        "FD-SYS-04",
+        "PP-01"
+      ],
+      "tracks": {
+        "nurse": {
+          "role": "nurse",
+          "roleLabel": "L&D RN Track",
+          "steps": [
+            {
+              "stepId": "afe_rn_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 30,
+              "vignette": "During the second stage, a laboring patient suddenly says she cannot breathe, becomes cyanotic, and loses consciousness. BP is unobtainable, SpO2 68%, and she has no pulse. Minutes later there is oozing from IV sites.",
+              "prompt": "What is the immediate recognition?",
+              "options": [
+                "Vasovagal episode; elevate legs and observe.",
+                "Sudden catastrophic collapse in labor — abrupt hypoxia, cardiovascular collapse/arrest, with evolving coagulopathy — treat as amniotic fluid embolism and call for help.",
+                "Anxiety attack; offer reassurance.",
+                "Wait for a confirmatory AFE lab before acting."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "afe",
+                  "amniotic fluid embolism",
+                  "embolism"
+                ],
+                [
+                  "hypoxia",
+                  "collapse",
+                  "arrest",
+                  "hypotension",
+                  "dic",
+                  "coagulopathy"
+                ],
+                [
+                  "call",
+                  "help",
+                  "code"
+                ]
+              ],
+              "rationale": "SYS-05: sudden cardiorespiratory collapse, or hypotension with hypoxia, in labor, at cesarean, or within 30 min of placental delivery; coagulopathy often follows. AFE is a clinical diagnosis of exclusion. Treat on suspicion; do not wait for a test.",
+              "teachingPearl": "Collapse plus coagulopathy out of proportion to blood loss is the AFE signature.",
+              "cardId": "SYS-05",
+              "wrongChoiceConsequence": "Waiting for confirmation delays CPR, hysterotomy, and transfusion.",
+              "nextStepId": "afe_rn_2"
+            },
+            {
+              "stepId": "afe_rn_2",
+              "stepNumber": 2,
+              "timeSec": 30,
+              "timeLabel": "0:30",
+              "timerLimitSec": 30,
+              "vignette": "She remains pulseless. Gestational age is 38 weeks.",
+              "prompt": "What do you do in the first minute?",
+              "options": [
+                "Call Code Blue and activate OB, anesthesia, MTP/blood bank, and the neonatal team STAT; start high-quality CPR at 100–120/min (metronome 110) with continuous manual left uterine displacement.",
+                "Move her to the OR before starting CPR.",
+                "Start CPR without uterine displacement and tilt the bed 30 degrees.",
+                "Check fetal heart tones first and base maternal resuscitation on the fetal tracing."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "code",
+                  "code blue",
+                  "call"
+                ],
+                [
+                  "cpr",
+                  "compressions",
+                  "110",
+                  "100"
+                ],
+                [
+                  "left uterine displacement",
+                  "lud",
+                  "uterine displacement"
+                ]
+              ],
+              "rationale": "SYS-04: start high-quality CPR now; call the code and the OB, anesthesia, and neonatal teams. Push hard and fast (100–120/min). Continuous manual left uterine displacement from the first compression when the fundus is at or above the umbilicus. Do not tilt the board if that weakens compressions. Detach fetal monitors once CPR starts. Suspected AFE: activate MTP now.",
+              "teachingPearl": "Maternal CPR plus LUD starts immediately — the fetus is helped by resuscitating the mother.",
+              "cardId": "SYS-04",
+              "wrongChoiceConsequence": "Delaying CPR to move the patient or assess the fetus loses the window for maternal ROSC.",
+              "nextStepId": "afe_rn_3"
+            },
+            {
+              "stepId": "afe_rn_3",
+              "stepNumber": 3,
+              "timeSec": 90,
+              "timeLabel": "1:30",
+              "timerLimitSec": 30,
+              "vignette": "CPR is underway. Anesthesia is managing the airway.",
+              "prompt": "Which access, oxygen, and transfusion actions are correct?",
+              "options": [
+                "Place one IV in the foot and give 3 L crystalloid.",
+                "Support airway and 100% oxygen, place IV/IO access above the diaphragm, and activate the Massive Transfusion Protocol with 1:1:1 PRBC:FFP:platelets, adding cryoprecipitate for fibrinogen <200 mg/dL.",
+                "Wait for lab confirmation of DIC before calling blood bank.",
+                "Give platelets only."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "100%",
+                  "oxygen",
+                  "airway",
+                  "o2"
+                ],
+                [
+                  "above the diaphragm",
+                  "upper extremity",
+                  "iv",
+                  "io",
+                  "large bore"
+                ],
+                [
+                  "mtp",
+                  "massive transfusion",
+                  "1:1:1",
+                  "cryoprecipitate",
+                  "cryo"
+                ]
+              ],
+              "rationale": "SYS-04: airway early; 100% oxygen; IV or IO above the diaphragm; suspected AFE → activate MTP now. SYS-05: MTP early; ACOG PB 183 uses 1:1:1; early cryo/fibrinogen. Avoid fluid overload — volume as blood products, not crystalloid. Avoid hypoxia, which raises pulmonary vascular resistance.",
+              "teachingPearl": "Upper-body access and early MTP — crystalloid floods do not fix AFE.",
+              "cardId": "FD-SYS-05",
+              "wrongChoiceConsequence": "Lower-extremity access and crystalloid overload worsen venous return and dilutional coagulopathy.",
+              "nextStepId": "afe_rn_4"
+            },
+            {
+              "stepId": "afe_rn_4",
+              "stepNumber": 4,
+              "timeSec": 150,
+              "timeLabel": "2:30",
+              "timerLimitSec": 30,
+              "vignette": "A provider mentions the A-OK adjunct while CPR continues.",
+              "prompt": "How should A-OK be handled?",
+              "options": [
+                "Give atropine, ondansetron, and ketorolac before CPR and delay compressions until they are given.",
+                "Prepare atropine, ondansetron 8 mg IV, and ketorolac 30 mg IV only if ordered; A-OK is a case-report adjunct, not routine, and never delays CPR, MTP, or hysterotomy. Ketorolac is avoided or used with caution in coagulopathy, thrombocytopenia, active hemorrhage, or renal impairment; atropine only with bradycardia. Epinephrine and supportive care remain primary.",
+                "Give ketorolac 30 mg IV routinely to every AFE arrest.",
+                "Substitute A-OK for epinephrine."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "a-ok",
+                  "aok",
+                  "atropine",
+                  "ondansetron",
+                  "ketorolac"
+                ],
+                [
+                  "ordered",
+                  "adjunct",
+                  "not routine",
+                  "case report"
+                ],
+                [
+                  "do not delay",
+                  "never delay",
+                  "cpr",
+                  "avoid ketorolac",
+                  "coagulopathy"
+                ]
+              ],
+              "rationale": "SYS-05: A-OK — atropine 1 mg IV, ondansetron 8 mg IV, ketorolac 30 mg IV. Ketorolac: avoid or use caution with coagulopathy, thrombocytopenia, active hemorrhage, or renal impairment. Atropine: only with bradycardia. Not considered routine by SMFM. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "A-OK never outranks compressions, oxygen, MTP, or the 4-minute hysterotomy.",
+              "cardId": "SYS-05",
+              "wrongChoiceConsequence": "Prioritizing an unproven adjunct delays proven resuscitation and can worsen bleeding if ketorolac is given during DIC.",
+              "nextStepId": "afe_rn_5"
+            },
+            {
+              "stepId": "afe_rn_5",
+              "stepNumber": 5,
+              "timeSec": 210,
+              "timeLabel": "3:30",
+              "timerLimitSec": 30,
+              "vignette": "The timekeeper calls 3 minutes of arrest. No ROSC. Fundus is above the umbilicus.",
+              "prompt": "How do you prepare for resuscitative hysterotomy?",
+              "options": [
+                "Prepare to move her to the OR at 4 minutes.",
+                "At the bedside, have scalpel, retractors, and clamps ready so the physician can incise at 4 minutes if no ROSC, with delivery goal by 5 minutes; continue CPR and LUD; do not move to the OR.",
+                "Wait until 10 minutes of arrest before preparing instruments.",
+                "Stop CPR while the abdomen is prepped."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "bedside",
+                  "do not move",
+                  "not or",
+                  "in the room"
+                ],
+                [
+                  "scalpel",
+                  "retractor",
+                  "clamp",
+                  "hysterotomy",
+                  "perimortem",
+                  "cesarean"
+                ],
+                [
+                  "4",
+                  "four",
+                  "5",
+                  "five"
+                ]
+              ],
+              "rationale": "SYS-04: prepare at minute 0 — OB surgeon, scalpel, neonatal team. No ROSC at 4 minutes: incise. Goal delivery by 5 minutes. Bedside; do not wait for an OR. Move to the OR only if that takes less than 2 minutes. Compressions and uterine displacement continue until the uterus is empty.",
+              "teachingPearl": "The hysterotomy tray is opened at minute 0, not minute 4.",
+              "cardId": "FD-SYS-04",
+              "wrongChoiceConsequence": "Moving to the OR or pausing CPR sacrifices the maternal resuscitation benefit of emptying the uterus.",
+              "nextStepId": "afe_rn_6"
+            },
+            {
+              "stepId": "afe_rn_6",
+              "stepNumber": 6,
+              "timeSec": 600,
+              "timeLabel": "10:00",
+              "timerLimitSec": 45,
+              "vignette": "ROSC is achieved after delivery. She is bleeding, and labs show fibrinogen 110 mg/dL.",
+              "prompt": "What post-ROSC monitoring and treatment support is needed?",
+              "options": [
+                "Routine postpartum care on L&D.",
+                "Continue hemorrhage and coagulopathy management: TXA 1 g IV if ordered/early, repeat fibrinogen and CBC/coags, TEG/ROTEM if available, replace fibrinogen, watch uterine tone, and prepare ICU transfer.",
+                "Give ketorolac for pain and discharge planning.",
+                "Stop blood products once BP normalizes, regardless of fibrinogen."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "txa",
+                  "tranexamic"
+                ],
+                [
+                  "fibrinogen",
+                  "teg",
+                  "rotem",
+                  "coag"
+                ],
+                [
+                  "icu",
+                  "transfer"
+                ]
+              ],
+              "rationale": "SYS-05: TXA 1 g IV over 10 min early, as soon as coagulopathy is noted or products start; repeat once if bleeding continues after 30 min. Fibrinogen target >150–200 mg/dL. Labs repeated with each round of products; TEG/ROTEM if available. After the event: ICU. Uterotonics per PP-01. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "ROSC is not the end of AFE — DIC often declares itself afterward.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Stopping resuscitation support at ROSC misses ongoing DIC and hemorrhage.",
+              "nextStepId": null
+            }
+          ]
+        },
+        "physician": {
+          "role": "physician",
+          "roleLabel": "OB Physician (MD/DO) Track",
+          "steps": [
+            {
+              "stepId": "afe_md_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 30,
+              "vignette": "You are called STAT: a patient at cesarean suddenly desaturates, becomes hypotensive, then arrests. There is diffuse oozing.",
+              "prompt": "What is your immediate diagnostic and activation step?",
+              "options": [
+                "Order a CT pulmonary angiogram before treating.",
+                "Make the clinical diagnosis of suspected AFE (cardiopulmonary collapse with coagulopathy; diagnosis of exclusion), start resuscitation immediately, and activate Code Blue, MTP, OB, anesthesia, ICU, and neonatal teams. Do not delay for labs or imaging.",
+                "Treat as isolated atony only.",
+                "Wait for tryptase results."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "afe",
+                  "amniotic fluid embolism",
+                  "diagnosis of exclusion"
+                ],
+                [
+                  "code",
+                  "mtp",
+                  "activate",
+                  "anesthesia",
+                  "icu"
+                ],
+                [
+                  "do not delay",
+                  "no delay",
+                  "immediately",
+                  "without waiting"
+                ]
+              ],
+              "rationale": "SYS-05: AFE is a clinical diagnosis of exclusion; no laboratory test confirms or excludes it. Treat on suspicion. Call the code: OB, anesthesia, critical care, neonatal teams. Differential includes PE, anaphylaxis, sepsis, high spinal/LAST, eclampsia, hemorrhage, rupture. Atony with secondary coagulopathy is not AFE.",
+              "teachingPearl": "If collapse and coagulopathy arrive together around birth, treat as AFE now.",
+              "cardId": "SYS-05",
+              "wrongChoiceConsequence": "Diagnostic delay postpones CPR quality, MTP, and hysterotomy.",
+              "nextStepId": "afe_md_2"
+            },
+            {
+              "stepId": "afe_md_2",
+              "stepNumber": 2,
+              "timeSec": 60,
+              "timeLabel": "1:00",
+              "timerLimitSec": 30,
+              "vignette": "She is pulseless at 38 weeks. CPR has started.",
+              "prompt": "What maternal ACLS priorities apply?",
+              "options": [
+                "Standard ACLS with continuous LUD, early airway and 100% oxygen, access above the diaphragm, and epinephrine per ACLS; support the failing right ventricle and avoid fluid overload, using echo-guided norepinephrine, epinephrine, dobutamine or milrinone, and inhaled pulmonary vasodilators if available.",
+                "Large-volume crystalloid to fill the RV.",
+                "Left lateral tilt instead of manual displacement, and delay airway.",
+                "Focus on fetal extraction before maternal compressions."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "lud",
+                  "left uterine displacement",
+                  "uterine displacement"
+                ],
+                [
+                  "100%",
+                  "oxygen",
+                  "airway",
+                  "epinephrine",
+                  "acls"
+                ],
+                [
+                  "rv",
+                  "right ventric",
+                  "avoid fluid",
+                  "norepinephrine",
+                  "inotrope",
+                  "dobutamine"
+                ]
+              ],
+              "rationale": "SYS-04: same ACLS ratios, drugs, and defibrillation as any adult; epinephrine 1 mg IV/IO q3–5 min; continuous manual LUD; early airway; 100% oxygen; IV/IO above the diaphragm. SYS-05: avoid fluid overload; RV support with norepinephrine, dobutamine or milrinone, and inhaled nitric oxide or epoprostenol if available. Avoid hypoxia, acidosis, and hypercapnia, which raise pulmonary vascular resistance. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "The right ventricle is the target: pressor, inotrope, and pulmonary vasodilator — not a fluid flood.",
+              "cardId": "SYS-04",
+              "wrongChoiceConsequence": "Fluid overload dilates the failing RV and worsens hypoxia.",
+              "nextStepId": "afe_md_3"
+            },
+            {
+              "stepId": "afe_md_3",
+              "stepNumber": 3,
+              "timeSec": 240,
+              "timeLabel": "4:00",
+              "timerLimitSec": 30,
+              "vignette": "Four minutes of arrest have passed without ROSC. The uterus is at the umbilicus.",
+              "prompt": "What is the 4-minute action?",
+              "options": [
+                "Continue CPR for another 10 minutes before any incision.",
+                "Begin resuscitative hysterotomy (perimortem cesarean) at the bedside at 4 minutes, aiming to deliver by 5 minutes, to relieve aortocaval compression and improve maternal ROSC; continue CPR and LUD until the uterus is empty.",
+                "Transfer to the OR for cesarean.",
+                "Perform hysterotomy only if the fetus is known to be viable and the family consents in writing first."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "hysterotomy",
+                  "perimortem",
+                  "resuscitative",
+                  "cesarean"
+                ],
+                [
+                  "4",
+                  "four",
+                  "5",
+                  "five"
+                ],
+                [
+                  "bedside",
+                  "maternal",
+                  "aortocaval",
+                  "rosc"
+                ]
+              ],
+              "rationale": "SYS-04 / SYS-05: resuscitative hysterotomy at ≥20 weeks for maternal resuscitation. No ROSC at 4 min: incise; deliver by 5 min. Bedside; do not wait for an OR. Neonatal viability guides neonatal team preparation, not the decision to deliver. The 4–5 minute point is not a death clock — still proceed if late.",
+              "teachingPearl": "Perimortem cesarean is a maternal resuscitation procedure.",
+              "cardId": "FD-SYS-04",
+              "wrongChoiceConsequence": "Delaying hysterotomy or moving to the OR reduces the chance of maternal ROSC.",
+              "nextStepId": "afe_md_4"
+            },
+            {
+              "stepId": "afe_md_4",
+              "stepNumber": 4,
+              "timeSec": 360,
+              "timeLabel": "6:00",
+              "timerLimitSec": 45,
+              "vignette": "After delivery there is heavy bleeding and oozing. Fibrinogen is 90 mg/dL. Ionized calcium is low.",
+              "prompt": "How do you manage DIC and hemorrhage?",
+              "options": [
+                "Crystalloid only until labs normalize.",
+                "Run 1:1:1 MTP, give cryoprecipitate or fibrinogen concentrate targeting fibrinogen ≥200 mg/dL (SYS-05 accepts >150–200), give TXA 1 g IV, replace calcium, and treat atony with uterotonics while watching for uterotonic-related hypotension.",
+                "Give ketorolac to reduce bleeding.",
+                "Wait for the full DIC panel before transfusing."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "mtp",
+                  "1:1:1",
+                  "massive transfusion"
+                ],
+                [
+                  "fibrinogen",
+                  "cryo",
+                  "cryoprecipitate",
+                  "200"
+                ],
+                [
+                  "txa",
+                  "tranexamic",
+                  "calcium"
+                ]
+              ],
+              "rationale": "SYS-05: activate MTP early; 1:1:1 per ACOG PB 183; early cryo/fibrinogen; fibrinogen target >150–200 mg/dL; TXA 1 g IV over 10 min early; calcium with transfusion; uterotonics per PP-01. Do not drown in crystalloid. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "In obstetric DIC, fibrinogen <200 mg/dL is already critically low.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Delayed fibrinogen replacement and TXA allow coagulopathy to accelerate.",
+              "nextStepId": "afe_md_5"
+            },
+            {
+              "stepId": "afe_md_5",
+              "stepNumber": 5,
+              "timeSec": 480,
+              "timeLabel": "8:00",
+              "timerLimitSec": 45,
+              "vignette": "During ongoing coagulopathy, someone asks whether to give A-OK.",
+              "prompt": "What is the evidence-based framing of A-OK?",
+              "options": [
+                "A-OK is first-line therapy and should precede ACLS.",
+                "A-OK (atropine 1 mg IV, ondansetron 8 mg IV, ketorolac 30 mg IV) is a case-report adjunct, not routine by SMFM; it never delays ACLS, MTP, or hysterotomy. Avoid ketorolac in active coagulopathy, renal injury, or before delivery when bleeding risk is high; atropine only with bradycardia.",
+                "Ketorolac is preferred because it improves platelet function.",
+                "A-OK replaces MTP."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "a-ok",
+                  "aok",
+                  "atropine",
+                  "ondansetron",
+                  "ketorolac"
+                ],
+                [
+                  "adjunct",
+                  "case report",
+                  "not routine",
+                  "not first line"
+                ],
+                [
+                  "avoid ketorolac",
+                  "coagulopathy",
+                  "do not delay",
+                  "never delay"
+                ]
+              ],
+              "rationale": "SYS-05: A-OK listed with the caveat that it is not considered routine by SMFM. Ketorolac: avoid or use caution with coagulopathy, thrombocytopenia, active hemorrhage, or renal impairment. Atropine: only with bradycardia. Doses to be checked against CSM pharmacy build.",
+              "teachingPearl": "Adjuncts are optional; compressions, oxygen, RV support, MTP, and timely hysterotomy are not.",
+              "cardId": "SYS-05",
+              "wrongChoiceConsequence": "Giving ketorolac during active DIC can worsen bleeding and platelet dysfunction.",
+              "nextStepId": "afe_md_6"
+            },
+            {
+              "stepId": "afe_md_6",
+              "stepNumber": 6,
+              "timeSec": 900,
+              "timeLabel": "15:00",
+              "timerLimitSec": 60,
+              "vignette": "ROSC is sustained. The uterus is atonic but responding to treatment. The family is outside.",
+              "prompt": "What are the post-ROSC priorities?",
+              "options": [
+                "Transfer to routine postpartum without ICU.",
+                "Stabilize in ICU with anesthesia, critical care, and MFM; continue uterotonics and tamponade for atony as needed, correct coagulopathy, start VTE prophylaxis once bleeding is controlled, communicate with the family, and hold a multidisciplinary debrief.",
+                "Stop uterotonics to avoid hypotension even if the uterus is boggy.",
+                "Defer family communication until discharge."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "icu",
+                  "critical care"
+                ],
+                [
+                  "uterotonic",
+                  "tamponade",
+                  "atony",
+                  "jada",
+                  "bakri"
+                ],
+                [
+                  "family",
+                  "debrief",
+                  "communication"
+                ]
+              ],
+              "rationale": "SYS-05: after the event — ICU; anesthesia, critical care, MFM, respiratory therapy, blood bank, cardiology. Debrief the team; support the family and staff. VTE prophylaxis per the SYS-02 tree once bleeding is controlled. Refractory bleeding: PP-01 steps, possible hysterectomy.",
+              "teachingPearl": "Plan ICU, bleeding control, family support, and debrief before the team disperses.",
+              "cardId": "FD-SYS-05",
+              "wrongChoiceConsequence": "Step-down too early misses recurrent hemorrhage, RV failure, and DIC.",
+              "nextStepId": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

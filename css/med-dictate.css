@@ -193,3 +193,88 @@
 .md-sitepack-prompt-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px 16px; width: 100%; max-width: 460px; box-shadow: 0 12px 32px rgba(0,0,0,.25); }
 .md-sitepack-prompt-card p { margin: 0 0 6px; }
 .md-sitepack-detail { font-size: 12.5px; color: #475569; }
+
+/* v91: Tune My Voice Calibration, Fast/Accurate Model Toggle, 1-Tap Room Fix, SBAR Handoff */
+.md-tool-btn.md-calib-btn { border-color: #7c3aed; background: #f5f3ff; color: #5b21b6; }
+.md-tool-btn.md-calib-btn:hover { background: #ede9fe; }
+.md-model-toggle {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  margin-bottom: 10px; padding: 6px 8px; border-radius: 8px; background: #f8fafc; border: 1px solid #e2e8f0;
+}
+.md-model-lbl { font-size: 11.5px; font-weight: 700; color: #475569; margin-right: 2px; }
+.md-model-btn {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid #cbd5e1;
+  background: #fff; color: #334155; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.md-model-btn.is-active { background: #0f4c81; color: #fff; border-color: #0f4c81; }
+.md-calib-card { max-width: 540px; }
+.md-calib-script {
+  background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #7c3aed;
+  border-radius: 8px; padding: 12px 14px; font-size: 15px; line-height: 1.62; color: #0f172a;
+  margin-bottom: 10px;
+}
+.md-calib-hl { background: #ede9fe; color: #4c1d95; padding: 0 3px; border-radius: 4px; font-weight: 600; }
+.md-calib-timer { font-variant-numeric: tabular-nums; font-size: 16px; font-weight: 700; color: #dc2626; align-self: center; }
+.md-calib-manual { margin: 8px 0 10px; font-size: 12.5px; color: #475569; }
+.md-calib-manual summary { cursor: pointer; font-weight: 600; color: #0f4c81; padding: 4px 0; }
+.md-calib-manual textarea {
+  width: 100%; box-sizing: border-box; margin-top: 6px; padding: 8px;
+  border: 1px solid #cbd5e1; border-radius: 7px; font-size: 13.5px; font-family: inherit;
+}
+.md-calib-manual-row { display: flex; justify-content: flex-end; margin-top: 6px; }
+.md-calib-results { margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+.md-calib-score {
+  display: inline-block; padding: 5px 11px; border-radius: 999px; font-size: 13px; margin-bottom: 10px;
+}
+.md-calib-score.good { background: #dcfce7; color: #166534; }
+.md-calib-score.mid { background: #fef9c3; color: #854d0e; }
+.md-calib-score.low { background: #fee2e2; color: #991b1b; }
+.md-calib-chips { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.md-calib-chip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  padding: 6px 8px; border-radius: 8px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 12.5px;
+}
+.md-calib-chip.is-on { border-color: #7c3aed; background: #faf5ff; }
+.md-calib-heard { font-size: 11px; font-weight: 700; text-transform: uppercase; color: #64748b; }
+.md-calib-edit-spoken, .md-calib-edit-rep {
+  flex: 1 1 110px; min-width: 90px; padding: 4px 7px; border: 1px solid #cbd5e1;
+  border-radius: 5px; font-size: 12.5px; background: #fff; color: #0f172a;
+}
+.md-calib-edit-rep { font-weight: 600; }
+
+/* 1-Tap Room Fix inside Parsed Preview */
+.room-fix-wrap {
+  margin: 8px 0 10px; padding: 9px 10px; border-radius: 9px;
+  background: #eff6ff; border: 1px solid #93c5fd;
+}
+.rf-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
+.rf-title { font-size: 12.5px; font-weight: 700; color: #1e3a8a; }
+.rf-tabs { display: flex; flex-wrap: wrap; gap: 4px; }
+.rf-tab {
+  padding: 3px 9px; border-radius: 999px; border: 1px solid #93c5fd;
+  background: #fff; color: #1e40af; font-size: 11.5px; font-weight: 600; cursor: pointer;
+}
+.rf-tab.is-active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+.rf-pills { display: flex; flex-wrap: wrap; gap: 5px; max-height: 128px; overflow-y: auto; }
+.rf-pill {
+  padding: 4px 9px; border-radius: 999px; border: 1px solid #93c5fd;
+  background: #fff; color: #0f172a; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.rf-pill:hover { background: #dbeafe; border-color: #2563eb; }
+.rf-pill.is-occ { background: #fefce8; border-color: #eab308; color: #713f12; }
+.rf-occ { font-weight: 500; font-size: 11px; opacity: 0.85; }
+.rf-consult-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.rf-consult-row select, .rf-consult-row input {
+  padding: 5px 8px; border: 1px solid #93c5fd; border-radius: 6px; font-size: 12.5px; background: #fff;
+}
+.rf-consult-row input { width: 96px; }
+.rf-assign-btn { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
+
+/* SBAR Handoff Modal */
+.md-sbar-card { max-width: 560px; }
+.md-sbar-text {
+  width: 100%; box-sizing: border-box; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12.5px; line-height: 1.45; padding: 10px; border-radius: 8px;
+  border: 1px solid #cbd5e1; background: #f8fafc; color: #0f172a; margin-bottom: 10px;
+}
+.sbar-btn { border-color: #0f766e !important; color: #0f766e !important; }

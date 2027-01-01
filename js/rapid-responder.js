@@ -99,7 +99,14 @@
   }
   function gradeVoice(step, spoken, medDictate) {
     const n = normalizeVoice(spoken, medDictate);
-    const g = gradeText(step, n.text);
+    let g = gradeText(step, n.text);
+    if (!g.correct && step.options && step.options[step.correctIndex] != null) {
+      const optNorm = normalizeVoice(step.options[step.correctIndex], medDictate).text;
+      if (foldText(n.text) && foldText(n.text) === foldText(optNorm)) {
+        const groups0 = step.acceptedKeywords || [];
+        g = { correct: true, matched: groups0.length, total: groups0.length, hits: groups0.map(() => "(correct option)"), folded: foldText(n.text), exactOption: true };
+      }
+    }
     g.normalized = n.text;
     g.corrections = n.corrections;
     return g;
@@ -145,9 +152,111 @@
     return lines.join('\n');
   }
 
+  function mergeSimSpecs(baseSpec) {
+    const out = Object.assign({}, baseSpec || {});
+    const seen = new Set();
+    const scenarios = [];
+    for (let i = 0; i < arguments.length; i++) {
+      const spec = arguments[i];
+      if (!spec || !Array.isArray(spec.scenarios)) continue;
+      for (const sc of spec.scenarios) {
+        if (!sc || !sc.scenarioId || seen.has(sc.scenarioId)) continue;
+        seen.add(sc.scenarioId);
+        scenarios.push(sc);
+      }
+    }
+    out.scenarios = scenarios;
+    return out;
+  }
+
+  // ---- clinical metronome math & specs (AHA 2025 ACLS + AAP NRP 9th Ed)
+  const METRONOME_MODES = {
+    acls: {
+      id: "acls",
+      label: "ACLS Compressions",
+      shortLabel: "ACLS Compressions",
+      standard: "AHA 2025",
+      defaultBpm: 110,
+      minBpm: 100,
+      maxBpm: 120,
+      stepBpm: 5,
+      breathIntervalMs: 6000,
+      breathsPerMinAdvAirway: 10,
+      ratioCompressions: 30,
+      ratioBreaths: 2
+    },
+    nrp_3_1: {
+      id: "nrp_3_1",
+      label: "NRP 3:1 Compressions + Breaths",
+      shortLabel: "NRP 3:1 CPR",
+      standard: "AAP NRP 9th Ed",
+      defaultBpm: 120,
+      minBpm: 120,
+      maxBpm: 120,
+      stepBpm: 0,
+      eventsPerMin: 120,
+      compressionsPerMin: 90,
+      breathsPerMin: 30,
+      cycleMs: 2000,
+      cue: "1 · 2 · 3 · BREATHE"
+    },
+    nrp_ppv: {
+      id: "nrp_ppv",
+      label: "NRP PPV-Only",
+      shortLabel: "NRP PPV-Only",
+      standard: "AAP NRP 9th Ed",
+      defaultBpm: 50,
+      minBpm: 30,
+      maxBpm: 60,
+      stepBpm: 5,
+      cue: "BREATHE · two · three"
+    }
+  };
+
+  function metronomeConfig(mode, bpm, airway) {
+    const spec = METRONOME_MODES[mode] || METRONOME_MODES.acls;
+    const raw = (bpm === undefined || bpm === null || bpm === "") ? spec.defaultBpm : Number(bpm);
+    const num = Number.isFinite(raw) ? raw : spec.defaultBpm;
+    const clampedBpm = Math.min(spec.maxBpm, Math.max(spec.minBpm, Math.round(num)));
+    const intervalMs = Math.round((60000 / clampedBpm) * 10) / 10;
+    const out = {
+      mode: spec.id,
+      label: spec.label,
+      standard: spec.standard,
+      bpm: clampedBpm,
+      minBpm: spec.minBpm,
+      maxBpm: spec.maxBpm,
+      intervalMs: intervalMs
+    };
+    if (spec.id === "acls") {
+      out.airway = airway === "adv" ? "adv" : "30_2";
+      out.breathIntervalMs = spec.breathIntervalMs;
+      out.breathsPerMin = out.airway === "adv" ? spec.breathsPerMinAdvAirway : null;
+      out.ratio = out.airway === "30_2" ? "30:2" : "Continuous + Breath q6s";
+    } else if (spec.id === "nrp_3_1") {
+      out.eventsPerMin = spec.eventsPerMin;
+      out.compressionsPerMin = spec.compressionsPerMin;
+      out.breathsPerMin = spec.breathsPerMin;
+      out.cycleMs = spec.cycleMs;
+      out.cue = spec.cue;
+    } else if (spec.id === "nrp_ppv") {
+      out.breathsPerMin = clampedBpm;
+      out.subBeatMs = Math.round((intervalMs / 3) * 10) / 10;
+      out.cue = spec.cue;
+    }
+    return out;
+  }
+
+  function defaultMetronomeModeForTrack(trackId) {
+    if (trackId === "nrp") return "nrp_3_1";
+    if (trackId === "acls" || trackId === "adult_acls") return "acls";
+    return null;
+  }
+
   const Engine = {
     fmtMMSS, fmtClock, nrpMinuteOfLife, spo2TargetForMinute, nrpWeightRow, pphRatio, pmcdState, cycleRemaining,
-    foldText, containsTerm, gradeText, gradeChoice, normalizeVoice, gradeVoice, buildDebrief, debriefText, eventLogText
+    foldText, containsTerm, gradeText, gradeChoice, normalizeVoice, gradeVoice, buildDebrief, debriefText, eventLogText,
+    mergeSimSpecs, METRONOME_MODES, metronomeConfig, defaultMetronomeModeForTrack
   };
   if (typeof module !== 'undefined' && module.exports) { module.exports = Engine; return; }
   root.RapidResponder = Engine;
@@ -453,6 +562,315 @@
     tick();
   }
 
+  // ---------- offline Web Audio API clinical metronome
+  const M = {
+    mode: "acls",
+    bpmByMode: { acls: 110, nrp_3_1: 120, nrp_ppv: 50 },
+    airway: "30_2",
+    running: false,
+    muted: false,
+    step: 0,
+    audioCtx: null,
+    timer: null,
+    breathTimer: null,
+    pulseTimer: null,
+    breathFlashTimer: null,
+    nextAt: 0,
+    nextBreathAt: 0
+  };
+
+  function currentMetroCfg() {
+    return metronomeConfig(M.mode, M.bpmByMode[M.mode], M.airway);
+  }
+
+  function unlockAudio() {
+    try {
+      const AC = root.AudioContext || root.webkitAudioContext;
+      if (!AC) return null;
+      if (!M.audioCtx) M.audioCtx = new AC();
+      if (M.audioCtx.state === "suspended" && typeof M.audioCtx.resume === "function") {
+        M.audioCtx.resume().catch(() => {});
+      }
+      return M.audioCtx;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function playMetroTone(kind) {
+    if (M.muted) return;
+    const ctx = unlockAudio();
+    if (!ctx) return;
+    try {
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      if (kind === "breath") {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(523.25, now);
+        osc.frequency.exponentialRampToValueAtTime(392, now + 0.18);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.26, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else {
+        const hi = kind === "accent" ? 1046.5 : 880;
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(hi, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.045);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(kind === "accent" ? 0.42 : 0.36, now + 0.003);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+        osc.start(now);
+        osc.stop(now + 0.06);
+      }
+    } catch (e) {}
+  }
+
+  function flashMetroVisual(kind, label, activeIdx) {
+    const lamp = $("metroLamp");
+    const cue = $("metroLiveCue");
+    if (lamp) {
+      lamp.classList.remove("pulse-comp", "pulse-breath");
+      void lamp.offsetWidth;
+      lamp.classList.add(kind === "breath" ? "pulse-breath" : "pulse-comp");
+      clearTimeout(M.pulseTimer);
+      M.pulseTimer = setTimeout(() => { if (lamp) lamp.classList.remove("pulse-comp", "pulse-breath"); }, kind === "breath" ? 260 : 140);
+    }
+    if (cue && label) cue.textContent = label;
+    const pills = document.querySelectorAll("#metronomeBar .rr-metro-step");
+    pills.forEach((el, idx) => el.classList.toggle("active", idx === activeIdx));
+  }
+
+  function flashAdvBreath() {
+    playMetroTone("breath");
+    const badge = $("metroAdvBreath");
+    if (badge) {
+      badge.classList.add("active");
+      clearTimeout(M.breathFlashTimer);
+      M.breathFlashTimer = setTimeout(() => { if (badge) badge.classList.remove("active"); }, 700);
+    }
+  }
+
+  function scheduleAdvBreath() {
+    if (!M.running || M.mode !== "acls" || M.airway !== "adv") return;
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    if (!M.nextBreathAt) M.nextBreathAt = now + 6000;
+    const delay = Math.max(20, M.nextBreathAt - now);
+    M.breathTimer = setTimeout(() => {
+      if (!M.running || M.mode !== "acls" || M.airway !== "adv") return;
+      flashAdvBreath();
+      M.nextBreathAt += 6000;
+      scheduleAdvBreath();
+    }, delay);
+  }
+
+  function runMetroTick() {
+    if (!M.running) return;
+    const cfg = currentMetroCfg();
+    const now = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    let delayMs = cfg.intervalMs;
+
+    if (cfg.mode === "acls") {
+      if (cfg.airway === "30_2") {
+        const s = M.step % 32;
+        if (s < 30) {
+          playMetroTone(s === 0 ? "accent" : "click");
+          flashMetroVisual("comp", "Compression " + (s + 1) + " / 30", -1);
+          delayMs = cfg.intervalMs;
+        } else {
+          const bn = s - 29;
+          playMetroTone("breath");
+          flashMetroVisual("breath", "PAUSE · BREATH " + bn + " of 2", -1);
+          delayMs = 1000;
+        }
+        M.step = (s + 1) % 32;
+      } else {
+        const beat = (M.step % 30) + 1;
+        playMetroTone(beat === 1 ? "accent" : "click");
+        flashMetroVisual("comp", "Continuous " + cfg.bpm + " BPM · Beat " + beat, -1);
+        M.step = (M.step + 1) % 30;
+        delayMs = cfg.intervalMs;
+      }
+    } else if (cfg.mode === "nrp_3_1") {
+      const s = M.step % 4;
+      const labels = ["1", "2", "3", "BREATHE"];
+      if (s < 3) {
+        playMetroTone(s === 0 ? "accent" : "click");
+        flashMetroVisual("comp", "1 · 2 · 3 · BREATHE (" + labels[s] + ")", s);
+      } else {
+        playMetroTone("breath");
+        flashMetroVisual("breath", "1 · 2 · 3 · BREATHE (BREATHE)", 3);
+      }
+      M.step = (s + 1) % 4;
+      delayMs = cfg.intervalMs;
+    } else if (cfg.mode === "nrp_ppv") {
+      const s = M.step % 3;
+      const labels = ["BREATHE", "two", "three"];
+      if (s === 0) {
+        playMetroTone("breath");
+        flashMetroVisual("breath", "BREATHE · two · three", 0);
+      } else {
+        flashMetroVisual("comp", labels[s] + " (" + cfg.bpm + " breaths/min)", s);
+      }
+      M.step = (s + 1) % 3;
+      delayMs = cfg.subBeatMs;
+    }
+
+    M.nextAt = (M.nextAt ? M.nextAt : now) + delayMs;
+    const wait = Math.max(10, M.nextAt - ((typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now()));
+    M.timer = setTimeout(runMetroTick, wait);
+  }
+
+  function stopMetronome() {
+    clearTimeout(M.timer); M.timer = null;
+    clearTimeout(M.breathTimer); M.breathTimer = null;
+    clearTimeout(M.pulseTimer); M.pulseTimer = null;
+    clearTimeout(M.breathFlashTimer); M.breathFlashTimer = null;
+    M.running = false;
+    M.step = 0;
+    M.nextAt = 0;
+    M.nextBreathAt = 0;
+    renderMetronome();
+  }
+
+  function startMetronome() {
+    unlockAudio();
+    clearTimeout(M.timer); clearTimeout(M.breathTimer);
+    M.running = true;
+    M.step = 0;
+    M.nextAt = (typeof performance !== "undefined" && performance.now) ? performance.now() : Date.now();
+    M.nextBreathAt = 0;
+    renderMetronome();
+    runMetroTick();
+    if (M.mode === "acls" && M.airway === "adv") scheduleAdvBreath();
+  }
+
+  function setMetronomeMode(mode) {
+    if (!METRONOME_MODES[mode]) return;
+    const wasRunning = M.running;
+    if (wasRunning) {
+      clearTimeout(M.timer); M.timer = null;
+      clearTimeout(M.breathTimer); M.breathTimer = null;
+    }
+    M.mode = mode;
+    M.step = 0;
+    M.nextAt = 0;
+    M.nextBreathAt = 0;
+    if (wasRunning) startMetronome();
+    else renderMetronome();
+  }
+
+  function renderMetronome() {
+    const bar = $("metronomeBar");
+    if (!bar) return;
+    const cfg = currentMetroCfg();
+    const modes = [
+      { id: "acls", label: "ACLS 110", sub: "AHA 2025" },
+      { id: "nrp_3_1", label: "NRP 3:1", sub: "120/min" },
+      { id: "nrp_ppv", label: "NRP PPV", sub: "30–60/min" }
+    ];
+    let detailHtml = "";
+    if (cfg.mode === "acls") {
+      detailHtml =
+        "<div class=\"rr-metro-ctrl-row\">" +
+          "<div class=\"rr-metro-bpm\" role=\"group\" aria-label=\"Compression rate\">" +
+            "<button type=\"button\" class=\"rr-metro-nudge\" data-metro-nudge=\"-5\"" + (cfg.bpm <= cfg.minBpm ? " disabled" : "") + ">−5</button>" +
+            "<span class=\"rr-metro-rate\"><b>" + cfg.bpm + "</b><small>BPM · " + cfg.intervalMs + " ms</small></span>" +
+            "<button type=\"button\" class=\"rr-metro-nudge\" data-metro-nudge=\"5\"" + (cfg.bpm >= cfg.maxBpm ? " disabled" : "") + ">+5</button>" +
+          "</div>" +
+          "<div class=\"rr-metro-airway\" role=\"group\" aria-label=\"Airway cadence\">" +
+            "<button type=\"button\" class=\"rr-metro-pill\" data-metro-airway=\"30_2\" aria-pressed=\"" + (cfg.airway === "30_2") + "\">30:2 <small>No Adv. Airway</small></button>" +
+            "<button type=\"button\" class=\"rr-metro-pill\" data-metro-airway=\"adv\" aria-pressed=\"" + (cfg.airway === "adv") + "\">Continuous + q6s <small>Adv. Airway</small></button>" +
+          "</div>" +
+        "</div>" +
+        (cfg.airway === "adv" ? "<div class=\"rr-metro-adv-strip\"><span class=\"rr-metro-breath-badge\" id=\"metroAdvBreath\">BREATH q6s (10/min)</span><small>Continuous compressions at " + cfg.bpm + " BPM + 1 breath every 6 s</small></div>" : "");
+    } else if (cfg.mode === "nrp_3_1") {
+      detailHtml =
+        "<div class=\"rr-metro-ctrl-row\">" +
+          "<div class=\"rr-metro-fixed\"><b>120 events/min</b> <small>90 compressions + 30 breaths/min · 500 ms/beat · 2.0 s/cycle</small></div>" +
+          "<div class=\"rr-metro-steps\" aria-label=\"NRP 3:1 cue\">" +
+            "<span class=\"rr-metro-step\">1</span><span class=\"rr-metro-step\">2</span><span class=\"rr-metro-step\">3</span><span class=\"rr-metro-step breath\">BREATHE</span>" +
+          "</div>" +
+        "</div>";
+    } else {
+      detailHtml =
+        "<div class=\"rr-metro-ctrl-row\">" +
+          "<div class=\"rr-metro-bpm\" role=\"group\" aria-label=\"PPV ventilation rate\">" +
+            "<button type=\"button\" class=\"rr-metro-nudge\" data-metro-nudge=\"-5\"" + (cfg.bpm <= cfg.minBpm ? " disabled" : "") + ">−5</button>" +
+            "<span class=\"rr-metro-rate\"><b>" + cfg.bpm + "</b><small>breaths/min · " + cfg.intervalMs + " ms</small></span>" +
+            "<button type=\"button\" class=\"rr-metro-nudge\" data-metro-nudge=\"5\"" + (cfg.bpm >= cfg.maxBpm ? " disabled" : "") + ">+5</button>" +
+          "</div>" +
+          "<div class=\"rr-metro-steps\" aria-label=\"NRP PPV cue\">" +
+            "<span class=\"rr-metro-step breath\">BREATHE</span><span class=\"rr-metro-step\">two</span><span class=\"rr-metro-step\">three</span>" +
+          "</div>" +
+        "</div>";
+    }
+    const idleCue = cfg.mode === "acls"
+      ? (cfg.airway === "30_2" ? "Ready · " + cfg.bpm + " BPM (30:2)" : "Ready · " + cfg.bpm + " BPM + Breath q6s")
+      : (cfg.mode === "nrp_3_1" ? "Ready · 1 · 2 · 3 · BREATHE" : "Ready · BREATHE · two · three (" + cfg.bpm + "/min)");
+
+    bar.className = "rr-metro" + (M.running ? " is-running" : "");
+    bar.innerHTML =
+      "<div class=\"rr-metro-head\">" +
+        "<div class=\"rr-metro-title-wrap\">" +
+          "<span class=\"rr-metro-lamp\" id=\"metroLamp\" aria-hidden=\"true\"></span>" +
+          "<div><div class=\"rr-metro-title\">Clinical Metronome <span class=\"rr-metro-std\">" + esc(cfg.standard) + "</span></div>" +
+          "<div class=\"rr-metro-cue\" id=\"metroLiveCue\" aria-live=\"off\">" + esc(M.running ? "Running…" : idleCue) + "</div></div>" +
+        "</div>" +
+        "<div class=\"rr-metro-actions\">" +
+          "<button type=\"button\" class=\"rr-btn " + (M.running ? "rr-btn-danger" : "rr-btn-go") + " rr-metro-start\" id=\"metroToggleBtn\" aria-pressed=\"" + M.running + "\">" + (M.running ? "Stop" : "Start") + "</button>" +
+          "<button type=\"button\" class=\"rr-btn rr-btn-light rr-metro-mute\" id=\"metroMuteBtn\" aria-pressed=\"" + M.muted + "\">" + (M.muted ? "Visual-Only" : "Sound On") + "</button>" +
+        "</div>" +
+      "</div>" +
+      "<div class=\"rr-metro-modes\" role=\"group\" aria-label=\"Metronome cadence mode\">" +
+        modes.map(m => "<button type=\"button\" class=\"rr-metro-mode\" data-metro-mode=\"" + m.id + "\" aria-pressed=\"" + (M.mode === m.id) + "\"><b>" + esc(m.label) + "</b><small>" + esc(m.sub) + "</small></button>").join("") +
+      "</div>" +
+      detailHtml;
+  }
+
+  function bindMetronome() {
+    const bar = $("metronomeBar");
+    if (!bar) return;
+    bar.addEventListener("click", ev => {
+      const b = ev.target.closest("button");
+      if (!b) return;
+      if (b.id === "metroToggleBtn") {
+        if (M.running) stopMetronome();
+        else startMetronome();
+        return;
+      }
+      if (b.id === "metroMuteBtn") {
+        M.muted = !M.muted;
+        if (!M.muted) unlockAudio();
+        renderMetronome();
+        return;
+      }
+      if (b.dataset.metroMode) {
+        setMetronomeMode(b.dataset.metroMode);
+        return;
+      }
+      if (b.dataset.metroNudge) {
+        const delta = Number(b.dataset.metroNudge);
+        const cfg = metronomeConfig(M.mode, (M.bpmByMode[M.mode] || 110) + delta, M.airway);
+        M.bpmByMode[M.mode] = cfg.bpm;
+        if (M.running) startMetronome();
+        else renderMetronome();
+        return;
+      }
+      if (b.dataset.metroAirway) {
+        M.airway = b.dataset.metroAirway === "adv" ? "adv" : "30_2";
+        if (M.running) startMetronome();
+        else renderMetronome();
+        return;
+      }
+    });
+    root.addEventListener("pagehide", stopMetronome);
+  }
+
   function selectTrack(id) {
     if (L.track !== id) {
       // Switching tracks starts that track's clock; the event log is kept until Reset / New Event.
@@ -461,6 +879,8 @@
       L.cycleStart = 0;
       saveLive();
     }
+    const defMetro = defaultMetronomeModeForTrack(id);
+    if (defMetro && M.mode !== defMetro) setMetronomeMode(defMetro);
     renderTrack();
   }
 
@@ -589,6 +1009,7 @@
       copyText(eventLogText(title, L.events), $('logStatus'));
     });
     $('resetEventBtn').addEventListener('click', () => askConfirm('Reset this event?', 'This clears the timers, counters and the timestamped event log. Copy the log for the Epic note first if you need it.', 'Reset / New Event', () => {
+      stopMetronome();
       const track = L.track; L = freshLive(); L.track = track; saveLive(); renderTrack();
     }));
     $('confirmNo').addEventListener('click', () => { $('confirmModal').hidden = true; confirmAction = null; });
@@ -804,6 +1225,7 @@
   // ---------------------------------------------------------------- shell
   function setMode(mode) {
     const live = mode !== 'drills';
+    if (!live) stopMetronome();
     $('liveView').hidden = !live; $('drillView').hidden = live;
     $('modeLive').setAttribute('aria-selected', String(live));
     $('modeDrills').setAttribute('aria-selected', String(!live));
@@ -820,11 +1242,12 @@
     setupBack();
     loadLive();
     try {
-      const [a, b] = await Promise.all([
+      const [a, b, c] = await Promise.all([
         fetch('data/code-resus-clinical-spec.json').then(r => r.json()),
-        fetch('data/sim-drills-clinical-spec.json').then(r => r.json())
+        fetch('data/sim-drills-clinical-spec.json').then(r => r.json()),
+        fetch('data/sim-drills-v2-additions.json').then(r => r.json())
       ]);
-      CODE = a; SIM = b;
+      CODE = a; SIM = mergeSimSpecs(b, c);
     } catch (e) {
       $('rrLoad').textContent = 'Clinical reference could not be loaded. Reconnect once so the offline copy can be saved, then reopen.';
       return;
@@ -832,8 +1255,13 @@
     $('rrLoad').hidden = true;
     $('rrFoot').innerHTML = disclaimersHtml();
     renderTrackPicker();
+    if (L.track) {
+      const defMetro = defaultMetronomeModeForTrack(L.track);
+      if (defMetro) M.mode = defMetro;
+    }
+    renderMetronome();
     if (L.track) renderTrack();
-    bindLive(); bindDrills();
+    bindLive(); bindMetronome(); bindDrills();
     $('modeLive').addEventListener('click', () => setMode('live'));
     $('modeDrills').addEventListener('click', () => setMode('drills'));
     const wantDrills = /drills?/i.test(location.hash) || params.get('mode') === 'drills';

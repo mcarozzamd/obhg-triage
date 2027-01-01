@@ -19,7 +19,7 @@
 <link rel="stylesheet" href="css/hub.css">
 <link rel="stylesheet" href="css/notes.css">
 <link rel="stylesheet" href="css/clocks.css">
-<link rel="stylesheet" href="css/med-dictate.css">
+<link rel="stylesheet" href="css/med-dictate.css?v=91">
 <link rel="stylesheet" href="css/responsive-v86.css">
 <link rel="stylesheet" href="css/rapid-responder-entry.css">
 <script src="js/org-config.js"></script>
@@ -44,6 +44,7 @@
       <a class="board-link rr-board-pill" id="board-rapid-responder" href="rapid-responder.html?from=board">Rapid Responder</a>
       <a class="board-link" id="board-log" href="index.html#log">Patient log</a>
       <button type="button" class="board-link handoff-btn" id="handoffBtn">Handoff</button>
+      <button type="button" class="board-link sbar-btn" id="sbarTopBtn">Copy SBAR</button>
       <button type="button" class="board-link board-import-btn" id="boardImportBtn">Scan / Import</button>
       <button type="button" class="board-link board-notes-btn" data-notes-launch>Note templates</button>
       <button type="button" class="board-link" id="roomsBtn">Rooms &amp; units</button>
@@ -89,6 +90,7 @@
     <p class="hint">Room first (N248 or 2N 248; S220 or 2S 220 when room numbers repeat), then tokens. Phone mic types into this box — nothing is recorded or sent. Say it the way you talk ("LD 7 J D 28 G2P1 thirty nine and two S rom six ninety minus one epi pit GBS positive"); anything the parser corrected is highlighted in the preview. Nothing is saved until you confirm.</p>
     <div class="md-tools-row">
       <button type="button" class="md-tool-btn md-audio-btn" id="audioRecapBtn">🎙️ Audio Recap (Beta · On-Device)</button>
+      <button type="button" class="md-tool-btn md-calib-btn" id="tuneVoiceBtn">🎙️ Tune My Voice</button>
       <button type="button" class="md-tool-btn" id="dictDictBtn">📖 Dictation Dictionary</button>
       <button type="button" class="md-tool-btn" id="sitePackBtn">Hospital / Site Pack</button>
     </div>
@@ -105,6 +107,7 @@
     <p class="disclaimer" id="shareDisclaimer">only use encrypted, hospital-approved email or Bluetooth functions like iPhone AirDrop</p>
     <div class="actions-row">
       <button type="button" class="share-btn" id="shareBtn">Share board</button>
+      <button type="button" class="load-shared sbar-share-btn" id="copySbarBtn">📋 Copy SBAR Handoff</button>
       <button type="button" class="load-shared" id="scanBtn">Scan board</button>
       <button type="button" class="load-shared" id="importPasteBtn">Import board</button>
       <button type="button" class="load-shared" id="printBtn">Print board</button>
@@ -323,17 +326,19 @@
 <script src="js/vendor/jsqr.min.js"></script>
 <script src="js/qr-share.js"></script>
 <script src="js/fill-empty.js"></script>
-<script src="js/ld-board-sites.js?v=901"></script>
-<script src="js/med-dictate/core.js?v=90"></script>
-<script src="js/med-dictate/lexicon-obgyn.js?v=90"></script>
-<script src="js/med-dictate/site-csm.js?v=901"></script>
+<script src="js/ld-board-sites.js?v=91"></script>
+<script src="js/med-dictate/core.js?v=91"></script>
+<script src="js/med-dictate/lexicon-obgyn.js?v=91"></script>
+<script src="js/med-dictate/site-csm.js?v=91"></script>
 <script src="js/med-dictate/personal-dict.js"></script>
 <script src="js/med-dictate/qr-svg.js"></script>
 <script src="js/med-dictate/site-pack.js"></script>
-<script src="js/med-dictate/audio-recap.js?v=90"></script>
-<script src="js/ld-board.js?v=901"></script>
+<script src="js/med-dictate/audio-recap.js?v=91"></script>
+<script src="js/med-dictate/calibrator.js?v=91"></script>
+<script src="js/ld-board.js?v=91"></script>
 <script src="js/clocks.js"></script>
 <script src="js/handoff.js"></script>
+<script src="js/sbar-handoff.js?v=91"></script>
 <script src="js/content.js"></script>
 <script src="js/display-names.js"></script>
 <script src="codes/code_tables.js"></script>

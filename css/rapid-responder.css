@@ -225,6 +225,47 @@ main{padding:14px;max-width:1180px;margin:0 auto}
 .rr-debrief .rr-btn-light{border-color:#9fb0c0}
 .rr-debrief .rr-disclaimer{background:#f6f8fa;color:#33404c}
 
+/* clinical metronome */
+.rr-metro{background:var(--rr-panel);border:2px solid var(--rr-line);border-radius:16px;padding:10px 12px;margin:0 0 14px;display:flex;flex-direction:column;gap:8px}
+.rr-metro.is-running{border-color:#6fb1f0;box-shadow:0 0 0 2px rgba(111,177,240,.25)}
+.rr-metro-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rr-metro-title-wrap{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.rr-metro-lamp{width:22px;height:22px;border-radius:50%;background:#33465a;border:2px solid #5c738a;flex:none;transition:transform .08s ease,background-color .08s ease,box-shadow .08s ease}
+.rr-metro-lamp.pulse-comp{background:#ff4d57;border-color:#fff;transform:scale(1.22);box-shadow:0 0 14px rgba(255,77,87,.9)}
+.rr-metro-lamp.pulse-breath{background:#38bdf8;border-color:#fff;transform:scale(1.22);box-shadow:0 0 14px rgba(56,189,248,.9)}
+.rr-metro-title{font-weight:800;font-size:16px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rr-metro-std{font-size:11px;font-weight:700;background:#263748;color:#b8d7f5;border-radius:999px;padding:2px 8px}
+.rr-metro-cue{font-size:13px;color:var(--rr-muted);font-variant-numeric:tabular-nums}
+.rr-metro-actions{display:flex;gap:8px;flex-wrap:wrap}
+.rr-metro-start,.rr-metro-mute{min-height:44px;padding:6px 14px;font-size:15px}
+.rr-metro-mute[aria-pressed="true"]{background:#33465a;color:#f4f7fa;border-color:#647d96}
+.rr-metro-modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rr-metro-mode{min-height:48px;border-radius:11px;border:2px solid #4b6076;background:var(--rr-card);color:#fff;padding:6px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;text-align:center}
+.rr-metro-mode b{font-size:14px;line-height:1.15}
+.rr-metro-mode small{font-size:11px;color:var(--rr-muted)}
+.rr-metro-mode[aria-pressed="true"]{background:#0f3b66;border-color:#6fb1f0;box-shadow:0 0 0 2px rgba(111,177,240,.3)}
+.rr-metro-ctrl-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rr-metro-bpm{display:inline-flex;align-items:center;gap:8px;background:#0e151d;border:1px solid var(--rr-line);border-radius:12px;padding:4px 8px}
+.rr-metro-nudge{min-width:44px;min-height:40px;border-radius:9px;border:1px solid #4b6076;background:#22303e;color:#fff;font-weight:800;font-size:16px}
+.rr-metro-nudge[disabled]{opacity:.4;cursor:not-allowed}
+.rr-metro-rate{display:flex;flex-direction:column;align-items:center;min-width:96px;font-variant-numeric:tabular-nums}
+.rr-metro-rate b{font-size:22px;line-height:1.1}
+.rr-metro-rate small{font-size:11px;color:var(--rr-muted)}
+.rr-metro-airway{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;flex:1;min-width:220px}
+.rr-metro-pill{min-height:44px;border-radius:10px;border:2px solid #4b6076;background:var(--rr-card);color:#fff;padding:4px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:13px;line-height:1.15}
+.rr-metro-pill small{font-size:11px;font-weight:600;color:var(--rr-muted)}
+.rr-metro-pill[aria-pressed="true"]{background:#12452b;border-color:#3ccf7a}
+.rr-metro-adv-strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--rr-muted)}
+.rr-metro-breath-badge{font-size:12px;font-weight:900;background:#1d354c;color:#9fd5ff;border:1px solid #4b82b3;border-radius:999px;padding:3px 10px;transition:background-color .15s ease,transform .15s ease}
+.rr-metro-breath-badge.active{background:#0284c7;color:#fff;border-color:#fff;transform:scale(1.06)}
+.rr-metro-fixed{display:flex;flex-direction:column;gap:2px}
+.rr-metro-fixed b{font-size:16px}
+.rr-metro-fixed small{font-size:12px;color:var(--rr-muted)}
+.rr-metro-steps{display:flex;gap:6px;flex-wrap:wrap}
+.rr-metro-step{min-width:42px;padding:6px 10px;border-radius:10px;border:2px solid #3c5166;background:#101821;color:#b7c3cf;font-weight:900;font-size:14px;text-align:center}
+.rr-metro-step.active{background:var(--rr-red);border-color:#ff7a80;color:#fff;transform:scale(1.05)}
+.rr-metro-step.breath.active{background:#0284c7;border-color:#7dd3fc;color:#fff}
+
 @media (max-width: 900px){
   .rr-weight-cards{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
@@ -243,7 +284,10 @@ main{padding:14px;max-width:1180px;margin:0 auto}
   .rr-kvs,.rr-dose-grid{grid-template-columns:1fr}
   .rr-spo2-strip{grid-template-columns:repeat(3,minmax(0,1fr))}
   .rr-weight-cards{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .rr-scenarios{grid-template-columns:1fr}
+  .rr-scenarios{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .rr-scenario{min-height:96px;padding:10px}
+  .rr-scenario b{font-size:15px;line-height:1.2}
+  .rr-scenario small{font-size:12px;line-height:1.3}
   .rr-log-list li{grid-template-columns:auto auto minmax(0,1fr) auto auto;grid-template-areas:"time clock track edit del" "label label label label label";row-gap:2px}
   .rr-log-time{grid-area:time}.rr-log-clock{grid-area:clock}.rr-log-track{grid-area:track;display:block;text-align:right}.rr-log-label{grid-area:label;font-size:16px}
   .rr-log-edit{grid-area:edit}.rr-log-del{grid-area:del}
@@ -253,7 +297,7 @@ main{padding:14px;max-width:1180px;margin:0 auto}
 }
 @media print{
   body{background:#fff;color:#000}
-  .rr-top,.rr-debrief-actions,.rr-status,.rr-card-link,#liveView{display:none!important}
+  .rr-top,.rr-debrief-actions,.rr-status,.rr-card-link,#liveView,.rr-metro{display:none!important}
   main{padding:0;max-width:none}
   .rr-debrief{padding:0;border-radius:0}
   .rr-review li{break-inside:avoid;page-break-inside:avoid;font-size:11px;margin:3px 0;padding:3px 8px}
