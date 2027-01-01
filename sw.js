@@ -45,7 +45,8 @@ const PREFIX = 'obhg-triage-';
 // v90 (31 Dec 2026): Shift Hub Confirm and save — room glued to initials (North 228AB) is split, and a parse that cannot be saved no longer leaves a green button that ignores the tap; the reason is shown beside the button. AROMGBS -> AROM GBS. No clinical content changed; js/content.js untouched.
 // v89 (31 Dec 2026): Shift Hub Audio Recap — silence trim before on-device transcription, repetition-loop collapse, mid-sentence room parsing, OB phonetic fixes (labetalol, PO BID, ROM Plus, effaced, epidural, cervix, station). No clinical content changed; js/content.js untouched.
 // v92 (1 Jan 2027): Browse guidelines clinical search (synonyms, abbreviations, drug names, typo tolerance, ranked Cards + Flow Diagrams) + Shift Hub Card | Flow chip choice; guideline chips redraw once all scripts load so they show right after ← Back to Shift Hub or a reload. js/content.js untouched.
-const CACHE = PREFIX + 'v92-2027-01-01-search-flow';
+// v93 (1 Jan 2027): Q1 2027 clinical audit fixes (P0 FORMULARY LMWH neuraxial hold, P0 ANT-07 PAS wording, High LND-11 proposed concentrated oxytocin banner, P1 ANT-11 US IV benzos, new SYS-03 Maternal Sepsis card, P1 GYN-02 Dec 2024 RhIg update, P1 GYNB-FORMULARY AUB VTE contraindications, P2 typos/IDs, all 81 items stamped lastReviewed Jan 2027).
+const CACHE = PREFIX + 'v93-2027-01-01-q1-clinical-audit';
 const ASSETS = [
   './',
   './index.html',

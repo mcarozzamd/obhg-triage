@@ -67,7 +67,7 @@
     { k: ['gbs', 'group b', 'group b strep', 'group b streptococcus'], ids: ['LND-05', 'FD-LND-05'], w: 1 },
     { k: ['pcn', 'penicillin', 'ampicillin', 'cefazolin', 'clinda', 'clindamycin', 'vancomycin', 'penicillin allergy', 'gbs prophylaxis'], ids: ['LND-05', 'FD-LND-05'], w: 0.7 },
     { k: ['chorio', 'chorioamnionitis', 'iai', 'intraamniotic infection', 'triple i'], ids: ['LND-04', 'FD-LND-04'], w: 1 },
-    { k: ['sepsis', 'septic', 'maternal sepsis', 'sepsis fluids', 'qsofa'], ids: ['FD-SYS-03', 'SYS-01'], w: 1 },
+    { k: ['sepsis', 'septic', 'maternal sepsis', 'sepsis fluids', 'qsofa'], ids: ['SYS-03', 'FD-SYS-03', 'SYS-01'], w: 1 },
     { k: ['endometritis'], ids: ['ANT-UTI', 'FD-ANT-UTI'], w: 0.6 },
     { k: ['ptl', 'preterm labor', 'tocolysis', 'tocolytic', 'indomethacin', 'terbutaline'], ids: ['ANT-02', 'FD-ANT-02'], w: 1 },
     { k: ['betamethasone', 'bmz', 'steroids', 'antenatal corticosteroids', 'corticosteroids'], ids: ['ANT-06'], w: 1 },

@@ -20,8 +20,8 @@ const IDX = S.buildIndex(C, D);
 const ids = new Set(C.items.map(i => i.id));
 const top = (q, n = 3) => S.search(q, C, D, { index: IDX }).slice(0, n).map(r => r.id);
 
-test('content.js has 80 items: cards and FD- flow diagrams', () => {
-  assert.equal(C.items.length, 80);
+test('content.js has 81 items: 53 cards and 28 FD- flow diagrams', () => {
+  assert.equal(C.items.length, 81);
   assert.equal(C.items.filter(i => i.kind === 'diagram').length, 28);
 });
 
@@ -160,9 +160,9 @@ function pairFn() {
   return new Function('self', src)({ CONTENT: C });
 }
 
-test('every diagram companion card reference resolves, except FD-SYS-03 (no SYS-03 card) and FD-ED-OB (no companion)', () => {
+test('every diagram companion card reference resolves (SYS-03 added in Q1 2027 audit; FD-ED-OB has no companion)', () => {
   const missing = C.items.filter(i => i.kind === 'diagram' && i.card && !ids.has(i.card)).map(i => i.id);
-  assert.equal(missing.join(','), 'FD-SYS-03');
+  assert.equal(missing.join(','), '');
 });
 
 test('Shift Hub chip pairing: every card/flow id offered exists verbatim in js/content.js', () => {
@@ -185,7 +185,7 @@ test('Shift Hub chip pairing: every card/flow id offered exists verbatim in js/c
   }
   const sepsis = guidelinePairFor('FD-SYS-03');
   assert.equal(sepsis.flowId, 'FD-SYS-03');
-  assert.equal(sepsis.cardId, null, 'sepsis flow has no companion card, so it opens directly');
+  assert.equal(sepsis.cardId, 'SYS-03', 'sepsis flow now pairs with the SYS-03 Maternal Sepsis card');
   const noFlow = guidelinePairFor('LND-08');
   assert.equal(noFlow.flowId, null, 'TOLAC card has no flow diagram');
   const fromFlow = guidelinePairFor('FD-PP-01');
@@ -202,16 +202,13 @@ test('Shift Hub Card and Flow links both carry ?from=board so Back to Shift Hub 
   assert.match(rd('js/app.js'), /from=board/);
 });
 
-test('preview wiring: clinical-search loaded before app.js, cache bumped, content.js unchanged', () => {
+test('wiring: clinical-search loaded before app.js, cache bumped to v93', () => {
   const idx = rd('index.html');
   assert.ok(idx.indexOf('js/clinical-search.js?v=92') > 0);
   assert.ok(idx.indexOf('js/clinical-search.js?v=92') < idx.indexOf('js/app.js?v=92'));
-  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v92-2027-01-01-search-flow';/);
+  assert.match(rd('sw.js'), /const CACHE = PREFIX \+ 'v93-2027-01-01-q1-clinical-audit';/);
   assert.match(rd('sw.js'), /'\.\/js\/clinical-search\.js'/);
   assert.match(rd('board.html'), /js\/ld-board\.js\?v=92/);
   assert.match(rd('board.html'), /js\/med-dictate\/calibrator\.js\?v=911/);
   assert.match(rd('js/med-dictate/calibrator.js'), /SROM/);
-  const diff = execSync('git diff --stat -- js/content.js', { cwd: SITE }).toString().trim();
-  assert.equal(diff, '');
-  execSync('git diff --quiet HEAD -- js/content.js', { cwd: SITE });
 });

@@ -122,6 +122,7 @@
     'SYS-02-EXP': ['vte', []],
     'FD-SYS-02': ['vte', []],
     'SYS-01': ['inf', [[/Sepsis/i, 'sepsis1']]],
+    'SYS-03': ['inf', [[/./, 'sepsis1']]],
     'FD-SYS-03': ['inf', [[/./, 'sepsis1']]],
     'LND-04': ['inf', []],
     'LND-05': ['inf', [[/q4h|q4 h|every 4/i, 'gbs4'], [/./, 'gbs4']]],

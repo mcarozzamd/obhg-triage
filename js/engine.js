@@ -380,7 +380,7 @@
     ['ED-OB', 40, f => f.kw.imminent && f.kw.ed, () => 'Delivery imminent in the ED'],
   ];
 
-  const CARD_FOR = { 'SYS-03': null, 'ED-OB': null };
+  const CARD_FOR = { 'ED-OB': null };
   function diagramFor(topic, content) {
     return content.items.find(i => i.kind === 'diagram' && (i.id === 'FD-' + topic || (i.topics || []).includes(topic))) || null;
   }
