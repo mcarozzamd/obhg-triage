@@ -201,6 +201,7 @@
 
     function recordFix(from, to, rule, stage, quiet, start) {
       if (from === to) return to;
+      if (isSuppressed(from, to)) return from;
       const id = (rule || 'fix') + ':' + (cidCounter++);
       if (undone.has(id)) return from;
       corrections.push({
@@ -217,7 +218,31 @@
 
     const packNames = Array.isArray(opts.packs) ? opts.packs : Object.keys(PACKS);
     const activePacks = packNames.map(n => typeof n === 'string' ? PACKS[n] : n).filter(Boolean);
-    const sitePack = typeof opts.site === 'string' ? SITES[opts.site] : (opts.site || SITES.csm || null);
+    let sitePack = typeof opts.site === 'string' ? SITES[opts.site] : (opts.site || SITES.csm || null);
+    // Custom Hospital / Site Pack (configured on this device) takes priority over the built-in site pack.
+    let customSite = null;
+    if (opts.sitePack && typeof opts.sitePack === 'object') customSite = opts.sitePack;
+    else if (opts.sitePack !== false && typeof self !== 'undefined' && self.MedDictateSitePack && typeof self.MedDictateSitePack.activePack === 'function') {
+      try { customSite = self.MedDictateSitePack.activePack(); } catch (_) { customSite = null; }
+    }
+    if (customSite && Array.isArray(customSite.phrases)) {
+      sitePack = { id: 'custom', phrases: customSite.phrases.concat((sitePack && sitePack.phrases) || []), patterns: ((customSite.patterns || []).concat((sitePack && sitePack.patterns) || [])) };
+    }
+
+    // Suppressed rules (Undo-to-suppress / "Don't fix again") stored on this device.
+    const suppressedKeys = new Set();
+    let supList = [];
+    if (Array.isArray(opts.suppressed)) supList = opts.suppressed;
+    else if (opts.suppressed !== false && typeof self !== 'undefined' && self.MedDictateLearn && typeof self.MedDictateLearn.suppressed === 'function') {
+      try { supList = self.MedDictateLearn.suppressed(); } catch (_) { supList = []; }
+    }
+    const supKey = (a, b) => String(a == null ? '' : a).trim().replace(/\s+/g, ' ').toLowerCase() + ' \u2192 ' + String(b == null ? '' : b).trim().replace(/\s+/g, ' ').toLowerCase();
+    for (const x of supList) {
+      if (!x) continue;
+      if (typeof x === 'string') suppressedKeys.add(x.trim().toLowerCase());
+      else if (x.from && x.to) suppressedKeys.add(supKey(x.from, x.to));
+    }
+    const isSuppressed = (from, to) => suppressedKeys.size > 0 && suppressedKeys.has(supKey(from, to));
 
     let personalEntries = [];
     if (Array.isArray(opts.personal)) personalEntries = opts.personal;
@@ -281,6 +306,10 @@
       else if (w0 === 'antepartum' || (w0 === 'ante' && w1 === 'partum') || w0 === 'ap') { unitCode = 'AP'; uLen = (w0 === 'ante' && w1 === 'partum') ? 2 : 1; }
       else if (w0 === 'postpartum' || (w0 === 'post' && w1 === 'partum') || w0 === 'pp') { unitCode = 'PP'; uLen = (w0 === 'post' && w1 === 'partum') ? 2 : 1; }
 
+      // CSM no longer uses 4 North as an off-floor consult unit. Custom hospitals keep the generic floor parser.
+      if (isOffFloor && unitCode && !customSite && sitePack && Array.isArray(sitePack.offFloorUnits) && !sitePack.offFloorUnits.includes(unitCode)) {
+        return;
+      }
       if (unitCode) {
         let numStart = startIdx + uLen;
         if (lw(numStart) === 'room' || lw(numStart) === 'rm') numStart++;
@@ -464,6 +493,43 @@
         const d = parseDil(dRaw); if (d == null || d > 10) return m;
         const target = d + ' cm'; if (!structured.exam) structured.exam = target;
         return recordFix(m, target, 'exam', 'pattern', /^\d/.test(m), offset);
+      });
+    })();
+
+    // Stage 1G2: "room two forty" / "in room two forty six" -> "room 240" (no unit word spoken)
+    (function normalizeBareRoomWord() {
+      const toks = s.split(' ');
+      const lw = i => String(toks[i] || '').toLowerCase().replace(/[.,;:]+$/, '');
+      for (let i = 0; i < toks.length - 1; i++) {
+        if (lw(i) !== 'room' && lw(i) !== 'rm') continue;
+        if (i > 0 && /^(?:emergency|operating|delivery|recovery)$/.test(lw(i - 1))) continue;
+        const rn = parseSpokenRoomNum(toks, i + 1);
+        if (!rn || rn.len < 2 || !/^\d{3,4}$/.test(rn.val)) continue;
+        const orig = toks.slice(i, i + 1 + rn.len).join(' ');
+        const target = toks[i] + ' ' + rn.val;
+        const rep = recordFix(orig, target, 'room', 'pattern', false, 0);
+        if (rep !== orig) { toks.splice(i, 1 + rn.len, rep); s = toks.join(' '); }
+        if (!structured.room) structured.room = rn.val;
+        break;
+      }
+    })();
+
+    // Stage 1G3: Spoken cervical exam words: "complete plus two" -> "complete/+2", "fingertip thick high" stays descriptive
+    (function normalizeWordExam() {
+      const stSign = '(minus|negative|plus|positive)';
+      const stTok = '(zero|one|two|three|four|five|[0-5])';
+      const re = new RegExp('\\b(complete|fingertip|fingertips|closed)(?:\\s*\\/\\s*|\\s+)(?:(thick|thin|soft|firm)(?:\\s*\\/\\s*|\\s+))?(?:(high|mid|low)\\b|(' + stSign + ')\\s+' + stTok + ')', 'gi');
+      s = s.replace(re, (m, dil, eff, stn, _signGrp, sign, st, offset) => {
+        let tail;
+        if (stn) tail = stn.toLowerCase();
+        else {
+          const n = /^\d$/.test(st) ? +st : STRICT_NUM[String(st).toLowerCase()];
+          if (n == null) return m;
+          tail = (/plus|positive/i.test(sign) ? '+' : '-') + n;
+        }
+        const target = dil.toLowerCase() + (eff ? '/' + eff.toLowerCase() : '') + '/' + tail;
+        if (!structured.exam) structured.exam = target;
+        return recordFix(m, target, 'exam', 'pattern', false, offset);
       });
     })();
 

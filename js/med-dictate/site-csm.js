@@ -24,6 +24,7 @@
       '2N': ['212', '214', '216', '218', '220', '222', '224', '226', '234', '236', '238', '240', '244', '246', '248', '250', 'TR1', 'TR2'],
       '2S': ['206', '208', '210', '212', '214', '216', '218', '220', '222', '224', '226', '266', '268', '270', '272', '274', '276', '278', '280']
     },
+    offFloorUnits: ['ED', 'ICU', 'PCU', 'PACU', 'OR', 'NICU', 'CCU', 'MICU', 'SICU', 'Med-Surg', '3N', '3S', '4S', '5N', '5S', '6N', '6S'],
     phrases: [
       { from: 'method gene', to: 'Methergine', rule: 'site-guard' },
       { from: 'method jean', to: 'Methergine', rule: 'site-guard' },

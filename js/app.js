@@ -630,6 +630,8 @@
   function flash(ids) { ids.forEach(id => { const el = $(id); if (!el) return; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }); }
   // Re-runs triage + DDx/codes from structured fields. carry=true parses the summary into fields first.
   let lgUndoneIds = new Set();
+  let lgTeach = null;
+  if (self.MedDictateUIKit && self.MedDictateUIKit.createEditWatcher && $('lg-hpi')) lgTeach = self.MedDictateUIKit.createEditWatcher($('lg-hpi'), $('lg-md-chips') || $('lg-hpi'));
   function renderLgChips(ps) {
     const box = $('lg-md-chips');
     if (!box) return;
@@ -638,9 +640,16 @@
     box.innerHTML = fx.length ? '<span class="md-chips-label">Auto-corrected (tap to undo):</span>' + fx.map(c =>
       '<button type="button" class="md-chip" data-lg-undo="' + esc(c.id) + '">“' + esc(c.from) + '” → <strong>' + esc(c.to) + '</strong> <span class="md-chip-x">×</span></button>'
     ).join('') : '';
+    if (self.MedDictateUIKit) self.MedDictateUIKit.decorateUndoChips(box, 'data-lg-undo', id => {
+      const c = fx.find(x => x.id === id);
+      return c ? { from: c.from, to: c.to } : null;
+    });
     box.querySelectorAll('[data-lg-undo]').forEach(btn => {
       btn.onclick = () => {
-        lgUndoneIds.add(btn.getAttribute('data-lg-undo'));
+        const undoId = btn.getAttribute('data-lg-undo');
+        const undoneFix = ((ps && ps.corrections) || []).find(c => c.id === undoId);
+        if (undoneFix && self.MedDictateUIKit) self.MedDictateUIKit.noteUndo(undoneFix.from, undoneFix.to);
+        lgUndoneIds.add(undoId);
         auto.add('lg-initials'); auto.add('lg-age'); auto.add('lg-gp'); auto.add('lg-ga'); auto.add('lg-hpi2'); auto.add('lg-disposition');
         runTriage(true);
       };
@@ -652,6 +661,7 @@
     if (w.length) return;
     if (carry && text) {
       const ps = SL.parseSummary(text, E, { undoneIds: lgUndoneIds });
+      if (lgTeach && ps && ps._mdResult && !lgUndoneIds.size) lgTeach.snapshot($("lg-hpi").value);
       renderLgChips(ps);
       setIf('initials', ps.initials); setIf('age', ps.age); setIf('gp', ps.gp); setIf('ga', ps.ga); setIf('hpi2', ps.hpi); setIf('disposition', ps.disposition);
     } else if (!text) { lgUndoneIds.clear(); renderLgChips(null); }
@@ -697,6 +707,8 @@
       });
     }
   };
+  const lgSiteBtn = $('lgSitePackBtn');
+  if (lgSiteBtn) lgSiteBtn.onclick = () => { if (self.MedDictateSitePack) self.MedDictateSitePack.open(); };
   const lgDictBtn = $('lgDictDictBtn');
   if (lgDictBtn) lgDictBtn.onclick = () => {
     if (self.MedDictatePersonalUI && self.MedDictatePersonalUI.open) {

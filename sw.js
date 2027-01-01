@@ -39,7 +39,8 @@ const PREFIX = 'obhg-triage-';
 // v79 (28 Dec 2026): Nurses Patient Education library with 35 Drive-hosted handouts. No clinical content changed.
 // v85 (31 Dec 2026): Shift Hub hero, offline med-dictate, Audio Recap Beta, ED / Off-Floor Consults, guideline chips, tap-to-edit running clocks (Edit Clock mini-sheet: Start / Due time pickers, nudge chips, Save / Done, Clear), Quick Clinical Clocks presets, Custom Quick Clock, clock badges on ED / Off-Floor Consult cards, active clocks in the handoff. No clinical content changed; js/content.js untouched.
 // v86 (31 Dec 2026): sole Shift Hub hero and responsive iPad/desktop layout.
-const CACHE = PREFIX + 'v86-2026-12-31-ipad-hero-2';
+// v87 (31 Dec 2026): dictation self-learning, term sharing, Hospital / Site Pack QR share; off-floor consult units add 3S, 5S, 6S and remove 4N.
+const CACHE = PREFIX + 'v87-2026-12-31-dictate-sitepack';
 const ASSETS = [
   './',
   './index.html',
@@ -75,6 +76,8 @@ const ASSETS = [
   './js/med-dictate/lexicon-obgyn.js',
   './js/med-dictate/site-csm.js',
   './js/med-dictate/personal-dict.js',
+  './js/med-dictate/qr-svg.js',
+  './js/med-dictate/site-pack.js',
   './js/med-dictate/audio-recap.js',
   './js/ld-board.js',
   './js/handoff.js',

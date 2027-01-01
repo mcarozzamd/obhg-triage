@@ -153,3 +153,43 @@
   vertical-align: middle; letter-spacing: 0.02em;
 }
 .start-grid .start-tile.start-hero:hover { background: linear-gradient(135deg, #133454 0%, #1b4f7d 100%); }
+
+/* Dictation self-learning, Share Missing Terms, Hospital / Site Pack (preview 31 Dec 2026) */
+.md-never {
+  border: 1px dashed #cbd5e1; background: #fff; color: #475569; border-radius: 999px;
+  font-size: 11px; padding: 2px 8px; cursor: pointer; margin: 0 4px 0 -2px;
+}
+.md-never:hover { background: #f1f5f9; }
+.md-learn-toast {
+  position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%) translateY(12px);
+  max-width: min(92vw, 460px); background: #0f172a; color: #fff; font-size: 13px; line-height: 1.4;
+  padding: 10px 14px; border-radius: 10px; opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  z-index: 9800; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+}
+.md-learn-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.md-teach-chip {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 6px 0;
+  padding: 6px 10px; border: 1px solid #99f6e4; background: #f0fdfa; color: #134e4a;
+  border-radius: 10px; font-size: 13px;
+}
+.md-teach-save { border: none; background: #0f766e; color: #fff; border-radius: 7px; padding: 4px 12px; font-weight: 600; cursor: pointer; }
+.md-teach-x { border: none; background: transparent; color: #134e4a; font-size: 18px; line-height: 1; cursor: pointer; }
+.md-subhead { font-size: 12.5px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+.md-suppressed ul { list-style: none; padding: 0; margin: 0 0 8px; }
+.md-suppressed li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 8px; border-bottom: 1px solid #e2e8f0; font-size: 13px; }
+.md-share-preview { border: 1px solid #e2e8f0; border-radius: 8px; padding: 8px 10px; margin-top: 8px; background: #f8fafc; }
+.md-share-note { font-size: 12px; color: #475569; margin: 0 0 6px; }
+.md-share-text { white-space: pre-wrap; word-break: break-word; font-size: 12.5px; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; padding: 8px; margin: 0 0 6px; max-height: 220px; overflow: auto; }
+.md-field { display: block; font-size: 12.5px; font-weight: 600; color: #334155; margin: 0 0 10px; }
+.md-field input, .md-field textarea { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13.5px; font-weight: 400; }
+.md-opt { font-weight: 400; color: #64748b; }
+.md-sitepack-status { font-size: 12.5px; color: #0f4c81; font-weight: 600; margin: 0 0 10px; }
+.md-site-share { margin-top: 10px; text-align: center; }
+.md-qr { display: flex; justify-content: center; margin: 6px 0; }
+.md-qr svg { max-width: 100%; height: auto; }
+.md-share-link { width: 100%; box-sizing: border-box; font-size: 12px; padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; }
+.md-sitepack-prompt { position: fixed; left: 0; right: 0; bottom: 0; display: none; justify-content: center; padding: 12px; z-index: 9700; }
+.md-sitepack-prompt.show { display: flex; }
+.md-sitepack-prompt-card { background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; padding: 14px 16px; width: 100%; max-width: 460px; box-shadow: 0 12px 32px rgba(0,0,0,.25); }
+.md-sitepack-prompt-card p { margin: 0 0 6px; }
+.md-sitepack-detail { font-size: 12.5px; color: #475569; }

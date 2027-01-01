@@ -266,13 +266,49 @@ test('med-dictate: Off-floor consult "ICU 412 AB 31w sepsis consult"', () => {
   assert.equal(p.errors.length, 0);
 });
 
-test('med-dictate: Off-floor spoken floor "4 North 418 KL postpartum headache"', () => {
-  const res = MedDictate.normalize('4 North 418 KL postpartum headache', { mode: 'board', packs: ['obgyn'], site: 'csm' });
-  assert.deepEqual(res.structured.offFloor, { loc: '4N', room: '418', tag: 'Consult' });
-  const p = csmCtx.parseDictation('4 North 418 KL postpartum headache');
-  assert.equal(p.room, 'consult:4N 418');
-  assert.equal(p.initials, 'KL');
-  assert.equal(p.applied.offFloorTag, 'Consult');
+test('med-dictate: Off-floor picker and dictation support 3S, 5S, 6S and exclude CSM 4N', () => {
+  const opts = { mode: 'board', packs: ['obgyn'], site: 'csm' };
+  for (const [n, word] of [['3', 'three'], ['5', 'five'], ['6', 'six']]) {
+    const loc = n + 'S', room = n + '18';
+    for (const spoken of [loc, loc.toLowerCase(), n + ' south', word + ' south']) {
+      const input = spoken + ' ' + room + ' KL postpartum headache';
+      const res = MedDictate.normalize(input, opts);
+      assert.deepEqual(res.structured.offFloor, { loc, room, tag: 'Consult' }, input);
+      const p = csmCtx.parseDictation(input);
+      assert.equal(p.room, 'consult:' + loc + ' ' + room, input);
+      assert.equal(p.initials, 'KL', input);
+      assert.equal(p.applied.offFloorTag, 'Consult', input);
+      assert.equal(p.errors.length, 0, input);
+    }
+  }
+  for (const spoken of ['4N', '4n', '4 north', 'four north', '4 n']) {
+    const input = spoken + ' 418 KL postpartum headache';
+    assert.equal(MedDictate.normalize(input, opts).structured.offFloor, null, input);
+    const p = csmCtx.parseDictation(input);
+    assert.equal(p.room, '', input);
+    assert.ok(p.errors.some(e => /not an off-floor consult unit/.test(e)), input);
+  }
+  for (const loc of ['ED', 'ICU', 'PCU', 'PACU', 'OR', 'Med-Surg', '3N', '5N', '6N', '4S']) {
+    assert.equal(MedDictate.normalize(loc + ' 418 KL postpartum headache', opts).structured.offFloor.loc, loc);
+    assert.equal(csmCtx.parseDictation(loc + ' 418 KL postpartum headache').room, 'consult:' + loc + ' 418');
+  }
+  const csm = require(path.join(SITE, 'js/med-dictate/site-csm.js'));
+  for (const loc of ['3S', '5S', '6S']) assert.ok(csm.offFloorUnits.includes(loc));
+  assert.ok(!csm.offFloorUnits.includes('4N'));
+
+  const ctx = createBoardSandbox('unit');
+  const mask = {
+    innerHTML: '', setAttribute() {}, classList: { add() {}, remove() {}, toggle() {} },
+    addEventListener() {},
+    querySelector() { return { classList: { add() {}, remove() {}, toggle() {} }, focus() {}, value: '' }; },
+    querySelectorAll() { return []; }
+  };
+  ctx.document.createElement = () => mask;
+  vm.runInContext('openConsultSheet()', ctx);
+  const picker = Array.from(mask.innerHTML.matchAll(/data-loc="([^"]+)"/g), m => m[1]);
+  assert.deepEqual(picker, ['ED', 'ICU', 'Med-Surg', '3N', '3S', 'PACU', '5S', '6S', 'Other']);
+  assert.ok(!picker.includes('4N'));
+  assert.doesNotMatch(mask.innerHTML, /4N|4 north|four north/i);
 });
 
 test('med-dictate: Person-name cue guard protects "Dr. Cook" and "nurse Maggie"', () => {
