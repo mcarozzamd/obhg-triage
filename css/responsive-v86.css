@@ -72,7 +72,7 @@
   #view-start .start { padding-top: 0; }
   #view-start .start-h { margin: 0 2px 12px; }
   #view-start .start-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
   }
   #view-start .start-grid .start-tile,
@@ -108,8 +108,6 @@
   #view-start .start-grid .start-tile.start-hero .st-name { font-size: 30px; }
   #view-start .start-grid .start-tile.start-hero .st-sub { font-size: 16px; }
   #view-start .start-grid .st-last { position: absolute; top: 12px; right: 12px; margin: 0; }
-  /* Seven secondary sections: center the final tile without stretching it. */
-  #view-start .start-grid > #start-coder { grid-column: 2; }
 
   #view-start .start-secondary { margin-top: 16px; }
   #view-start .start-nurse-link {
@@ -354,12 +352,6 @@
 }
 
 @media screen and (max-width: 639px) {
-  /* Keep the seventh secondary tile the same size, centered beneath the paired rows. */
-  #view-start .start-grid > #start-coder {
-    grid-column: 1 / -1;
-    justify-self: center;
-    width: calc((100% - 8px) / 2);
-  }
   #view-start .start-grid #start-coder .st-sub {
     white-space: normal;
     overflow: visible;
@@ -482,4 +474,22 @@
   #view-start .start-grid .start-tile > .st-txt,
   #view-start .start-grid .start-hub > .sh-txt { max-width: 100%; }
   #view-start .start-grid #start-clinician .st-sub { font-size: 11.25px; }
+}
+
+/* Eight equal secondary starter tiles in the same four rows on every screen size. */
+@media screen and (max-width: 639px) {
+  #view-start .start-grid > .start-tile:not(.start-hero),
+  #view-start .start-grid > .start-hub {
+    min-height: 104px;
+    height: 104px;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    gap: 0;
+  }
+  #view-start .start-grid > #start-rapid-responder { padding-left: 14px; }
+  #view-start .start-grid :is(#start-rapid-responder, #start-coder) .st-sub { font-size: 11.5px; }
+}
+@media screen and (max-width: 639px) {
+  html[data-brand="obhg"] #view-start .start-grid > .start-tile:not(.start-hero),
+  html[data-brand="obhg"] #view-start .start-grid > .start-hub { min-height: 100px; height: 100px; }
 }

@@ -1,0 +1,1485 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedDate": "2026-12-31",
+  "clinicalOwner": "Doc (OB/GYN Hospitalist Clinical Decision Support)",
+  "liveContentSource": "/workspace/live/js/content.js",
+  "zeroPhiVerified": true,
+  "disclaimers": [
+    "Doses to be checked against CSM pharmacy build.",
+    "Clinical reference / educational drill — verify against institutional protocol and current patient context.",
+    "De-identified educational/clinical decision-support content only; zero PHI."
+  ],
+  "gradingGuidance": {
+    "multipleChoice": "Exact match against correctIndex (0–3).",
+    "freeTextAndVoice": "For med-dictate or typed responses, score correct when the normalized transcript matches at least one term from each required synonym group in acceptedKeywords (or ≥70% of groups when 3+ groups are listed)."
+  },
+  "scenarios": [
+    {
+      "scenarioId": "pph",
+      "title": "Postpartum Hemorrhage (PPH) & Massive Transfusion Protocol",
+      "summary": "Rapid recognition, Pit + 2 escalation, contraindication-safe uterotonic selection, early TXA/JADA placement, and MTP 1:1:1 resuscitation after vaginal birth.",
+      "liveCardIds": [
+        "PP-01",
+        "FD-PP-01",
+        "FORMULARY"
+      ],
+      "tracks": {
+        "nurse": {
+          "role": "nurse",
+          "roleLabel": "L&D RN Track",
+          "steps": [
+            {
+              "stepId": "pph_rn_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 45,
+              "vignette": "A G3P3 with chronic hypertension (BP 148/92) and mild intermittent asthma delivers vaginally. At 12 minutes postpartum, quantitative blood loss (QBL) reaches 620 mL with a boggy fundus and ongoing brisk trickle. HR is 114, BP 102/64.",
+              "prompt": "What is your immediate Stage 1 PPH nursing action?",
+              "options": [
+                "Wait until QBL reaches 1,000 mL and draw a stat hematocrit before calling the provider.",
+                "Announce Stage 1 PPH, call OB provider to bedside, start vigorous fundal massage, empty bladder, weigh laps, and ensure 2nd large-bore IV / type & cross.",
+                "Administer methylergonovine 0.2 mg IM immediately while waiting for the provider.",
+                "Increase Pitocin only and recheck QBL in 30 minutes."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "stage 1",
+                  "pph",
+                  "hemorrhage",
+                  "call provider",
+                  "call md",
+                  "call ob"
+                ],
+                [
+                  "fundal massage",
+                  "massage",
+                  "bimanual"
+                ],
+                [
+                  "iv",
+                  "large bore",
+                  "bladder",
+                  "foley",
+                  "weigh",
+                  "qbl",
+                  "type and cross"
+                ]
+              ],
+              "rationale": "CMQCC Stage 1 PPH is triggered at QBL ≥500 mL after vaginal birth OR abnormal VS (HR ≥110). Immediate bedside mobilization, fundal massage, bladder emptying, QBL tracking, and vascular access are essential — never wait for 1,000 mL or hematocrit.",
+              "teachingPearl": "Hematocrit lags acute blood loss by hours; QBL and vital signs (HR ≥110, shock index ≥0.9) drive Stage 1 activation.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Delaying activation lets ongoing atony progress silently into Stage 2/3 hemorrhagic shock; giving Methergine in chronic HTN risks hypertensive crisis/stroke.",
+              "nextStepId": "pph_rn_2"
+            },
+            {
+              "stepId": "pph_rn_2",
+              "stepNumber": 2,
+              "timeSec": 120,
+              "timeLabel": "2:00",
+              "timerLimitSec": 45,
+              "vignette": "High-dose IV oxytocin infusion is running, bladder is empty, and fundus remains boggy. QBL is now 850 mL. The team prepares a second-line uterotonic. Remember: patient has BOTH chronic hypertension AND asthma.",
+              "prompt": "Which uterotonic is SAFE to pull and verify for this patient, and what checklist trigger just fired?",
+              "options": [
+                "Methylergonovine (Methergine) 0.2 mg IM — safe because BP is currently 102/64.",
+                "Carboprost (Hemabate) 0.25 mg IM — safe because her asthma is mild intermittent.",
+                "Misoprostol 600–1,000 mcg PO/SL/PR ×1 — AND open the PPH checklist / assign roles ('Pit + 2' rule).",
+                "Hold all second-line uterotonics and wait for lab results."
+              ],
+              "correctIndex": 2,
+              "acceptedKeywords": [
+                [
+                  "misoprostol",
+                  "cytotec"
+                ],
+                [
+                  "600",
+                  "800",
+                  "1000",
+                  "mcg"
+                ],
+                [
+                  "pit + 2",
+                  "pit plus 2",
+                  "checklist",
+                  "roles",
+                  "avoid methergine",
+                  "avoid hemabate"
+                ]
+              ],
+              "rationale": "Methergine is contraindicated in hypertension (even if transiently normotensive from bleeding) and Hemabate is contraindicated in asthma (bronchospasm). Misoprostol 600–1,000 mcg is safe. Starting a 2nd non-prophylactic treatment triggers the 'Pit + 2' checklist and role assignment.",
+              "teachingPearl": "Always call out uterotonic contraindications (HTN → no Methergine; asthma → no Hemabate) aloud on every PPH escalation.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Methergine risks severe rebound hypertension/stroke; Hemabate risks acute severe bronchospasm.",
+              "nextStepId": "pph_rn_3"
+            },
+            {
+              "stepId": "pph_rn_3",
+              "stepNumber": 3,
+              "timeSec": 300,
+              "timeLabel": "5:00",
+              "timerLimitSec": 45,
+              "vignette": "At 20 minutes postpartum, QBL reaches 1,100 mL despite oxytocin and misoprostol. The physician orders tranexamic acid (TXA).",
+              "prompt": "How do you prepare and administer TXA, and what time window maximizes survival benefit?",
+              "options": [
+                "TXA 1 g IV over 10 minutes; administer within 3 hours of birth (may repeat 1 g IV if bleeding persists at 30 min).",
+                "TXA 2 g IV rapid push over 30 seconds; only effective after 3 hours postpartum.",
+                "TXA 500 mg IM once; do not repeat.",
+                "TXA 1 g PO with clear liquids."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "txa",
+                  "tranexamic"
+                ],
+                [
+                  "1 g",
+                  "1 gram",
+                  "1000 mg"
+                ],
+                [
+                  "iv",
+                  "10 min",
+                  "3 hours",
+                  "3 hr"
+                ]
+              ],
+              "rationale": "TXA 1 g IV infused over 10 minutes when first-line uterotonics fail reduces death from bleeding when given within 3 hours of birth (WOMAN trial / ACOG PB 183). A second 1 g IV dose may be given if bleeding continues after 30 minutes.",
+              "teachingPearl": "Infuse TXA over ~10 minutes (rapid push can cause hypotension) and never delay past the 3-hour window.",
+              "cardId": "FORMULARY",
+              "wrongChoiceConsequence": "Rapid IV push causes hypotension; delaying beyond 3 hours loses survival benefit.",
+              "nextStepId": "pph_rn_4"
+            },
+            {
+              "stepId": "pph_rn_4",
+              "stepNumber": 4,
+              "timeSec": 480,
+              "timeLabel": "8:00",
+              "timerLimitSec": 45,
+              "vignette": "QBL is now 1,250 mL (1,000–1,499 mL range). Cavity is confirmed empty on physician exam, no major lacerations, bleeding continues. The OB asks for our service's preferred intrauterine hemorrhage control device.",
+              "prompt": "Which device do you bring and what vacuum setting / cervical seal volume do you prepare?",
+              "options": [
+                "Wait until QBL exceeds 1,500 mL before opening any intrauterine device.",
+                "JADA vacuum-induced system: 60 mL sterile fluid for cervical seal (up to 120 mL) and regulated wall vacuum at 80 ± 10 mmHg.",
+                "Bakri balloon inflated with 1,000 mL sterile saline.",
+                "JADA system connected to full unregulated wall suction (>200 mmHg)."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "jada",
+                  "vacuum"
+                ],
+                [
+                  "60",
+                  "120",
+                  "seal"
+                ],
+                [
+                  "80",
+                  "mmhg",
+                  "regulated"
+                ]
+              ],
+              "rationale": "Per 2025 ACOG CPU and live PP-01, place an intrauterine device early at 1,000–1,499 mL after uterotonics fail — do not wait for 1,500 mL. CSM/OBHG prefers JADA (cervical seal 60–120 mL sterile fluid, regulated vacuum 80 ± 10 mmHg; Bakri 300–500 mL is the alternative).",
+              "teachingPearl": "Blood pulling into the JADA canister confirms an effective cervical seal; vacuum must be regulated at 80 ± 10 mmHg.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Waiting for 1,500 mL worsens coagulopathy; unregulated suction risks endometrial trauma.",
+              "nextStepId": "pph_rn_5"
+            },
+            {
+              "stepId": "pph_rn_5",
+              "stepNumber": 5,
+              "timeSec": 720,
+              "timeLabel": "12:00",
+              "timerLimitSec": 45,
+              "vignette": "Despite JADA placement, brisk bleeding persists into the canister, cumulative QBL is now 1,650 mL, HR is 128, BP 82/46 (shock index 1.56), and the patient is diaphoretic and anxious.",
+              "prompt": "What Stage is this and what exact blood bank / team actions do you execute?",
+              "options": [
+                "Stage 2 — draw CBC and wait for Hgb result before calling blood bank.",
+                "Stage 3 — activate Massive Transfusion Protocol (1:1:1 PRBC:FFP:Platelets), call SBAR escalation with QBL/stage/VS/contraindications, prepare OR transfer, and warm IV fluids/blood.",
+                "Stage 1 — give 2 L of cold normal saline and reassess in 15 minutes.",
+                "Stage 3 — request PRBCs only (no plasma or platelets until INR >2.0)."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "stage 3"
+                ],
+                [
+                  "mtp",
+                  "massive transfusion",
+                  "1:1:1",
+                  "1 to 1 to 1"
+                ],
+                [
+                  "or",
+                  "operating room",
+                  "sbar",
+                  "warm"
+                ]
+              ],
+              "rationale": "QBL >1,500 mL with hemodynamic instability (BP 82/46, HR 128, SI 1.56) is Stage 3 PPH. Activate MTP at 1:1:1 (PRBC:FFP:Plt), restate cumulative QBL/stage/VS/contraindications (SBAR for arriving team), warm products, and prep for OR.",
+              "teachingPearl": "Excess crystalloid without balanced blood products dilutes clotting factors and drives the lethal triad (hypothermia, acidosis, coagulopathy).",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Waiting for labs or giving unbalanced PRBCs/crystalloid accelerates dilutional coagulopathy and DIC.",
+              "nextStepId": "pph_rn_6"
+            },
+            {
+              "stepId": "pph_rn_6",
+              "stepNumber": 6,
+              "timeSec": 960,
+              "timeLabel": "16:00",
+              "timerLimitSec": 45,
+              "vignette": "STAT labs return during MTP resuscitation: Hgb 7.4, Platelets 88k, Fibrinogen 145 mg/dL, ionized Ca2+ 0.92 mmol/L.",
+              "prompt": "Which critical lab abnormality requires immediate targeted replacement during PPH?",
+              "options": [
+                "Fibrinogen 145 mg/dL (<200 mg/dL target) → request/administer cryoprecipitate, and replete IV calcium for low ionized Ca2+.",
+                "Fibrinogen 145 mg/dL is normal in term pregnancy — no cryoprecipitate needed until <100 mg/dL.",
+                "Platelets 88k require immediate 4-pack platelet transfusion before anything else.",
+                "No replacement needed while 1:1:1 MTP is running."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "fibrinogen",
+                  "145",
+                  "200"
+                ],
+                [
+                  "cryo",
+                  "cryoprecipitate"
+                ],
+                [
+                  "calcium",
+                  "ca"
+                ]
+              ],
+              "rationale": "Term pregnancy baseline fibrinogen is 400–600 mg/dL; fibrinogen <200 mg/dL is the strongest early predictor of severe PPH/coagulopathy and requires cryoprecipitate. Citrate in banked blood chelates calcium, so replete low ionized Ca2+.",
+              "teachingPearl": "In obstetrics, fibrinogen <200 mg/dL is an emergency threshold — never use the non-pregnant <100 mg/dL cutoff.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Untreated hypofibrinogenemia prevents stable clot formation despite surgical or device control.",
+              "nextStepId": null
+            }
+          ]
+        },
+        "physician": {
+          "role": "physician",
+          "roleLabel": "OB Physician (MD/DO) Track",
+          "steps": [
+            {
+              "stepId": "pph_md_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 45,
+              "vignette": "Called urgently to L&D 15 min after SVD of a 4,200 g infant. Patient has cHTN and asthma. QBL is 650 mL, HR 116, BP 100/62, fundus boggy.",
+              "prompt": "What is your immediate bedside diagnostic and therapeutic sequence?",
+              "options": [
+                "Order oxytocin infusion only and wait 15 minutes before doing an exam.",
+                "Perform simultaneous bimanual exam/massage to assess all Four T's (Tone, Trauma, Tissue, Thrombin), verify empty cavity/inspect cervix & vagina, ensure IV oxytocin + 2 large-bore IVs + Foley.",
+                "Order Methergine 0.2 mg IM and transfer straight to IR.",
+                "Pack the vagina with gauze without examining the cavity."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "four t",
+                  "4 t",
+                  "tone",
+                  "trauma",
+                  "tissue",
+                  "thrombin"
+                ],
+                [
+                  "bimanual",
+                  "exam",
+                  "laceration",
+                  "retained",
+                  "cavity"
+                ],
+                [
+                  "oxytocin",
+                  "pitocin"
+                ]
+              ],
+              "rationale": "Live PP-01 emphasizes: Tone is first, but evaluate Trauma, Tissue, and Thrombin in the same minute via bimanual exam while running first-line uterotonic and securing access/bladder emptying.",
+              "teachingPearl": "Missing a high cervical laceration or retained placental lobe while chasing 'atony' is a classic PPH pitfall.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Missed lacerations or retained tissue cause refractory hemorrhage despite escalating uterotonics.",
+              "nextStepId": "pph_md_2"
+            },
+            {
+              "stepId": "pph_md_2",
+              "stepNumber": 2,
+              "timeSec": 180,
+              "timeLabel": "3:00",
+              "timerLimitSec": 45,
+              "vignette": "Cavity is empty and no significant lacerations are found. Uterus remains atonic despite IV oxytocin; QBL is 920 mL. Patient has chronic HTN and asthma.",
+              "prompt": "What exact pharmacologic orders do you give right now?",
+              "options": [
+                "Methergine 0.2 mg IM + TXA 1 g IV.",
+                "Hemabate 0.25 mg IM + TXA 1 g IV.",
+                "Misoprostol 600–1,000 mcg SL/PO/PR ×1 + TXA 1 g IV over 10 min, and announce Pit + 2 checklist activation.",
+                "Repeat oxytocin 10 U IV push undiluted."
+              ],
+              "correctIndex": 2,
+              "acceptedKeywords": [
+                [
+                  "misoprostol",
+                  "cytotec"
+                ],
+                [
+                  "txa",
+                  "tranexamic",
+                  "1 g",
+                  "1 gram"
+                ],
+                [
+                  "pit + 2",
+                  "pit plus 2",
+                  "checklist"
+                ]
+              ],
+              "rationale": "Chronic HTN contraindicates Methergine; asthma contraindicates Hemabate. Misoprostol 600–1,000 mcg + TXA 1 g IV (within 3 h of birth) are both safe and indicated; starting a 2nd treatment triggers the Pit + 2 checklist.",
+              "teachingPearl": "Never give undiluted IV bolus oxytocin (acute hypotension/arrhythmia); always screen HTN and asthma before Methergine/Hemabate.",
+              "cardId": "FORMULARY",
+              "wrongChoiceConsequence": "Contraindicated uterotonics risk stroke (Methergine) or severe bronchospasm (Hemabate).",
+              "nextStepId": "pph_md_3"
+            },
+            {
+              "stepId": "pph_md_3",
+              "stepNumber": 3,
+              "timeSec": 360,
+              "timeLabel": "6:00",
+              "timerLimitSec": 45,
+              "vignette": "QBL reaches 1,180 mL with persistent uterine atony despite oxytocin, misoprostol, and TXA. Patient is stable enough for bedside intervention.",
+              "prompt": "Per the 2025 ACOG CPU and our service protocol, what is your next intervention?",
+              "options": [
+                "Wait until QBL crosses 1,500 mL before placing an intrauterine device.",
+                "Place JADA vacuum-induced system now (at 1,000–1,499 mL): confirm empty cavity, insert loop to fundus, fill cervical seal 60–120 mL, apply 80 ± 10 mmHg regulated vacuum (Bakri 300–500 mL if JADA unavailable).",
+                "Take patient directly to interventional radiology for uterine artery embolization.",
+                "Perform immediate bedside vaginal packing only."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "jada",
+                  "bakri",
+                  "device",
+                  "vacuum"
+                ],
+                [
+                  "1000",
+                  "1499",
+                  "early",
+                  "now"
+                ],
+                [
+                  "80",
+                  "60",
+                  "120",
+                  "seal"
+                ]
+              ],
+              "rationale": "The 2025 ACOG CPU recommends placing an intrauterine hemorrhage control device at 1,000–1,499 mL after uterotonics fail rather than waiting for 1,500 mL. Our service prefers JADA (vacuum 80 ± 10 mmHg); Bakri (300–500 mL) is the alternative.",
+              "teachingPearl": "Early device placement in the 1,000–1,499 mL window stops atony before consumptive coagulopathy sets in.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Waiting for 1,500 mL increases transfusion burden, ICU admission, and hysterectomy risk.",
+              "nextStepId": "pph_md_4"
+            },
+            {
+              "stepId": "pph_md_4",
+              "stepNumber": 4,
+              "timeSec": 600,
+              "timeLabel": "10:00",
+              "timerLimitSec": 45,
+              "vignette": "Five minutes after JADA placement, canister fills rapidly, QBL is 1,700 mL, HR 132, BP 78/44, and patient becomes confused.",
+              "prompt": "What is your immediate Stage 3 escalation plan?",
+              "options": [
+                "Deflate and reposition JADA three times in the LDR while waiting for Hgb.",
+                "Activate MTP (1:1:1 PRBC:FFP:Plt), move immediately to the OR for laparotomy/surgical control, notify anesthesia & backup OB/gyn-onc, and use aortic compression if needed as a bridge.",
+                "Transfer to IR suite despite BP 78/44.",
+                "Give 3 L lactated Ringer's and observe for 20 minutes."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "mtp",
+                  "massive transfusion",
+                  "1:1:1"
+                ],
+                [
+                  "or",
+                  "operating room",
+                  "laparotomy",
+                  "surgery"
+                ],
+                [
+                  "aortic",
+                  "anesthesia",
+                  "backup"
+                ]
+              ],
+              "rationale": "Failed intrauterine device with QBL >1,500 mL and shock/confusion is Stage 3 PPH requiring immediate MTP (1:1:1) and OR transfer. IR is ONLY for hemodynamically stable patients with slow persistent bleeding.",
+              "teachingPearl": "External aortic compression buys critical minutes while mobilizing to the OR.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Taking an unstable patient to IR or lingering in the LDR risks exsanguination and cardiac arrest.",
+              "nextStepId": "pph_md_5"
+            },
+            {
+              "stepId": "pph_md_5",
+              "stepNumber": 5,
+              "timeSec": 840,
+              "timeLabel": "14:00",
+              "timerLimitSec": 45,
+              "vignette": "In the OR, STAT fibrinogen returns at 138 mg/dL, platelets 74k, INR 1.6. At laparotomy, the uterus is boggy with no uterine rupture or accreta; patient desires future fertility if safely possible.",
+              "prompt": "What simultaneous hemostatic and surgical sequence do you execute?",
+              "options": [
+                "Perform immediate hysterectomy without attempting uterine-sparing sutures or correcting fibrinogen.",
+                "Order cryoprecipitate (target fibrinogen ≥200 mg/dL) + continue 1:1:1 MTP, and perform stepwise surgical hemostasis (uterine artery ligation / O'Leary + B-Lynch compression suture), proceeding promptly to hysterectomy if refractory.",
+                "Close the abdomen and send to IR.",
+                "Give FFP only and wait 45 minutes before placing sutures."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "cryo",
+                  "cryoprecipitate",
+                  "fibrinogen",
+                  "200"
+                ],
+                [
+                  "b-lynch",
+                  "compression suture",
+                  "o'leary",
+                  "uterine artery ligation"
+                ],
+                [
+                  "hysterectomy",
+                  "refractory"
+                ]
+              ],
+              "rationale": "Correcting fibrinogen (<200 mg/dL → cryoprecipitate) alongside stepwise surgical control (O'Leary uterine artery ligation, B-Lynch compression suture) preserves fertility when effective, with a low threshold for definitive hysterectomy if bleeding continues.",
+              "teachingPearl": "Do not delay hysterectomy in a coagulopathic, unstable patient once conservative surgical steps fail.",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Surgical sutures fail if fibrinogen remains <200 mg/dL; delaying definitive surgery when refractory risks Stage 4 collapse.",
+              "nextStepId": "pph_md_6"
+            },
+            {
+              "stepId": "pph_md_6",
+              "stepNumber": 6,
+              "timeSec": 1080,
+              "timeLabel": "18:00",
+              "timerLimitSec": 45,
+              "vignette": "Hemostasis is achieved after B-Lynch + O'Leary sutures, 4 U PRBC, 4 U FFP, 1 pack Plt, and 2 pools cryoprecipitate. BP 112/68, HR 96, fibrinogen 240 mg/dL.",
+              "prompt": "What essential post-resuscitation disposition, concealed-bleed vigilance, and debrief steps complete management?",
+              "options": [
+                "Send to routine postpartum floor with q4h vitals and no further labs.",
+                "Close high-acuity monitoring (serial VS, UOP, QBL, repeat CBC/coags/Ca2+), low threshold for bedside ultrasound if VS worsen without visible bleeding (concealed hemorrhage), VTE prophylaxis plan once hemostatic, and multidisciplinary debrief.",
+                "Start therapeutic heparin immediately in recovery.",
+                "Skip debrief since bleeding stopped."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "monitor",
+                  "icu",
+                  "serial",
+                  "labs",
+                  "uop",
+                  "qbl"
+                ],
+                [
+                  "ultrasound",
+                  "concealed",
+                  "debrief"
+                ],
+                [
+                  "vte",
+                  "prophylaxis"
+                ]
+              ],
+              "rationale": "Post-Stage 3 PPH requires close hemodynamic/lab surveillance, vigilance for concealed intra-abdominal bleeding (wrong VS without floor blood → focused ultrasound early), VTE prophylaxis planning (post-PPH is high VTE risk once stable), and team debrief.",
+              "teachingPearl": "Live PP-01 pearl: 'Wrong VS without floor bleeding → focused ultrasound early; do not wait for a puddle.'",
+              "cardId": "PP-01",
+              "wrongChoiceConsequence": "Missed concealed intra-abdominal bleeding or unaddressed postpartum VTE risk causes preventable morbidity.",
+              "nextStepId": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenarioId": "shoulder_dystocia",
+      "title": "Shoulder Dystocia (HELPERR / ACOG PB 178)",
+      "summary": "Timed recognition, team callout, McRoberts + suprapubic pressure without fundal pressure, posterior arm & rotational maneuvers, and complete documentation + post-delivery PPH/sphincter watch.",
+      "liveCardIds": [
+        "LND-06",
+        "FD-LND-06",
+        "PP-01"
+      ],
+      "tracks": {
+        "nurse": {
+          "role": "nurse",
+          "roleLabel": "L&D RN Track",
+          "steps": [
+            {
+              "stepId": "sd_rn_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 30,
+              "vignette": "At 39w3d (GDM, EFW 4,150 g), the fetal head delivers and retracts tightly against the perineum ('turtle sign'). Gentle axial traction by the OB fails to deliver the anterior shoulder.",
+              "prompt": "What are your immediate first-10-second nursing actions?",
+              "options": [
+                "Coach the mother to push harder and apply firm fundal pressure.",
+                "Announce shoulder dystocia aloud, mark exact time-in on clock, call for extra L&D RNs, backup OB, anesthesia, and neonatal/NRP team, and instruct patient to STOP pushing until maneuvers are set.",
+                "Wait 60 seconds to see if the next contraction delivers the shoulder.",
+                "Prep the OR immediately before trying bedside maneuvers."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "time",
+                  "clock",
+                  "announce",
+                  "call"
+                ],
+                [
+                  "help",
+                  "neonatal",
+                  "nrp",
+                  "anesthesia",
+                  "backup"
+                ],
+                [
+                  "stop pushing"
+                ]
+              ],
+              "rationale": "Immediate recognition, calling time-in, summoning OB/anesthesia/neonatal teams, and halting maternal pushing prevent worsening shoulder impaction while setting up first-line maneuvers.",
+              "teachingPearl": "Turtle sign is a hint — the clinical definition is failure of the shoulder to deliver with gentle axial traction requiring additional maneuvers.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Continued pushing or fundal pressure jams the anterior shoulder harder against the symphysis pubis.",
+              "nextStepId": "sd_rn_2"
+            },
+            {
+              "stepId": "sd_rn_2",
+              "stepNumber": 2,
+              "timeSec": 20,
+              "timeLabel": "0:20",
+              "timerLimitSec": 30,
+              "vignette": "Help is arriving. The OB calls for first-line maneuvers (McRoberts + suprapubic pressure) with the fetal back on the maternal left (LOA — anterior shoulder is right, fetal face/sternum faces maternal right).",
+              "prompt": "How do you and your partner execute McRoberts and suprapubic pressure correctly?",
+              "options": [
+                "Flex maternal hips sharply onto abdomen (McRoberts) AND apply downward, lateral pressure just above the symphysis pubis directed toward the fetal face/sternum — NEVER on the fundus.",
+                "Apply pressure high on the uterine fundus straight down toward the pelvis.",
+                "Keep legs flat in stirrups and push straight down on the umbilicus.",
+                "Hyperflex maternal hips forcefully for 10 minutes without reassessment."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "mcroberts",
+                  "flex",
+                  "hips",
+                  "legs"
+                ],
+                [
+                  "suprapubic",
+                  "symphysis",
+                  "fetal face",
+                  "sternum"
+                ],
+                [
+                  "no fundal",
+                  "never fundal"
+                ]
+              ],
+              "rationale": "McRoberts flattens the sacral promontory and rotates the symphysis anteriorly; suprapubic pressure directed downward and laterally toward the fetal face/sternum adducts the anterior shoulder. Avoid prolonged/excessive hip flexion (symphyseal separation / LFCN neuropathy).",
+              "teachingPearl": "Get on a step stool if needed to apply effective downward-and-lateral suprapubic pressure — never drift upward onto the fundus.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Fundal pressure increases uterine rupture and permanent brachial plexus injury.",
+              "nextStepId": "sd_rn_3"
+            },
+            {
+              "stepId": "sd_rn_3",
+              "stepNumber": 3,
+              "timeSec": 60,
+              "timeLabel": "1:00",
+              "timerLimitSec": 30,
+              "vignette": "One minute has elapsed. McRoberts + continuous then rocking suprapubic pressure have not released the shoulder. The OB announces moving to internal maneuvers (delivering the posterior arm).",
+              "prompt": "What is your key nursing role during internal maneuvers?",
+              "options": [
+                "Release McRoberts completely and leave the room to fetch blood.",
+                "Call out the elapsed time ('1 minute'), record each maneuver and who performs it, lower bed/drop foot if needed, maintain patient calm/stop pushing, and have a 12–14 Fr soft catheter available if requested for posterior axilla sling.",
+                "Resume fundal pressure while the OB's hand is inside the vagina.",
+                "Apply lateral traction to the fetal head for the OB."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "time",
+                  "1 minute",
+                  "call out",
+                  "record",
+                  "document"
+                ],
+                [
+                  "maneuver",
+                  "posterior arm",
+                  "catheter",
+                  "sling"
+                ]
+              ],
+              "rationale": "Calling out 30–60 second intervals keeps the team aware of head-to-body time; real-time logging of exact maneuvers, times, and performers ensures accurate PB 178 documentation. A 12–14 Fr catheter may assist posterior axilla sling.",
+              "teachingPearl": "Time distortion is severe during emergencies — the RN timekeeper calling every 30–60 seconds is a critical safety anchor.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Unmonitored elapsed time delays escalation; undocumented maneuver sequences create major medicolegal and handoff gaps.",
+              "nextStepId": "sd_rn_4"
+            },
+            {
+              "stepId": "sd_rn_4",
+              "stepNumber": 4,
+              "timeSec": 120,
+              "timeLabel": "2:00",
+              "timerLimitSec": 30,
+              "vignette": "Two minutes elapsed. Posterior arm delivery and Rubin/Woods rotational maneuvers have not yet freed the shoulder. The patient has a light epidural and can move her legs with assistance.",
+              "prompt": "The OB asks to roll the patient for the Gaskin maneuver. How do you safely execute this?",
+              "options": [
+                "Refuse because any patient with an epidural cannot be moved.",
+                "Coordinate 2–3 staff to safely roll the patient onto hands and knees (all-fours) while protecting IV lines, epidural tubing, and fetal head, and continue calling elapsed time.",
+                "Roll the patient onto her back with Trendelenburg tilt.",
+                "Apply fundal pressure while rolling."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "gaskin",
+                  "all fours",
+                  "hands and knees",
+                  "roll"
+                ],
+                [
+                  "safe",
+                  "assist",
+                  "iv",
+                  "epidural",
+                  "time"
+                ]
+              ],
+              "rationale": "Gaskin all-fours widens the pelvic outlet and leverages gravity to disimpact the shoulder; with adequate staff assistance, it can be performed safely when the patient can be rolled.",
+              "teachingPearl": "If the patient cannot be rolled or Gaskin fails, anesthesia and OR backup must already be mobilized for last-resort maneuvers.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Failing to coordinate staff risks line dislodgement or patient fall; delaying escalation prolongs fetal hypoxia.",
+              "nextStepId": "sd_rn_5"
+            },
+            {
+              "stepId": "sd_rn_5",
+              "stepNumber": 5,
+              "timeSec": 155,
+              "timeLabel": "2:35",
+              "timerLimitSec": 30,
+              "vignette": "The posterior arm sweeps out on repeat attempt after repositioning and the infant delivers at 2 minutes 35 seconds (head-to-body interval 155 sec). The infant is limp and apneic.",
+              "prompt": "What are your immediate post-delivery nursing priorities for BOTH neonate and mother?",
+              "options": [
+                "Delay cord clamping for 2 minutes before handing the apneic infant to NRP.",
+                "Mark exact delivery time, hand infant immediately to NRP team for Golden Minute PPV, obtain paired umbilical cord blood gases (arterial & venous), and initiate active 3rd-stage PPH watch (11% PPH risk).",
+                "Skip cord gases if Apgar improves at 5 minutes.",
+                "Perform routine gentle postpartum care with no extra hemorrhage precautions."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "delivery time",
+                  "time out",
+                  "nrp",
+                  "neonatal"
+                ],
+                [
+                  "cord gas",
+                  "arterial",
+                  "venous"
+                ],
+                [
+                  "pph",
+                  "hemorrhage",
+                  "active third stage",
+                  "oxytocin"
+                ]
+              ],
+              "rationale": "Live LND-06 mandates recording exact delivery time (head-to-body interval), obtaining cord blood gases, handing off nonvigorous infant immediately to NRP, and preparing for PPH (11% incidence) and 4th-degree laceration (3.8%).",
+              "teachingPearl": "Never let relief after delivery of the baby distract the team from the 11% PPH risk immediately following shoulder dystocia.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Missing cord gases loses objective acid-base data; delayed PPH readiness allows rapid blood loss.",
+              "nextStepId": "sd_rn_6"
+            },
+            {
+              "stepId": "sd_rn_6",
+              "stepNumber": 6,
+              "timeSec": 300,
+              "timeLabel": "5:00",
+              "timerLimitSec": 45,
+              "vignette": "Infant responds to 30 sec of PPV and is now crying with symmetric arm movement. Maternal QBL is 420 mL and placenta delivered intact. You are completing the shoulder dystocia record with the OB.",
+              "prompt": "Which set of documentation items is REQUIRED per ACOG PB 178 / live LND-06?",
+              "options": [
+                "Only the head-to-body interval and Apgar scores.",
+                "Diagnosis time, delivery time (head-to-body interval), anterior shoulder side, maneuver sequence with timing & performers, gentle axial traction, episiotomy (if any), cord gases, neonatal exam, team present, and counseling.",
+                "Only which maneuver finally worked.",
+                "No special note is required because the infant recovered."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "head to body",
+                  "interval",
+                  "time"
+                ],
+                [
+                  "anterior shoulder",
+                  "maneuver",
+                  "sequence"
+                ],
+                [
+                  "cord gas",
+                  "neonatal",
+                  "team",
+                  "counseling"
+                ]
+              ],
+              "rationale": "Complete, contemporaneous documentation of every PB 178 element (times, anterior shoulder, maneuvers/performers, traction, cord gases, neonatal exam, team, counseling) is mandatory for clinical continuity and quality/safety review.",
+              "teachingPearl": "Huddle with the OB right after stabilization so nursing and physician timestamps and anterior-shoulder laterality match 100%.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Incomplete or discrepant timestamps between RN and MD notes impair quality review and neonatal handoff.",
+              "nextStepId": null
+            }
+          ]
+        },
+        "physician": {
+          "role": "physician",
+          "roleLabel": "OB Physician (MD/DO) Track",
+          "steps": [
+            {
+              "stepId": "sd_md_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 30,
+              "vignette": "39w3d GDM patient (EFW 4,150 g). Fetal head delivers in LOA with turtle sign; gentle axial traction does not deliver the anterior shoulder.",
+              "prompt": "What do you announce and direct in the first 15 seconds?",
+              "options": [
+                "Apply firm downward lateral traction while instructing the nurse to push on the fundus.",
+                "Call 'shoulder dystocia', ask RN to start timer and summon OB backup/anesthesia/NRP, tell patient to stop pushing, and initiate McRoberts + suprapubic pressure directed toward the fetal face/sternum.",
+                "Immediately cut a midline episiotomy before trying McRoberts.",
+                "Wait for the next uterine contraction before intervening."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "shoulder dystocia",
+                  "call",
+                  "timer",
+                  "help"
+                ],
+                [
+                  "stop pushing"
+                ],
+                [
+                  "mcroberts",
+                  "suprapubic"
+                ]
+              ],
+              "rationale": "Live LND-06: Call it, mark time-in, call extra hands/anesthesia/neonatal team, stop pushing, NO fundal pressure, NO lateral-only traction, and start McRoberts + suprapubic pressure first.",
+              "teachingPearl": "Episiotomy does not relieve bony shoulder impaction; reserve it only if needed for space during internal maneuvers.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Excessive lateral traction causes brachial plexus injury; fundal pressure worsens impaction.",
+              "nextStepId": "sd_md_2"
+            },
+            {
+              "stepId": "sd_md_2",
+              "stepNumber": 2,
+              "timeSec": 45,
+              "timeLabel": "0:45",
+              "timerLimitSec": 30,
+              "vignette": "45 seconds elapsed. Proper McRoberts + continuous and rocking suprapubic pressure have not released the anterior shoulder.",
+              "prompt": "Per live LND-06 maneuver order, what is your NEXT maneuver?",
+              "options": [
+                "Deliver the posterior arm (enter posteriorly, flex elbow, sweep forearm across fetal chest; consider 12–14 Fr soft catheter posterior axilla sling if arm cannot be reached).",
+                "Proceed directly to Zavanelli maneuver.",
+                "Apply stronger downward traction on the fetal head.",
+                "Attempt symphysiotomy immediately."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "posterior arm",
+                  "sweep",
+                  "elbow",
+                  "forearm"
+                ],
+                [
+                  "sling",
+                  "catheter",
+                  "axilla"
+                ]
+              ],
+              "rationale": "Live LND-06 / ACOG PB 178 prioritizes posterior arm delivery next after McRoberts + suprapubic pressure because it directly reduces bisacromial diameter with high success. A 12–14 Fr soft catheter posterior axilla sling is an evidence-based adjunct.",
+              "teachingPearl": "Delivering the posterior arm reduces the bisacromial diameter by ~2–3 cm, allowing the anterior shoulder to drop below the symphysis.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Skipping directly to last-resort maneuvers or pulling harder increases maternal and neonatal trauma.",
+              "nextStepId": "sd_md_3"
+            },
+            {
+              "stepId": "sd_md_3",
+              "stepNumber": 3,
+              "timeSec": 90,
+              "timeLabel": "1:30",
+              "timerLimitSec": 30,
+              "vignette": "90 seconds elapsed. The posterior arm is tightly extended behind the fetal back and cannot be easily swept across the chest.",
+              "prompt": "Which internal rotational maneuvers do you execute next, and in what direction?",
+              "options": [
+                "Rubin II (pressure on posterior aspect of anterior shoulder toward fetal chest to adduct) and/or Woods corkscrew (pressure on anterior aspect of posterior shoulder to rotate 180°), or Reverse Woods.",
+                "Pull posteriorly on the fetal chin to rotate the head 180°.",
+                "Apply fundal pressure combined with Woods screw.",
+                "Push the anterior shoulder further into the symphysis."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "rubin",
+                  "woods",
+                  "corkscrew",
+                  "reverse woods",
+                  "rotational"
+                ],
+                [
+                  "adduct",
+                  "rotate",
+                  "180",
+                  "shoulder"
+                ]
+              ],
+              "rationale": "Rubin II (posterior aspect of anterior shoulder) adducts the shoulder; adding Woods corkscrew (anterior aspect of posterior shoulder) rotates the shoulders into the oblique diameter. Reverse Woods rotates in the opposite direction.",
+              "teachingPearl": "Never twist the fetal head/neck to rotate the shoulders — all rotational force must be applied directly to the fetal shoulders.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Twisting the head causes cervical spine/brachial plexus injury without rotating the impacted shoulders.",
+              "nextStepId": "sd_md_4"
+            },
+            {
+              "stepId": "sd_md_4",
+              "stepNumber": 4,
+              "timeSec": 150,
+              "timeLabel": "2:30",
+              "timerLimitSec": 30,
+              "vignette": "2 minutes 30 seconds elapsed. Rotational maneuvers and Gaskin all-fours have failed; backup OB and anesthesia are now in the room.",
+              "prompt": "Which last-resort maneuvers are supported by ACOG PB 178 / live LND-06 when standard maneuvers fail?",
+              "options": [
+                "Continue repeating McRoberts alone for another 5 minutes.",
+                "Zavanelli maneuver (cephalic replacement + immediate cesarean), abdominal rescue, intentional clavicle fracture, or symphysiotomy — only with help already in the room.",
+                "High-force vacuum extraction on the delivered head.",
+                "Wait for spontaneous expulsion."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "zavanelli",
+                  "cephalic replacement"
+                ],
+                [
+                  "abdominal rescue",
+                  "clavicle fracture",
+                  "symphysiotomy"
+                ]
+              ],
+              "rationale": "Live LND-06 lists Zavanelli, abdominal rescue, intentional clavicle fracture, and symphysiotomy as last-resort options when standard maneuvers fail and surgical/anesthesia help is present.",
+              "teachingPearl": "If Zavanelli is chosen, flex the head back to OA/OP, reverse cardinal movements, maintain upward pressure, give uterine relaxant (terbutaline/nitroglycerin), and perform immediate cesarean.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Prolonged unresolved impaction (>5 min) carries rapidly rising risk of hypoxic-ischemic encephalopathy and neonatal death.",
+              "nextStepId": "sd_md_5"
+            },
+            {
+              "stepId": "sd_md_5",
+              "stepNumber": 5,
+              "timeSec": 185,
+              "timeLabel": "3:05",
+              "timerLimitSec": 30,
+              "vignette": "On repeat posterior arm attempt with episiotomy for space, the posterior arm delivers and the infant is born at 3 min 05 sec. NRP team is resuscitating.",
+              "prompt": "What are your immediate maternal post-delivery clinical priorities?",
+              "options": [
+                "Walk out to dictate immediately; let the nurse handle the placenta.",
+                "Active management of 3rd stage (11% PPH risk → open PP-01 if bleeding), obtain paired cord gases, and perform a meticulous digital rectal exam to inspect the anal sphincter (3.8% 4th-degree laceration risk).",
+                "Skip rectal exam unless visible rectal mucosa is torn.",
+                "Discharge patient early if bleeding looks light."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "pph",
+                  "11%",
+                  "active third stage",
+                  "hemorrhage"
+                ],
+                [
+                  "sphincter",
+                  "fourth degree",
+                  "4th degree",
+                  "rectal exam",
+                  "laceration"
+                ],
+                [
+                  "cord gas"
+                ]
+              ],
+              "rationale": "ACOG PB 178 / live LND-06 highlight elevated risks of PPH (11%) and 4th-degree laceration (3.8%) after shoulder dystocia. Active 3rd-stage management, paired cord gases, and thorough anal sphincter inspection are mandatory.",
+              "teachingPearl": "Occult OASIS (3rd/4th-degree) tears are easily missed without a systematic digital rectal exam after internal maneuvers.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Unrecognized OASIS leads to anal incontinence; unpreparedness for PPH delays Stage 1 treatment.",
+              "nextStepId": "sd_md_6"
+            },
+            {
+              "stepId": "sd_md_6",
+              "stepNumber": 6,
+              "timeSec": 360,
+              "timeLabel": "6:00",
+              "timerLimitSec": 45,
+              "vignette": "Mother is stable (EBL 450 mL, 2nd-degree laceration repaired) and infant is stable in the nursery. You are counseling the patient and completing your delivery note.",
+              "prompt": "What future-pregnancy counseling (recurrence & planned cesarean thresholds) and documentation must be included?",
+              "options": [
+                "Tell her shoulder dystocia never recurs and requires no special counseling.",
+                "Document all PB 178 elements (times, head-to-body interval, anterior shoulder, maneuvers/timing/performers, traction, cord gases, neonatal exam, team, counseling) and counsel on 1–17% recurrence risk (planned CS considered at EFW ≥4,500 g with diabetes or ≥5,000 g without diabetes).",
+                "Recommend mandatory scheduled cesarean for any future fetus >3,500 g.",
+                "Omit anterior shoulder laterality from the note."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "1-17%",
+                  "1 to 17",
+                  "recurrence"
+                ],
+                [
+                  "4500",
+                  "5000",
+                  "cesarean"
+                ],
+                [
+                  "head to body",
+                  "anterior shoulder",
+                  "maneuver",
+                  "document"
+                ]
+              ],
+              "rationale": "Live LND-06 cites recurrence risk of 1–17% and ACOG planned cesarean counseling thresholds (EFW ≥4,500 g with diabetes; ≥5,000 g without diabetes — not for every 4,000 g fetus), alongside full PB 178 documentation.",
+              "teachingPearl": "Clear, empathetic bedside debriefing with the family plus synchronized RN/MD documentation is best practice after every shoulder dystocia.",
+              "cardId": "LND-06",
+              "wrongChoiceConsequence": "Omitted recurrence counseling or incomplete documentation compromises future pregnancy planning and clinical safety.",
+              "nextStepId": null
+            }
+          ]
+        }
+      }
+    },
+    {
+      "scenarioId": "hypertensive_crisis_eclampsia",
+      "title": "Hypertensive Crisis & Eclampsia (ACOG PB 222 / CO 767)",
+      "summary": "15-minute severe BP confirmation clock, 30–60 min treatment window, simultaneous MgSO4 start, CO 767 antihypertensive ladders (plus stimulant-toxicity exception), eclamptic seizure stabilization, and Mg toxicity rescue.",
+      "liveCardIds": [
+        "ANT-04",
+        "FD-ANT-04",
+        "ANT-11",
+        "FD-ANT-11",
+        "ANT-SUD",
+        "FORMULARY"
+      ],
+      "tracks": {
+        "nurse": {
+          "role": "nurse",
+          "roleLabel": "L&D RN Track",
+          "steps": [
+            {
+              "stepId": "htn_rn_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 45,
+              "vignette": "A 35w2d G1P0 presents to OBED with headache and visual spots. Initial BP is 166/112 mmHg (proper cuff size, seated/left lateral). No IV access yet.",
+              "prompt": "What is the exact BP confirmation clock and treatment window per live ANT-04 / FD-ANT-04?",
+              "options": [
+                "Recheck BP in 4 hours; treat only if proteinuria returns positive.",
+                "Recheck BP within 15 minutes to confirm persistent severe-range BP (≥160/110); once confirmed, administer first-line antihypertensive within 30–60 minutes (as soon as possible) AND prepare MgSO4 simultaneously.",
+                "Wait 60 minutes to recheck BP, then treat within 2 hours.",
+                "Treat immediately with sublingual nifedipine without rechecking."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "15 min",
+                  "15 minutes",
+                  "recheck",
+                  "confirm"
+                ],
+                [
+                  "30",
+                  "60",
+                  "minutes",
+                  "treat"
+                ],
+                [
+                  "magnesium",
+                  "mgso4",
+                  "antihypertensive"
+                ]
+              ],
+              "rationale": "Severe-range BP (≥160 systolic OR ≥110 diastolic) must be confirmed on recheck within 15 minutes and treated within 30–60 minutes of confirmation. Start MgSO4 with the first antihypertensive once confirmed in preeclampsia — do not wait for labs.",
+              "teachingPearl": "Never puncture or give nifedipine sublingually (unpredictable precipitous hypotension and fetal compromise).",
+              "cardId": "ANT-04",
+              "wrongChoiceConsequence": "Waiting 4 hours or for lab results leaves the patient at high risk for hemorrhagic stroke and eclampsia.",
+              "nextStepId": "htn_rn_2"
+            },
+            {
+              "stepId": "htn_rn_2",
+              "stepNumber": 2,
+              "timeSec": 600,
+              "timeLabel": "10:00",
+              "timerLimitSec": 45,
+              "vignette": "Repeat BP at 10 minutes is 168/114 mmHg. You are still attempting IV access (difficult sticks). Patient is awake, alert, and able to swallow safely; no history of stimulant use.",
+              "prompt": "Per CO 767 / live FORMULARY, what is the local default first-line antihypertensive when NO IV access is present, and what is the exact recheck interval?",
+              "options": [
+                "PO Nifedipine IR 10 mg swallowed whole → recheck BP in 20 minutes (next steps: 20 mg → 20 min → 20 mg → 20 min → switch to labetalol 20 mg IV + emergency consult).",
+                "PO Nifedipine XL 30 mg → recheck BP in 60 minutes.",
+                "Wait until anesthesia places a central line before giving any BP medication.",
+                "PO Labetalol 100 mg → recheck BP in 4 hours."
+              ],
+              "correctIndex": 0,
+              "acceptedKeywords": [
+                [
+                  "nifedipine",
+                  "ir",
+                  "immediate release",
+                  "10 mg"
+                ],
+                [
+                  "swallow",
+                  "whole",
+                  "po",
+                  "oral"
+                ],
+                [
+                  "20 min",
+                  "20 minutes"
+                ]
+              ],
+              "rationale": "Live FORMULARY & ANT-11: PO nifedipine IR (Box 1: 10 mg → 20 min → 20 mg → 20 min → 20 mg → 20 min → switch to labetalol 20 mg IV + emergency consult) is the local default when no IV access is present. Swallow whole; never SL/punctured.",
+              "teachingPearl": "Do not delay first-line severe BP treatment while struggling with a difficult IV — oral IR nifedipine works within 10–20 minutes.",
+              "cardId": "FORMULARY",
+              "wrongChoiceConsequence": "Extended-release nifedipine (XL) is too slow for acute hypertensive crisis; delaying treatment breaches the 60-minute safety clock.",
+              "nextStepId": "htn_rn_3"
+            },
+            {
+              "stepId": "htn_rn_3",
+              "stepNumber": 3,
+              "timeSec": 1200,
+              "timeLabel": "20:00",
+              "timerLimitSec": 45,
+              "vignette": "IV access is now established. BP dropped to 152/98 after PO nifedipine 10 mg. The OB orders magnesium sulfate for seizure prophylaxis.",
+              "prompt": "Does the BP improvement to 152/98 cancel magnesium sulfate? What is the exact IV loading and maintenance regimen?",
+              "options": [
+                "Yes — cancel MgSO4 now that BP is <160/110.",
+                "No — BP improvement does NOT cancel MgSO4. Give 4–6 g IV load over 20–30 min, followed by 2 g/hr (1–2 g/hr) IV maintenance, and place Foley for strict I/O.",
+                "Give MgSO4 10 g IV push over 5 minutes.",
+                "Hold MgSO4 until AST/ALT and platelets return."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "no",
+                  "do not cancel",
+                  "start",
+                  "continue"
+                ],
+                [
+                  "4",
+                  "6",
+                  "g",
+                  "load",
+                  "20",
+                  "30"
+                ],
+                [
+                  "2 g/hr",
+                  "2 g/h",
+                  "1-2 g",
+                  "maintenance"
+                ]
+              ],
+              "rationale": "Live ANT-04 explicitly states: 'A BP that falls below the severe range after treatment does not cancel the magnesium decision.' Load 4–6 g IV over 20–30 min (formulary), then 1–2 g/hr maintenance; monitor strict UOP, RR, SpO2, and DTRs.",
+              "teachingPearl": "Magnesium is for seizure prophylaxis, NOT blood pressure control — always track the BP clock and MgSO4 separately.",
+              "cardId": "ANT-04",
+              "wrongChoiceConsequence": "Canceling MgSO4 after a BP drop leaves a severe-preeclampsia patient unprotected against eclampsia.",
+              "nextStepId": "htn_rn_4"
+            },
+            {
+              "stepId": "htn_rn_4",
+              "stepNumber": 4,
+              "timeSec": 1800,
+              "timeLabel": "30:00",
+              "timerLimitSec": 30,
+              "vignette": "Before the MgSO4 load finishes, the patient suddenly develops a generalized tonic-clonic seizure. FHR tracing drops to 80 bpm for 2 minutes.",
+              "prompt": "What are your immediate bedside nursing actions DURING the eclamptic seizure?",
+              "options": [
+                "Insert a bite block into her mouth and immediately wheel her to the OR for crash cesarean.",
+                "Call for help, protect airway/prevent injury (padded rails, nothing in mouth), roll to left lateral position, apply 100% O2, suction ready, monitor SpO2/BP/HR, and do NOT deliver mid-seizure.",
+                "Hold the patient flat on her back to keep the EFM transducer in place.",
+                "Give PO nifedipine 20 mg immediately."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "help",
+                  "rails",
+                  "nothing in mouth",
+                  "protect"
+                ],
+                [
+                  "left lateral",
+                  "oxygen",
+                  "o2",
+                  "suction"
+                ],
+                [
+                  "do not deliver",
+                  "stabilize"
+                ]
+              ],
+              "rationale": "Live ANT-11: ABCs first — padded rails, nothing in mouth, left lateral decubitus, suction, O2, vitals. Most eclamptic seizures are self-limited; prolonged fetal decels/bradycardia are expected and recover with maternal stabilization. Never rush to deliver mid-seizure.",
+              "teachingPearl": "Fetal bradycardia during an eclamptic seizure is driven by maternal hypoxia/acidosis — resuscitating the mother resuscitates the fetus.",
+              "cardId": "ANT-11",
+              "wrongChoiceConsequence": "Crash cesarean during an active seizure risks severe maternal hypoxia, aspiration, and uncontrolled hemorrhage; oral meds cause aspiration.",
+              "nextStepId": "htn_rn_5"
+            },
+            {
+              "stepId": "htn_rn_5",
+              "stepNumber": 5,
+              "timeSec": 2700,
+              "timeLabel": "45:00",
+              "timerLimitSec": 45,
+              "vignette": "Seizure stopped after 90 seconds, FHR recovered to 140 Cat I, and patient is now on MgSO4 2 g/hr. BP spikes again to 172/112 while she is post-ictal/drowsy. She has no asthma, heart block, or stimulant use.",
+              "prompt": "Which antihypertensive ladder is appropriate now, and what is the exact Step 1 dose and recheck time?",
+              "options": [
+                "PO Nifedipine IR 10 mg even though she is post-ictal and drowsy.",
+                "IV Labetalol (Box 3): 20 mg IV over 2 min → recheck BP in 10 min (then 40 mg → 10 min → 80 mg → 10 min → switch to hydralazine 10 mg IV).",
+                "IV Labetalol 80 mg first dose over 30 seconds.",
+                "IV Hydralazine 20 mg first dose → recheck in 5 min."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "labetalol",
+                  "20 mg",
+                  "iv"
+                ],
+                [
+                  "10 min",
+                  "10 minutes"
+                ],
+                [
+                  "40",
+                  "80",
+                  "hydralazine"
+                ]
+              ],
+              "rationale": "Post-seizure/drowsy patients must NOT receive oral nifedipine (aspiration risk). With IV access and no contraindications, IV labetalol (Box 3: 20 → 40 → 80 mg q10 min, then hydralazine 10 mg IV) is the local default.",
+              "teachingPearl": "Climb ONE CO 767 ladder cleanly and stop as soon as BP falls below 160/110.",
+              "cardId": "ANT-11",
+              "wrongChoiceConsequence": "Giving PO meds to a drowsy post-ictal patient risks aspiration; starting at 80 mg labetalol risks precipitous hypotension.",
+              "nextStepId": "htn_rn_6"
+            },
+            {
+              "stepId": "htn_rn_6",
+              "stepNumber": 6,
+              "timeSec": 5400,
+              "timeLabel": "90:00",
+              "timerLimitSec": 45,
+              "vignette": "Two hours later on MgSO4 2 g/hr, urine output drops to 18 mL/hr, deep tendon reflexes are ABSENT, and respiratory rate slows to 10/min (SpO2 91%). Pulse is strong.",
+              "prompt": "What is your immediate MgSO4 toxicity rescue action?",
+              "options": [
+                "Decrease MgSO4 to 1 g/hr and recheck reflexes in 1 hour.",
+                "STOP MgSO4 infusion immediately, call OB/anesthesia, support airway/oxygen, and administer Calcium Gluconate 10% 1 g (10 mL) IV over 3 minutes (and send stat Mg level & creatinine).",
+                "Give Calcium Gluconate 30 mL IV push immediately even though she has a pulse.",
+                "Give naloxone 0.4 mg IV and continue MgSO4."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "stop",
+                  "magnesium",
+                  "mgso4"
+                ],
+                [
+                  "calcium gluconate",
+                  "1 g",
+                  "1 gram",
+                  "10 ml"
+                ],
+                [
+                  "3 min",
+                  "airway",
+                  "oxygen"
+                ]
+              ],
+              "rationale": "Absent DTRs (~9 mg/dL) and respiratory depression (~12 mg/dL) with oliguria indicate acute MgSO4 toxicity. Stop MgSO4 immediately, support airway/ventilation, and give Calcium Gluconate 10% 1 g (10 mL) IV over 3 min (30 mL / ~3 g is the cardiac arrest dose per SYS-04).",
+              "teachingPearl": "Always keep 10% Calcium Gluconate at the bedside of every patient on MgSO4; oliguria (<30 mL/hr) is the #1 precursor to toxicity.",
+              "cardId": "ANT-11",
+              "wrongChoiceConsequence": "Continuing MgSO4 with lost DTRs and RR 10 progresses rapidly to respiratory arrest and cardiac arrest (~30 mg/dL).",
+              "nextStepId": null
+            }
+          ]
+        },
+        "physician": {
+          "role": "physician",
+          "roleLabel": "OB Physician (MD/DO) Track",
+          "steps": [
+            {
+              "stepId": "htn_md_1",
+              "stepNumber": 1,
+              "timeSec": 0,
+              "timeLabel": "0:00",
+              "timerLimitSec": 45,
+              "vignette": "35w2d G1P0 has confirmed severe-range BP 168/114 (rechecked at 10 min) with headache and visual changes. Urine drug screen is NOT yet back, but partner reports she smoked methamphetamine 3 hours ago; she is tachycardic (HR 124) and agitated.",
+              "prompt": "How does suspected acute methamphetamine/stimulant toxicity modify your severe-BP medication choice per live ANT-SUD + ANT-04?",
+              "options": [
+                "Start IV labetalol 20 mg first-line because IV access is present.",
+                "AVOID beta-blockers including labetalol during acute stimulant toxicity; give IV lorazepam first-line for sympathomimetic HTN/agitation, and use PO nifedipine IR or IV hydralazine on ANT-04 ladders for persistent severe-range BP (plus evaluate/treat for preeclampsia & abruption).",
+                "Withhold all antihypertensives because the HTN is drug-induced.",
+                "Give propranolol 1 mg IV to slow her heart rate."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "avoid beta",
+                  "no labetalol",
+                  "avoid labetalol"
+                ],
+                [
+                  "lorazepam",
+                  "ativan",
+                  "benzodiazepine"
+                ],
+                [
+                  "nifedipine",
+                  "hydralazine"
+                ]
+              ],
+              "rationale": "Live ANT-SUD: Acute methamphetamine/cocaine intoxication mimics severe preeclampsia/abruption. Local policy uses IV lorazepam first-line for sympathomimetic HTN/agitation, and nifedipine IR or hydralazine for severe-range BP — AVOID beta-blockers (including labetalol) during acute stimulant toxicity.",
+              "teachingPearl": "Always evaluate for concurrent preeclampsia and placental abruption in stimulant-exposed patients — never assume BP is 'just meth.'",
+              "cardId": "ANT-SUD",
+              "wrongChoiceConsequence": "Beta-blockers in acute stimulant toxicity can cause unopposed alpha-adrenergic vasoconstriction and worsened coronary/cerebral ischemia.",
+              "nextStepId": "htn_md_2"
+            },
+            {
+              "stepId": "htn_md_2",
+              "stepNumber": 2,
+              "timeSec": 600,
+              "timeLabel": "10:00",
+              "timerLimitSec": 45,
+              "vignette": "Now consider a separate 34w4d G1P0 with confirmed severe preeclampsia (BP 170/112 ×2, no stimulant use, no asthma). You start IV labetalol 20 mg and BP improves to 148/94. Labs are still pending.",
+              "prompt": "What is your decision on magnesium sulfate right now?",
+              "options": [
+                "Hold MgSO4 because BP responded to labetalol.",
+                "Start MgSO4 immediately (4–6 g IV load over 20–30 min, then 2 g/hr maintenance) — do NOT wait for labs or cancel because BP improved.",
+                "Wait for 24-hour urine protein before starting MgSO4.",
+                "Give oral levetiracetam instead of MgSO4."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "start",
+                  "magnesium",
+                  "mgso4",
+                  "immediately"
+                ],
+                [
+                  "4",
+                  "6",
+                  "g",
+                  "load"
+                ],
+                [
+                  "2 g/hr",
+                  "2 g/h",
+                  "1-2 g"
+                ]
+              ],
+              "rationale": "Live ANT-04: Once severe-range BP is confirmed in preeclampsia/suspected preeclampsia, start MgSO4 simultaneously with the first antihypertensive. Do not wait for labs, and BP reduction does not cancel MgSO4.",
+              "teachingPearl": "Proteinuria is NOT required to diagnose preeclampsia when severe features (severe BP, Plt <100k, Cr >1.1, AST/ALT ≥2×, pulmonary edema, cerebral/visual symptoms) are present.",
+              "cardId": "ANT-04",
+              "wrongChoiceConsequence": "Delaying MgSO4 for labs or canceling after BP response leaves the patient vulnerable to eclamptic seizure.",
+              "nextStepId": "htn_md_3"
+            },
+            {
+              "stepId": "htn_md_3",
+              "stepNumber": 3,
+              "timeSec": 1200,
+              "timeLabel": "20:00",
+              "timerLimitSec": 45,
+              "vignette": "Despite IV labetalol 20 mg → 40 mg → 80 mg (q10 min intervals), BP remains 166/110 mmHg.",
+              "prompt": "Per the exact CO 767 Box 3 ladder (live ANT-11 / FORMULARY), what is your next step?",
+              "options": [
+                "Give another 80 mg IV labetalol every 10 minutes indefinitely.",
+                "Switch to Hydralazine 10 mg IV over 2 min → recheck BP in 20 min; if still severe, initiate emergency MFM / Critical Care / Anesthesia consult.",
+                "Switch to IV nitroprusside immediately on the L&D floor.",
+                "Stop treating and recheck in 1 hour."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "hydralazine",
+                  "10 mg",
+                  "iv"
+                ],
+                [
+                  "20 min",
+                  "20 minutes"
+                ],
+                [
+                  "consult",
+                  "emergency"
+                ]
+              ],
+              "rationale": "CO 767 Box 3 (live ANT-11 / FORMULARY): Labetalol 20 → 40 → 80 mg q10 min → switch to Hydralazine 10 mg IV → recheck 20 min → if still severe, emergency consult (max cumulative labetalol 300 mg PB 222 / 220 mg CMQCC).",
+              "teachingPearl": "Knowing the exact switch step prevents therapeutic inertia and excessive cumulative labetalol dosing.",
+              "cardId": "ANT-11",
+              "wrongChoiceConsequence": "Exceeding labetalol caps risks maternal/fetal bradycardia and hypotension without breaking refractory severe HTN.",
+              "nextStepId": "htn_md_4"
+            },
+            {
+              "stepId": "htn_md_4",
+              "stepNumber": 4,
+              "timeSec": 2400,
+              "timeLabel": "40:00",
+              "timerLimitSec": 45,
+              "vignette": "While on maintenance MgSO4 2 g/hr, the patient has a recurrent generalized tonic-clonic seizure lasting 60 seconds. Airway is protected, left lateral, O2 on, FHR dipping to 90 bpm.",
+              "prompt": "What is the exact first-line pharmacologic treatment for a recurrent eclamptic seizure ON magnesium, and what if she keeps seizing?",
+              "options": [
+                "Rush straight to crash cesarean without giving additional MgSO4.",
+                "Give an additional MgSO4 bolus of 2–4 g IV over 5 minutes; if refractory (still seizing 20 min after bolus or >2 recurrences), use lorazepam 4 mg IV, diazepam 5–10 mg IV, or phenytoin 15–20 mg/kg IV (≤50 mg/min), prepare airway/ICU, and obtain head imaging.",
+                "Stop MgSO4 completely because it 'failed.'",
+                "Give Calcium Gluconate 1 g IV to stop the seizure."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "2",
+                  "4",
+                  "g",
+                  "bolus",
+                  "magnesium",
+                  "mgso4"
+                ],
+                [
+                  "lorazepam",
+                  "diazepam",
+                  "phenytoin",
+                  "refractory"
+                ],
+                [
+                  "imaging",
+                  "airway",
+                  "icu"
+                ]
+              ],
+              "rationale": "Live ANT-11 (PB 222): Recurrent seizure on MgSO4 gets an additional 2–4 g IV bolus over 5 min. Refractory seizures (>20 min or >2 recurrences) require lorazepam 4 mg IV, diazepam 5–10 mg IV, or phenytoin 15–20 mg/kg IV with airway readiness, ICU, and neuroimaging (PRES/stroke/CVST).",
+              "teachingPearl": "Benzodiazepines + MgSO4 synergistically depress respiration — have airway equipment at bedside.",
+              "cardId": "ANT-11",
+              "wrongChoiceConsequence": "Stopping MgSO4 invites status eclampticus; giving calcium gluconate reverses Mg seizure protection.",
+              "nextStepId": "htn_md_5"
+            },
+            {
+              "stepId": "htn_md_5",
+              "stepNumber": 5,
+              "timeSec": 3600,
+              "timeLabel": "60:00",
+              "timerLimitSec": 45,
+              "vignette": "Mother is now stabilized (BP 144/88, awake, SpO2 99%, FHR Cat I at 145). She is 34w4d, vertex, cervix 3 cm / 70% / -1, and labs show Plt 118k, Cr 1.25 mg/dL, AST 62.",
+              "prompt": "What is your delivery plan and MgSO4 dosing adjustment given Cr 1.25 mg/dL?",
+              "options": [
+                "Expectantly manage until 37w0d since seizure stopped.",
+                "Deliver now after maternal stabilization — eclampsia precludes expectant management; vaginal induction is appropriate (vertex, favorable cervix, Cat I tracing). Reduce MgSO4 maintenance to 1 g/hr and check q4h Mg levels for Cr 1.0–1.5 mg/dL; continue MgSO4 24 h postpartum.",
+                "Mandatory immediate cesarean solely because she had eclampsia.",
+                "Hold delivery 48 hours to complete a full betamethasone course."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "deliver",
+                  "induction",
+                  "vaginal",
+                  "not cesarean"
+                ],
+                [
+                  "1 g/hr",
+                  "1 g/h",
+                  "reduce",
+                  "levels",
+                  "q4h"
+                ],
+                [
+                  "24 h",
+                  "24 hours"
+                ]
+              ],
+              "rationale": "Live ANT-11: Eclampsia precludes expectant management at any GA — deliver after stabilization, but eclampsia is NOT an automatic cesarean indication (route by GA, presentation, cervix; <30 wk unfavorable cervix favors CS). For Cr 1.0–1.5 mg/dL, lower MgSO4 maintenance to 1 g/hr and monitor q4h levels.",
+              "teachingPearl": "Before 34 weeks, give antenatal steroids (ANT-06) if time allows, but NEVER delay a needed delivery for eclampsia to finish the steroid course.",
+              "cardId": "ANT-11",
+              "wrongChoiceConsequence": "Expectant management after eclampsia risks fatal recurrent seizures/stroke; keeping 2 g/hr with Cr 1.25 risks Mg toxicity.",
+              "nextStepId": "htn_md_6"
+            },
+            {
+              "stepId": "htn_md_6",
+              "stepNumber": 6,
+              "timeSec": 5400,
+              "timeLabel": "90:00",
+              "timerLimitSec": 45,
+              "vignette": "During labor, the patient suddenly develops severe respiratory depression (RR 8, absent DTRs) and then loses her pulse while on MgSO4.",
+              "prompt": "How does your Calcium Gluconate dose differ between non-arrest Mg toxicity and Mg-associated maternal cardiac arrest?",
+              "options": [
+                "Same dose (1 g / 10 mL) in both situations.",
+                "Stop MgSO4 immediately. Non-arrest toxicity (lost DTRs / RR depression) = Calcium Gluconate 10% 1 g (10 mL) IV over 3 min; Cardiac arrest (no pulse) = activate maternal ACLS (SYS-04: CPR + LUD + 4-min PMCD clock) AND give Calcium Gluconate 10% 30 mL (~3 g; ~14 mEq) IV/IO.",
+                "Calcium gluconate is contraindicated in cardiac arrest.",
+                "Give only epinephrine; do not give calcium."
+              ],
+              "correctIndex": 1,
+              "acceptedKeywords": [
+                [
+                  "stop",
+                  "magnesium"
+                ],
+                [
+                  "1 g",
+                  "10 ml",
+                  "non-arrest",
+                  "toxicity"
+                ],
+                [
+                  "30 ml",
+                  "3 g",
+                  "arrest",
+                  "acls",
+                  "lud",
+                  "pmcd"
+                ]
+              ],
+              "rationale": "Live ANT-11 & SYS-04 (AHA 2025): Non-arrest Mg toxicity uses 10% Calcium Gluconate 1 g (10 mL) IV over 3 min. In pulseless maternal cardiac arrest with suspected hypermagnesemia, stop MgSO4, run pregnancy-modified ACLS (LUD + 4-min PMCD clock), and give the arrest dose: 30 mL of 10% Calcium Gluconate (~3 g; ~14 mEq).",
+              "teachingPearl": "High-yield distinction locked in live OB OnCall cards: 10 mL (1 g) for bedside Mg toxicity vs. 30 mL (~3 g) for cardiac arrest.",
+              "cardId": "SYS-04",
+              "wrongChoiceConsequence": "Under-dosing calcium in hypermagnesemic arrest or failing to start LUD/PMCD clock dramatically reduces ROSC probability.",
+              "nextStepId": null
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

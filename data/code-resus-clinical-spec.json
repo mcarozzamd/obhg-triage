@@ -1,0 +1,837 @@
+{
+  "schemaVersion": "1.0.0",
+  "generatedDate": "2026-12-31",
+  "clinicalOwner": "Doc (OB/GYN Hospitalist Clinical Decision Support)",
+  "liveContentSource": "/workspace/live/js/content.js",
+  "zeroPhiVerified": true,
+  "disclaimers": [
+    "Doses to be checked against CSM pharmacy build.",
+    "Clinical reference / educational drill \u2014 verify against institutional protocol and current patient context.",
+    "De-identified educational/clinical decision-support content only; zero PHI."
+  ],
+  "maternalAcls": {
+    "id": "maternal_acls",
+    "title": "Maternal Cardiac Arrest / Pregnancy-Modified ACLS & BLS",
+    "guidelines": [
+      "AHA 2025 Guidelines for CPR and ECC \u2014 Part 10: Cardiac Arrest in Pregnancy",
+      "ACOG Practice Bulletin 211 (Critical Care in Pregnancy)",
+      "SMFM Amniotic Fluid Embolism Checklist (2026)"
+    ],
+    "liveCardIds": [
+      "SYS-04",
+      "FD-SYS-04",
+      "SYS-05"
+    ],
+    "timers": {
+      "pmcdIncisionTargetSec": 240,
+      "pmcdIncisionLabel": "4:00 \u2014 Incise for Resuscitative Hysterotomy (PMCD) if no ROSC",
+      "pmcdDeliveryTargetSec": 300,
+      "pmcdDeliveryLabel": "5:00 \u2014 Delivery target (not a death clock; still proceed if >5 min)",
+      "cprCycleSec": 120,
+      "cprCycleLabel": "2:00 \u2014 Rhythm/pulse check & swap compressors",
+      "epinephrineIntervalSec": {
+        "min": 180,
+        "max": 300
+      },
+      "epinephrineIntervalLabel": "q3\u20135 min \u2014 Epinephrine 1 mg IV/IO"
+    },
+    "blsCpr": {
+      "compressionRatePerMin": "100\u2013120",
+      "compressionDepth": "2\u20132.4 in (5\u20136 cm)",
+      "handPlacement": "Standard adult \u2014 lower half of sternum",
+      "recoilAndPauses": "Full chest recoil, minimal interruptions (<10 sec), firm backboard",
+      "ventilationRatio": "30:2 without advanced airway; continuous compressions + 1 breath q6 sec (10/min) with advanced airway, 100% O2",
+      "fetalMonitors": "Detach fetal monitors once CPR starts; fetal status does not steer maternal resuscitation"
+    },
+    "pregnancyModifications": [
+      {
+        "id": "lud",
+        "label": "Continuous Manual Left Uterine Displacement (LUD)",
+        "detail": "Start from the first compression whenever uterine fundus is at or above the umbilicus (\u226520 weeks). Use 1- or 2-handed manual displacement; do not tilt the backboard if it weakens compressions."
+      },
+      {
+        "id": "iv_io",
+        "label": "IV / IO Access Above the Diaphragm",
+        "detail": "Establish upper-extremity IV or humeral/sternal IO access so drugs are not impeded by gravid aortocaval compression."
+      },
+      {
+        "id": "airway",
+        "label": "Early Difficult Airway Management",
+        "detail": "Assign most experienced airway operator early; anticipate difficult airway and high aspiration risk. Provide 100% O2."
+      },
+      {
+        "id": "pmcd",
+        "label": "Resuscitative Hysterotomy (Perimortem Cesarean Delivery \u2014 PMCD)",
+        "detail": "Indicated at \u226520 weeks (fundus at or above umbilicus) for maternal resuscitation. Prepare scalpel, OB surgeon, and neonatal team at minute 0. If no ROSC by 4:00, incise at bedside (goal delivery by 5:00). Do not wait for OR (move only if <2 min) or antibiotics; antiseptic splash if immediately available. Continue CPR + LUD until uterus is empty. Neonatal viability (~23 wk) guides neonatal team prep, not the maternal decision to incise. Below umbilicus (<20 wk): standard adult ACLS, no hysterotomy."
+      }
+    ],
+    "aclsMedicationsAndDefibrillation": [
+      {
+        "agent": "Epinephrine",
+        "dose": "1 mg IV/IO",
+        "cadence": "Every 3\u20135 minutes",
+        "notes": "Standard adult ACLS dosing; no pregnancy reduction."
+      },
+      {
+        "agent": "Amiodarone",
+        "dose": "300 mg IV/IO first dose; 150 mg IV/IO second dose",
+        "cadence": "Refractory VF / pulseless VT after shock + CPR",
+        "notes": "Standard adult ACLS dosing."
+      },
+      {
+        "agent": "Lidocaine (alternative to amiodarone)",
+        "dose": "1\u20131.5 mg/kg IV/IO first dose; 0.5\u20130.75 mg/kg IV/IO repeat",
+        "cadence": "Every 5\u201310 minutes (max 3 mg/kg)",
+        "notes": "Standard adult ACLS alternative for refractory VF/pVT."
+      },
+      {
+        "agent": "Biphasic Defibrillation",
+        "dose": "Standard adult energy (120\u2013200 J per device manufacturer)",
+        "cadence": "Every 2-minute rhythm check for shockable rhythms (VF/pVT)",
+        "notes": "No energy reduction in pregnancy. Remove fetal monitors if time permits without delaying shock."
+      }
+    ],
+    "magnesiumToxicity": {
+      "trigger": "Patient on magnesium sulfate infusion in arrest or with suspected hypermagnesemia",
+      "immediateAction": "STOP magnesium sulfate infusion immediately.",
+      "cardiacArrestDose": "Calcium Gluconate 10%: 30 mL (~3 g; ~14 mEq) IV/IO push (3\u00d7 usual 10 mL dose, per live SYS-04 / AHA 2025).",
+      "nonArrestToxicityDose": "Calcium Gluconate 10%: 1 g (10 mL) IV over 3 minutes (for loss of reflexes / respiratory depression without arrest, per live ANT-11 / FORMULARY).",
+      "liveCardIds": [
+        "SYS-04",
+        "ANT-11",
+        "FORMULARY"
+      ]
+    },
+    "specialCausesQuickReference": [
+      {
+        "cause": "Local Anesthetic Systemic Toxicity (LAST)",
+        "action": "Stop local anesthetic; 20% lipid emulsion: >70 kg \u2192 100 mL over 2\u20133 min then 200\u2013250 mL over 15\u201320 min; <70 kg \u2192 1.5 mL/kg over 2\u20133 min then 0.25 mL/kg/min (repeat bolus + double infusion if unstable, max ~12 mL/kg).",
+        "cardId": "SYS-04"
+      },
+      {
+        "cause": "Amniotic Fluid Embolism (AFE)",
+        "action": "Activate Massive Transfusion Protocol (1:1:1) immediately, support RV, treat DIC.",
+        "cardId": "SYS-05"
+      }
+    ],
+    "reversibleCauses": {
+      "beauchops": [
+        {
+          "letter": "B",
+          "label": "Bleeding / DIC",
+          "cardId": "PP-01"
+        },
+        {
+          "letter": "E",
+          "label": "Embolism (coronary, pulmonary, amniotic fluid)",
+          "cardId": "SYS-05"
+        },
+        {
+          "letter": "A",
+          "label": "Anesthetic complications (high neuraxial block, LAST, failed airway)",
+          "cardId": "SYS-04"
+        },
+        {
+          "letter": "U",
+          "label": "Uterine atony / uterine rupture",
+          "cardId": "LND-10"
+        },
+        {
+          "letter": "C",
+          "label": "Cardiac disease (MI, peripartum cardiomyopathy, aortic dissection, arrhythmia)",
+          "cardId": "SYS-01"
+        },
+        {
+          "letter": "H",
+          "label": "Hypertension / preeclampsia / eclampsia / stroke",
+          "cardId": "ANT-04"
+        },
+        {
+          "letter": "O",
+          "label": "Other (standard ACLS H's & T's: hypovolemia, hypoxia, H+, hypo/hyperkalemia, hypothermia, tension PTX, tamponade, toxins, thrombosis)",
+          "cardId": "SYS-04"
+        },
+        {
+          "letter": "P",
+          "label": "Placenta abruptio / placenta previa / accreta",
+          "cardId": "ANT-07"
+        },
+        {
+          "letter": "S",
+          "label": "Sepsis",
+          "cardId": "FD-SYS-03"
+        }
+      ],
+      "aha2025AtoH": [
+        {
+          "letter": "A",
+          "label": "Anesthetic (high block, LAST, failed airway)",
+          "cardId": "SYS-04"
+        },
+        {
+          "letter": "B",
+          "label": "Bleeding (PPH, abruption, uterine rupture)",
+          "cardId": "PP-01"
+        },
+        {
+          "letter": "C",
+          "label": "Cardiovascular (MI, cardiomyopathy, dissection, arrhythmia)",
+          "cardId": "SYS-01"
+        },
+        {
+          "letter": "D",
+          "label": "Drugs (magnesium toxicity, opioids, anaphylaxis)",
+          "cardId": "ANT-11"
+        },
+        {
+          "letter": "E",
+          "label": "Embolic (AFE, PE)",
+          "cardId": "SYS-05"
+        },
+        {
+          "letter": "F",
+          "label": "Fever / Sepsis",
+          "cardId": "FD-SYS-03"
+        },
+        {
+          "letter": "G",
+          "label": "General H's and T's",
+          "cardId": "SYS-04"
+        },
+        {
+          "letter": "H",
+          "label": "Hypertension (preeclampsia, eclampsia, stroke)",
+          "cardId": "ANT-04"
+        }
+      ]
+    },
+    "codeTeamRoles": [
+      "Team leader (NOT the OB surgeon)",
+      "\u22652 Compressors (swap every 2 min)",
+      "Dedicated Manual LUD holder",
+      "Airway (Anesthesia \u2014 most experienced)",
+      "Defibrillator / Rhythm monitor",
+      "IV/IO & Medications (RN + Pharmacist)",
+      "Recorder / Timekeeper (call out every minute)",
+      "OB Surgeon + Assistant (PMCD ready at min 0)",
+      "Neonatal / NRP team",
+      "Runner (blood bank / MTP / equipment)"
+    ]
+  },
+  "nrp": {
+    "id": "nrp",
+    "title": "Neonatal Resuscitation Program (NRP \u2014 AAP/AHA 9th Edition)",
+    "guidelines": [
+      "2025 AHA/AAP Guidelines for CPR and ECC \u2014 Part 5: Neonatal Resuscitation",
+      "AAP NRP 9th Edition (launched Oct 2025; clinical transition effective June 2026)"
+    ],
+    "goldenMinute": {
+      "windowSec": {
+        "start": 0,
+        "end": 60
+      },
+      "label": "Golden Minute (0:00\u20131:00)",
+      "initialSteps": [
+        "Confirm umbilical cord management plan (deferred cord clamping for vigorous infants; intact cord milking reasonable \u226535 wk if nonvigorous, avoid <28 wk).",
+        "Warm, dry (or plastic wrap <32 wk), stimulate, position head/neck in sniffing position.",
+        "Clear secretions ONLY if suspected airway obstruction (no routine suctioning, even with meconium-stained fluid).",
+        "Assess heart rate and respirations."
+      ],
+      "ppvTrigger": "Start Positive Pressure Ventilation (PPV) by 60 seconds if apneic, gasping, or HR <100 bpm."
+    },
+    "ppvParameters": {
+      "ventilationRatePerMin": "30\u201360 breaths/min (NRP 9th Ed widened from 40\u201360)",
+      "initialPipCmH2O": "25 cm H2O for \u226532 weeks (20\u201325 cm H2O for <32 weeks)",
+      "peepCmH2O": "5 cm H2O",
+      "initialFio2": "21% (room air) for \u226535 weeks; 21\u201330% for <35 weeks",
+      "reassessmentWindowSec": 15,
+      "reassessmentRule": "Check HR after 15 sec of PPV. If HR is not rising and chest is not moving, begin MR. SOPA corrective steps immediately."
+    },
+    "preductalSpo2Targets": {
+      "probePlacement": "Right hand or right wrist (pre-ductal)",
+      "editionNote": "NRP 9th Edition table starts at 2 minutes (65\u201370%) because a reliable pulse oximeter signal often takes >60 seconds; 1-minute 8th Edition value (60\u201365%) is included for reference.",
+      "targets": [
+        {
+          "minute": 1,
+          "range": "60\u201365%",
+          "note": "8th Ed reference (9th Ed table starts at 2 min)"
+        },
+        {
+          "minute": 2,
+          "range": "65\u201370%",
+          "note": "NRP 9th Ed first target"
+        },
+        {
+          "minute": 3,
+          "range": "70\u201375%"
+        },
+        {
+          "minute": 4,
+          "range": "75\u201380%"
+        },
+        {
+          "minute": 5,
+          "range": "80\u201385%"
+        },
+        {
+          "minute": 10,
+          "range": "85\u201395%"
+        }
+      ]
+    },
+    "mrSopa": [
+      {
+        "letter": "M",
+        "step": "Mask adjustment",
+        "action": "Reapply mask to ensure tight seal (check chin and bridge of nose)."
+      },
+      {
+        "letter": "R",
+        "step": "Reposition airway",
+        "action": "Place head in neutral/slightly extended sniffing position."
+      },
+      {
+        "letter": "S",
+        "step": "Suction mouth & nose",
+        "action": "Clear secretions with bulb syringe or suction catheter if present."
+      },
+      {
+        "letter": "O",
+        "step": "Open mouth",
+        "action": "Open mouth slightly and lift jaw forward."
+      },
+      {
+        "letter": "P",
+        "step": "Pressure increase",
+        "action": "Increase PIP in 5\u201310 cm H2O increments (max 40 cm H2O) until chest rise is achieved."
+      },
+      {
+        "letter": "A",
+        "step": "Alternative airway",
+        "action": "Place endotracheal tube (ETT) or laryngeal mask airway (LMA \u2014 reasonable primary interface >34+0 wk in NRP 9th Ed)."
+      }
+    ],
+    "chestCompressions": {
+      "trigger": "HR <60 bpm despite at least 30 seconds of effective PPV that inflates the lungs (preferably via ETT or LMA).",
+      "fio2": "Increase FiO2 to 100% when compressions start.",
+      "cadenceRatio": "3:1 (3 compressions : 1 ventilation)",
+      "eventsPerMin": "90 compressions + 30 breaths = 120 events/min ('One-and-two-and-three-and-breathe-and...')",
+      "technique": "Two-thumb encircling hands technique on lower third of sternum, depth ~1/3 AP chest diameter.",
+      "reassessmentSec": 60,
+      "reassessmentRule": "Reassess HR after 60 seconds of coordinated compressions and ventilation (use 3-lead ECG monitor)."
+    },
+    "medicationsAndVolume": {
+      "epinephrine": {
+        "concentration": "0.1 mg/mL (1:10,000)",
+        "trigger": "HR remains <60 bpm after \u226530 sec effective PPV + 60 sec coordinated 3:1 compressions with 100% O2.",
+        "ivIoDose": "0.02 mg/kg (0.2 mL/kg) rapid push; range 0.01\u20130.03 mg/kg (0.1\u20130.3 mL/kg), followed by 3 mL NS flush. Repeat q3\u20135 min.",
+        "ettDose": "0.1 mg/kg (1.0 mL/kg); range 0.05\u20130.1 mg/kg (0.5\u20131.0 mL/kg) \u2014 temporary ONLY while establishing IV/IO. Follow with PPV breaths (no flush). Never give ETT dose IV/IO."
+      },
+      "volumeExpander": {
+        "agents": [
+          "0.9% Normal Saline (isotonic crystalloid)",
+          "Type O Rh-negative PRBCs (for suspected severe blood loss)"
+        ],
+        "dose": "10 mL/kg IV/IO over 5\u201310 minutes",
+        "trigger": "Suspected acute blood loss / hypovolemic shock not responding to resuscitation."
+      }
+    },
+    "weightBasedTable": {
+      "depthLandmarkNote": "NRP 9th Edition measures oral ETT depth to the anterior edge of the upper (maxillary) gum in the midline (tip-to-gum, replacing 8th Ed tip-to-lip). Cross-check with NTL + 1 cm (nasal-tragus length + 1 cm).",
+      "sizingNote": "NRP 9th Edition ETT ID cutoffs: 2.5 mm for \u22641,200 g (<28 wk; 2.0 mm optional <750\u2013800 g); 3.0 mm for 1,201\u20132,200 g (28\u201334 wk); 3.5 mm for >2,200 g (>34 wk).",
+      "rows": [
+        {
+          "weightKg": 1,
+          "approxGaWeeks": "27\u201329 wk",
+          "ettSizeMm": "2.5",
+          "ettDepthUpperGumCm": "6.5",
+          "epiIvIoMg": "0.02 mg",
+          "epiIvIoMl": "0.2 mL",
+          "epiEttMg": "0.10 mg",
+          "epiEttMl": "1.0 mL",
+          "volumeExpanderMl": "10 mL"
+        },
+        {
+          "weightKg": 2,
+          "approxGaWeeks": "33\u201335 wk",
+          "ettSizeMm": "3.0",
+          "ettDepthUpperGumCm": "8.0",
+          "epiIvIoMg": "0.04 mg",
+          "epiIvIoMl": "0.4 mL",
+          "epiEttMg": "0.20 mg",
+          "epiEttMl": "2.0 mL",
+          "volumeExpanderMl": "20 mL"
+        },
+        {
+          "weightKg": 3,
+          "approxGaWeeks": "38\u201340 wk",
+          "ettSizeMm": "3.5",
+          "ettDepthUpperGumCm": "8.5",
+          "epiIvIoMg": "0.06 mg",
+          "epiIvIoMl": "0.6 mL",
+          "epiEttMg": "0.30 mg",
+          "epiEttMl": "3.0 mL",
+          "volumeExpanderMl": "30 mL"
+        },
+        {
+          "weightKg": 4,
+          "approxGaWeeks": "40\u201342 wk",
+          "ettSizeMm": "3.5",
+          "ettDepthUpperGumCm": "9.0",
+          "epiIvIoMg": "0.08 mg",
+          "epiIvIoMl": "0.8 mL",
+          "epiEttMg": "0.40 mg",
+          "epiEttMl": "4.0 mL",
+          "volumeExpanderMl": "40 mL"
+        }
+      ]
+    }
+  },
+  "obBedsideCrises": {
+    "pphMtp": {
+      "id": "pph_mtp",
+      "title": "Postpartum Hemorrhage (PPH) & Massive Transfusion Protocol (MTP)",
+      "liveCardIds": [
+        "PP-01",
+        "FD-PP-01",
+        "FORMULARY"
+      ],
+      "pitPlus2Rule": "Open the hemorrhage checklist and assign roles as soon as you start a second non-prophylactic treatment (second uterotonic, TXA, or intrauterine device) \u2014 do not wait for 1,500 mL.",
+      "fourTs": [
+        "Tone (uterine atony \u2014 #1)",
+        "Trauma (lacerations, hematoma, rupture, inversion)",
+        "Tissue (retained placenta/clots, accreta)",
+        "Thrombin (coagulopathy, DIC)"
+      ],
+      "stages": [
+        {
+          "stage": 1,
+          "criteria": "QBL \u2265500 mL vaginal or \u22651,000 mL cesarean, OR abnormal VS (HR \u2265110, BP \u226485/45, SpO2 <95%, shock index \u22650.9, confusion), OR second non-prophylactic treatment (Pit + 2).",
+          "actions": "2 large-bore IVs, type & cross, empty bladder/Foley, bimanual massage & exam for lacerations/retained tissue, weigh laps, first-line uterotonic \u2192 second uterotonic + TXA 1 g IV \u2192 early JADA (or Bakri) at 1,000\u20131,499 mL."
+        },
+        {
+          "stage": 2,
+          "criteria": "Continued bleeding approaching 1,500 mL OR >2 uterotonics required.",
+          "actions": "Second large-bore IV, hemorrhage cart at bedside, STAT labs (CBC, coags, fibrinogen), transfuse 2 U PRBCs, prepare OR."
+        },
+        {
+          "stage": 3,
+          "criteria": "QBL >1,500 mL, OR \u22652 U PRBCs already transfused, OR unstable VS / abnormal labs / occult bleed.",
+          "actions": "Activate MTP (1:1:1 PRBC:FFP:Platelets), move to OR, specialty/surgical backup; aortic compression as bridge; check fibrinogen."
+        },
+        {
+          "stage": 4,
+          "criteria": "Cardiovascular collapse or suspected AFE.",
+          "actions": "Maternal ACLS (SYS-04) + aggressive MTP + definitive surgery (hysterectomy/vascular control)."
+        }
+      ],
+      "uterotonicsAndTxa": [
+        {
+          "drug": "Oxytocin (Pitocin)",
+          "dose": "10\u201340 units in 500\u20131,000 mL crystalloid IV infusion (titrated to tone) OR 10 units IM",
+          "contraindications": "Avoid rapid undiluted IV bolus (hypotension/tachycardia).",
+          "cardId": "FORMULARY"
+        },
+        {
+          "drug": "Methylergonovine (Methergine)",
+          "dose": "0.2 mg IM q2\u20134h",
+          "contraindications": "CONTRAINDICATED in hypertension, preeclampsia, gestational/chronic HTN, or cardiovascular disease.",
+          "cardId": "FORMULARY"
+        },
+        {
+          "drug": "Carboprost tromethamine (Hemabate / 15-methyl PGF2\u03b1)",
+          "dose": "0.25 mg IM or intramyometrial q15\u201390 min (max 8 doses / 2 mg)",
+          "contraindications": "CONTRAINDICATED in asthma (bronchospasm); relative caution in HTN/hepatic/renal/cardiac disease.",
+          "cardId": "FORMULARY"
+        },
+        {
+          "drug": "Misoprostol (Cytotec)",
+          "dose": "600\u20131,000 mcg PO / SL / PR \u00d71",
+          "contraindications": "Caution with fever/shivering; slower onset PR than SL/PO.",
+          "cardId": "FORMULARY"
+        },
+        {
+          "drug": "Tranexamic Acid (TXA)",
+          "dose": "1 g IV over 10 min when first-line uterotonics fail (best within 3 hours of birth); may repeat 1 g IV if bleeding continues after 30 min or restarts within 24 h.",
+          "contraindications": "Active thromboembolic event / subarachnoid hemorrhage.",
+          "cardId": "PP-01"
+        }
+      ],
+      "mtpAndLabs": {
+        "ratio": "1:1:1 (PRBC : FFP : Platelets)",
+        "fibrinogenThreshold": "Target fibrinogen \u2265200 mg/dL; give cryoprecipitate (or fibrinogen concentrate) if fibrinogen <200 mg/dL.",
+        "otherTargets": "Platelets >50,000/\u00b5L; ionized Ca2+ normal (replete calcium during MTP); prevent hypothermia & acidosis."
+      },
+      "deviceAndSurgicalEscalation": {
+        "timing": "Place intrauterine device early at QBL 1,000\u20131,499 mL once uterotonics fail (2025 ACOG CPU) \u2014 do not wait for 1,500 mL.",
+        "preferredDevice": "JADA vacuum-induced hemorrhage control system (CSM/OBHG service preference): insert loop to fundus after confirming empty cavity, fill cervical seal 60 mL (up to 120 mL), connect regulated vacuum at 80 \u00b1 10 mmHg.",
+        "alternativeDevice": "Bakri intrauterine balloon (if JADA unavailable/inappropriate): inflate with 300\u2013500 mL sterile saline (do not exceed device max), confirm fundal placement, monitor drainage port, typically leave 12\u201324 h.",
+        "orEscalation": "Failed device, suspected uterine inversion, rupture, or placenta accreta \u2192 immediate OR (B-Lynch/compression sutures, uterine artery ligation, hysterectomy). IR embolization only if hemodynamically stable with slow persistent bleeding."
+      }
+    },
+    "shoulderDystocia": {
+      "id": "shoulder_dystocia",
+      "title": "Shoulder Dystocia (ACOG PB 178 / HELPERR)",
+      "liveCardIds": [
+        "LND-06",
+        "FD-LND-06",
+        "PP-01"
+      ],
+      "definition": "Failure of the anterior shoulder to deliver with gentle axial traction, requiring additional obstetric maneuvers. Turtle sign is a hint, not the definition.",
+      "criticalProhibitions": [
+        "NO fundal pressure (worsens impaction, increases uterine rupture & brachial plexus injury).",
+        "NO lateral-only or excessive downward traction on the fetal head.",
+        "Stop maternal pushing until a maneuver is positioned."
+      ],
+      "helperrSequence": [
+        {
+          "letter": "H",
+          "step": "Call for Help",
+          "detail": "Announce shoulder dystocia aloud, mark time-in, call OB backup, extra L&D RNs, anesthesia, and neonatal/NRP team."
+        },
+        {
+          "letter": "E",
+          "step": "Evaluate for Episiotomy",
+          "detail": "Episiotomy does NOT release bony impaction; perform only if needed to gain space for internal maneuvers (posterior arm/rotational)."
+        },
+        {
+          "letter": "L",
+          "step": "Legs \u2014 McRoberts Maneuver (First-Line)",
+          "detail": "Hyperflex maternal hips sharply onto abdomen to flatten sacral promontory and rotate symphysis anteriorly. Avoid prolonged/aggressive flexion (risk of symphyseal separation & LFCN neuropathy)."
+        },
+        {
+          "letter": "P",
+          "step": "Suprapubic Pressure (First-Line, paired with McRoberts)",
+          "detail": "Continuous then rocking pressure just above symphysis pubis, directed downward and laterally toward fetal face/sternum to adduct anterior shoulder. NEVER fundal pressure."
+        },
+        {
+          "letter": "E",
+          "step": "Enter Maneuvers \u2014 Posterior Arm & Rotational",
+          "detail": "Live LND-06 order: Deliver posterior arm next (sweep forearm across fetal chest; optional 12\u201314 Fr soft catheter posterior axilla sling), then internal rotational maneuvers: Rubin II (posterior aspect of anterior shoulder toward chest), Woods corkscrew (anterior aspect of posterior shoulder 180\u00b0), or Reverse Woods."
+        },
+        {
+          "letter": "R",
+          "step": "Remove Posterior Arm (if not already performed)",
+          "detail": "High success rate in reducing bisacromial diameter; fracture of humerus is acceptable trade-off vs. permanent hypoxic injury."
+        },
+        {
+          "letter": "R",
+          "step": "Roll Patient \u2014 Gaskin All-Fours",
+          "detail": "Roll patient onto hands and knees if she can be moved safely (widens pelvic outlet, uses gravity)."
+        }
+      ],
+      "lastResortManeuvers": [
+        "Zavanelli maneuver (cephalic replacement + immediate cesarean)",
+        "Abdominal rescue (hysterotomy to disimpact shoulder)",
+        "Intentional clavicle fracture",
+        "Symphysiotomy"
+      ],
+      "documentationChecklist": [
+        "Time of head delivery / diagnosis and time of body delivery (exact head-to-body interval)",
+        "Which shoulder was anterior (left vs. right)",
+        "Exact maneuver sequence, timing of each maneuver, and who performed each",
+        "Gentle axial traction used; episiotomy (if any)",
+        "Umbilical cord blood gases (arterial & venous)",
+        "Neonatal exam (Apgars, tone, clavicle/humerus, symmetric Moro/arm movement)",
+        "All team members present and patient/family counseling"
+      ],
+      "postDeliveryWatch": "High risk of PPH (11% \u2192 open PP-01) and 4th-degree laceration (3.8% \u2192 inspect anal sphincter carefully). Active management of 3rd stage."
+    },
+    "hypertensiveCrisisEclampsia": {
+      "id": "hypertensive_crisis_eclampsia",
+      "title": "Severe-Range Hypertension Crisis & Eclampsia",
+      "liveCardIds": [
+        "ANT-04",
+        "FD-ANT-04",
+        "ANT-11",
+        "FD-ANT-11",
+        "ANT-SUD",
+        "FORMULARY"
+      ],
+      "severeBpThresholds": {
+        "threshold": "SBP \u2265160 mmHg OR DBP \u2265110 mmHg",
+        "confirmWindowMin": 15,
+        "treatWindowMin": {
+          "min": 30,
+          "max": 60
+        },
+        "rule": "Confirm severe-range BP on recheck within 15 minutes, then administer first-line antihypertensive within 30\u201360 minutes of confirmation (as soon as possible). Start MgSO4 simultaneously with first antihypertensive once severe-range BP is confirmed in preeclampsia \u2014 do not wait for labs, and BP improvement does not cancel MgSO4."
+      },
+      "antihypertensiveLadders": [
+        {
+          "agent": "IV Labetalol (CO 767 Box 3)",
+          "defaultUse": "Local default when IV access is present and no contraindication.",
+          "steps": [
+            "20 mg IV over 2 min \u2192 recheck BP in 10 min",
+            "If still \u2265160/110: 40 mg IV over 2 min \u2192 recheck BP in 10 min",
+            "If still \u2265160/110: 80 mg IV over 2 min \u2192 recheck BP in 10 min",
+            "If still \u2265160/110: switch to Hydralazine 10 mg IV \u2192 recheck BP in 20 min",
+            "If still severe: Emergency MFM / Critical Care / Anesthesia consult"
+          ],
+          "maxCumulative": "300 mg (ACOG PB 222) / 220 mg (CMQCC) \u2014 check CSM pharmacy cap",
+          "contraindications": "Asthma, heart disease/CHF, heart block, bradycardia, AND acute stimulant (cocaine/methamphetamine) toxicity (ANT-SUD)."
+        },
+        {
+          "agent": "IV Hydralazine (CO 767 Box 2)",
+          "defaultUse": "Local default when IV access is present and labetalol is contraindicated (e.g., asthma, bradycardia, stimulant toxicity).",
+          "steps": [
+            "5 or 10 mg IV over 2 min \u2192 recheck BP in 20 min",
+            "If still \u2265160/110: 10 mg IV over 2 min \u2192 recheck BP in 20 min",
+            "If still \u2265160/110: switch to Labetalol 20 mg IV \u2192 recheck BP in 10 min",
+            "If still \u2265160/110: Labetalol 40 mg IV + Emergency consult"
+          ],
+          "maxCumulative": "20 mg (ACOG PB 222)",
+          "contraindications": "Watch for unpredictable hypotension and reflex tachycardia."
+        },
+        {
+          "agent": "PO Nifedipine Immediate-Release (CO 767 Box 1)",
+          "defaultUse": "Local default when NO IV access is present (and patient is awake and able to swallow safely).",
+          "steps": [
+            "10 mg PO (swallow whole) \u2192 recheck BP in 20 min",
+            "If still \u2265160/110: 20 mg PO \u2192 recheck BP in 20 min",
+            "If still \u2265160/110: 20 mg PO \u2192 recheck BP in 20 min",
+            "If still \u2265160/110: switch to Labetalol 20 mg IV + Emergency consult"
+          ],
+          "maxCumulative": "180 mg/day (ACOG PB 222)",
+          "contraindications": "NEVER sublingual or punctured capsule. After an eclamptic seizure, use PO nifedipine only once awake and able to swallow safely."
+        }
+      ],
+      "stimulantToxicityException": {
+        "cardId": "ANT-SUD",
+        "rule": "After recent cocaine or methamphetamine use, lorazepam (Ativan) IV is first-line for hypertension and agitation; for persistent severe-range BP, use nifedipine IR or hydralazine on ANT-04 ladders. AVOID beta-blockers including labetalol during acute stimulant toxicity."
+      },
+      "magnesiumSulfate": {
+        "load": "4\u20136 g IV over 20\u201330 minutes (live FORMULARY / ANT-04 / ANT-11; note 15\u201320 min institutional variant)",
+        "maintenance": "2 g/hr IV (1\u20132 g/hr per formulary; reduce to 1 g/hr and check q4h levels if Cr 1.0\u20131.5 mg/dL or UOP <30 mL/hr for >4 h)",
+        "imFallback": "10 g IM (5 g in each buttock) if no IV access, then 5 g IM q4h",
+        "duration": "Continue through delivery/cesarean and for 24 hours after birth or last seizure",
+        "contraindications": "Myasthenia gravis, hypocalcemia, moderate-to-severe renal failure, cardiac ischemia, heart block, myocarditis (use benzodiazepine or phenytoin with pharmacy/neurology).",
+        "toxicityThresholds": "Loss of DTRs ~9 mg/dL; respiratory depression ~12 mg/dL; cardiac arrest ~30 mg/dL.",
+        "toxicityAntidote": "Stop MgSO4 immediately. Calcium Gluconate 10% 1 g (10 mL) IV over 3 min (30 mL / ~3 g IV/IO if cardiac arrest per SYS-04)."
+      },
+      "eclampsiaProtocol": {
+        "duringSeizure": "ABCs first: call for help, padded rails, nothing in mouth, left lateral decubitus, suction, 100% O2, SpO2/BP/HR. Do NOT rush to deliver mid-seizure (fetal bradycardia/prolonged decels typically recover with maternal resuscitation).",
+        "recurrentSeizureOnMg": "Additional MgSO4 2\u20134 g IV over 5 minutes.",
+        "refractorySeizure": "Still seizing 20 min after bolus or >2 recurrences: diazepam 5\u201310 mg IV, lorazepam 4 mg IV (repeatable in 10\u201315 min), or phenytoin 15\u201320 mg/kg IV (\u226450 mg/min on cardiac monitor); airway ready, ICU, head imaging (PRES/stroke/CVST).",
+        "deliveryRule": "Eclampsia precludes expectant management at any gestational age \u2014 deliver AFTER maternal stabilization (not an automatic cesarean indication)."
+      }
+    }
+  },
+  "adult_acls": {
+    "id": "adult_acls",
+    "title": "Adult / GYN ACLS / BLS \u2014 Non-Pregnant (AHA 2025)",
+    "scope": "Non-pregnant adult cardiac arrest, GYN surgical/post-op arrest, and general adult inpatient emergencies.",
+    "guidelines": [
+      "AHA 2025 Guidelines for CPR and Emergency Cardiovascular Care \u2014 Adult Basic and Advanced Life Support",
+      "AHA Adult Cardiac Arrest Algorithm (Shockable VF/pVT and Non-Shockable PEA/Asystole)",
+      "AHA Adult Post\u2013Cardiac Arrest Care Algorithm (ROSC)"
+    ],
+    "liveCardIds": [
+      "FORMULARY",
+      "SYS-01",
+      "SYS-04"
+    ],
+    "disclaimers": [
+      "Doses to be checked against CSM pharmacy build.",
+      "Clinical reference / educational drill \u2014 verify against institutional protocol and current patient context.",
+      "De-identified educational/clinical decision-support content only; zero PHI."
+    ],
+    "timers": {
+      "cprRhythmCheckCycleSec": 120,
+      "cprRhythmCheckLabel": "2:00 CPR / Rhythm & Pulse Check (swap compressor q2 min)",
+      "epinephrineIntervalSec": [
+        180,
+        300
+      ],
+      "epinephrineIntervalLabel": "Epinephrine 1 mg IV/IO q3\u20135 min",
+      "pulseCheckMaxSec": 10,
+      "ventilationWithAdvancedAirwaySec": 6
+    },
+    "blsCpr": {
+      "compressionRatePerMin": "100\u2013120/min",
+      "compressionDepth": "2\u20132.4 in (5\u20136 cm)",
+      "chestRecoil": "Allow complete chest recoil; avoid leaning on chest",
+      "handPlacement": "Center of chest (lower half of sternum)",
+      "interruptions": "Minimize interruptions (<10 sec for rhythm/pulse check or shock); target chest compression fraction >80%",
+      "compressorSwap": "Rotate compressor every 2 minutes (or sooner if fatigued) to preserve quality",
+      "ratioWithoutAdvancedAirway": "30:2 (30 compressions : 2 breaths)",
+      "ventilationWithAdvancedAirway": "1 breath every 6 seconds (10 breaths/min), asynchronous with continuous compressions; avoid excessive ventilation",
+      "monitoring": "Quantitative waveform capnography (ETCO2): target >=10\u201320 mmHg during CPR (<10 mmHg -> improve CPR quality; abrupt sustained rise >=35\u201340 mmHg suggests ROSC)"
+    },
+    "pathways": {
+      "shockable_vf_pvt": {
+        "id": "shockable_vf_pvt",
+        "label": "Shockable Rhythm (VF / Pulseless VT)",
+        "steps": [
+          "Start high-quality CPR immediately, attach monitor/defibrillator, administer O2.",
+          "Shock immediately: biphasic 120\u2013200 J per manufacturer recommendation (if unknown, use maximum available); subsequent doses equivalent or higher.",
+          "Resume CPR immediately for 2 minutes; establish IV/IO access.",
+          "Rhythm check at 2 min -> if shockable, deliver Shock #2 and resume CPR x 2 min.",
+          "Give Epinephrine 1 mg IV/IO every 3\u20135 minutes (start after 2nd shock; consider advanced airway & waveform capnography).",
+          "Rhythm check -> if persistently shockable, deliver Shock #3, resume CPR x 2 min, and give Amiodarone 300 mg IV/IO bolus (or Lidocaine 1\u20131.5 mg/kg IV/IO).",
+          "If still refractory shockable: repeat Amiodarone 150 mg IV/IO once (or Lidocaine 0.5\u20130.75 mg/kg q5\u201310 min, max 3 mg/kg), continue Epi q3\u20135 min, and aggressively treat H's & T's."
+        ]
+      },
+      "non_shockable_pea_asystole": {
+        "id": "non_shockable_pea_asystole",
+        "label": "Non-Shockable Rhythm (PEA / Asystole)",
+        "steps": [
+          "Start high-quality CPR immediately, attach monitor/defibrillator, administer O2, establish IV/IO access.",
+          "Give Epinephrine 1 mg IV/IO as soon as IV/IO access is established, then every 3\u20135 minutes.",
+          "Consider advanced airway (ETT or supraglottic) and continuous waveform capnography (ETCO2).",
+          "Rhythm & pulse check every 2 minutes (swap compressor): if rhythm converts to VF/pVT, switch to Shockable pathway; if organized rhythm with pulse, move to ROSC / Post-Arrest Care.",
+          "Aggressively search for and treat reversible causes (H's & T's \u2014 in GYN/surgical patients, prioritize hemorrhage/hypovolemia, PE, hypoxia, tension pneumo, and hyperkalemia)."
+        ]
+      }
+    },
+    "actionButtons": [
+      {
+        "id": "shock_defib",
+        "label": "Shock / Defib",
+        "dose": "Biphasic 120\u2013200 J (or max available)",
+        "cadence": "Every 2 min if VF/pVT",
+        "note": "Resume CPR immediately after shock; clear patient before delivery."
+      },
+      {
+        "id": "epinephrine",
+        "label": "Epinephrine",
+        "dose": "1 mg IV/IO (10 mL of 0.1 mg/mL [1:10,000])",
+        "cadence": "Every 3\u20135 min",
+        "note": "Follow with 20 mL NS flush. Earliest feasible in PEA/asystole; after 2nd shock in VF/pVT."
+      },
+      {
+        "id": "amiodarone",
+        "label": "Amiodarone",
+        "dose": "1st: 300 mg IV/IO bolus; 2nd: 150 mg IV/IO",
+        "cadence": "Refractory VF/pVT (after 3rd shock)",
+        "note": "First-line antiarrhythmic for shock-refractory VF/pVT."
+      },
+      {
+        "id": "lidocaine",
+        "label": "Lidocaine (Alt)",
+        "dose": "1st: 1\u20131.5 mg/kg IV/IO; Repeat: 0.5\u20130.75 mg/kg q5\u201310 min (max 3 mg/kg)",
+        "cadence": "Alternative to Amiodarone for refractory VF/pVT",
+        "note": "Use if Amiodarone is unavailable or contraindicated."
+      },
+      {
+        "id": "advanced_airway",
+        "label": "Advanced Airway",
+        "dose": "ETT or SGA -> 1 breath q6s (10/min)",
+        "cadence": "Continuous compressions + waveform ETCO2",
+        "note": "Avoid hyperventilation; confirm placement with continuous waveform capnography."
+      },
+      {
+        "id": "rosc",
+        "label": "ROSC Achieved",
+        "dose": "SpO2 92\u201398%, MAP >=65, 12-lead ECG, TTM",
+        "cadence": "Immediate post-arrest stabilization",
+        "note": "Transition to Post-Cardiac Arrest Care checklist."
+      }
+    ],
+    "aclsMedicationsAndDefibrillation": {
+      "defibrillation": {
+        "waveform": "Biphasic truncated exponential or rectilinear biphasic",
+        "energy": "120\u2013200 J per manufacturer recommendation (if unknown, use maximum available; subsequent shocks equal or higher)",
+        "monophasicFallback": "360 J"
+      },
+      "epinephrine": {
+        "dose": "1 mg IV/IO (0.1 mg/mL [1:10,000], 10 mL)",
+        "interval": "Every 3\u20135 minutes",
+        "flush": "20 mL NS flush and elevate extremity",
+        "timing": "ASAP in non-shockable (PEA/asystole); after 2nd shock in shockable (VF/pVT)"
+      },
+      "amiodarone": {
+        "firstDose": "300 mg IV/IO bolus",
+        "secondDose": "150 mg IV/IO bolus (once if refractory VF/pVT persists)",
+        "indication": "Shock-refractory VF / pulseless VT"
+      },
+      "lidocaine": {
+        "firstDose": "1\u20131.5 mg/kg IV/IO",
+        "repeatDose": "0.5\u20130.75 mg/kg IV/IO every 5\u201310 minutes",
+        "maxDose": "3 mg/kg total",
+        "indication": "Alternative to Amiodarone for shock-refractory VF / pulseless VT"
+      },
+      "magnesiumSulfateTorsades": {
+        "dose": "1\u20132 g IV/IO diluted in 10 mL D5W/NS over 5\u201320 min (faster in pulseless arrest)",
+        "indication": "Polymorphic VT / Torsades de Pointes only (not routine for cardiac arrest)"
+      }
+    },
+    "advancedAirway": {
+      "options": [
+        "Endotracheal tube (ETT)",
+        "Supraglottic airway (LMA / i-gel / King)"
+      ],
+      "ventilationRate": "1 breath every 6 seconds (10 breaths/min) asynchronously with continuous chest compressions",
+      "capnography": "Continuous waveform ETCO2 required to confirm tube placement, monitor CPR quality (target >=10\u201320 mmHg), and detect ROSC (abrupt sustained rise >=35\u201340 mmHg)",
+      "caution": "Avoid excessive ventilation (decreases venous return and cerebral perfusion)"
+    },
+    "roscPostArrestTargets": {
+      "oxygenation": "Titrate FiO2 to maintain SpO2 92\u201398% (avoid prolonged 100% O2 once SpO2 reliable)",
+      "ventilation": "Target PaCO2 35\u201345 mmHg (normocapnia); avoid hyperventilation",
+      "hemodynamics": "Target SBP >=90 mmHg and MAP >=65 mmHg (IV crystalloid bolus + vasopressors such as norepinephrine/epinephrine as needed)",
+      "cardiacEval": "Immediate 12-lead ECG -> emergent coronary angiography/PCI for STEMI or high-suspicion ischemic/unstable cardiogenic shock",
+      "temperatureControl": "Targeted temperature management (TTM): actively prevent fever and maintain constant target temperature 32\u201337.5 C for >=24 hours in comatose patients",
+      "metabolicAndEtiology": "Check ABG/lactate/electrolytes/glucose (target 140\u2013180 mg/dL), Hgb/coags (especially post-op GYN hemorrhage), and treat underlying cause; ICU transfer"
+    },
+    "reversibleCauses": {
+      "label": "H's & T's (AHA Adult Reversible Causes)",
+      "hs": [
+        {
+          "name": "Hypovolemia",
+          "action": "Rapid IV crystalloid / blood products (MTP 1:1:1 if GYN surgical/ectopic hemorrhage); control bleeding source."
+        },
+        {
+          "name": "Hypoxia",
+          "action": "Confirm airway patency, 100% O2, bilateral breath sounds, waveform ETCO2."
+        },
+        {
+          "name": "Hydrogen ion (Acidosis)",
+          "action": "Optimize ventilation/CPR quality; treat underlying cause (DKA/sepsis/lactic); NaHCO3 only for specific indications (e.g., severe hyperkalemia, TCA toxicity)."
+        },
+        {
+          "name": "Hypo- / Hyperkalemia",
+          "action": "HyperK: Calcium Gluconate 1\u20133 g IV (or CaCl2 1 g IV), insulin + D50, NaHCO3; HypoK: IV KCl + MgSO4."
+        },
+        {
+          "name": "Hypothermia",
+          "action": "Active internal/external rewarming; prolonged resuscitation until warm."
+        }
+      ],
+      "ts": [
+        {
+          "name": "Tension Pneumothorax",
+          "action": "Immediate needle decompression (4th\u20135th ICS anterior/mid-axillary or 2nd ICS MCL) followed by chest tube."
+        },
+        {
+          "name": "Tamponade (Cardiac)",
+          "action": "Bedside ultrasound + emergent pericardiocentesis."
+        },
+        {
+          "name": "Toxins",
+          "action": "Targeted antidotes (naloxone for opioids, 20% lipid emulsion for LAST, flumazenil only selectively, NaHCO3 for Na-channel blockers)."
+        },
+        {
+          "name": "Thrombosis \u2014 Pulmonary (PE)",
+          "action": "High suspicion in post-op GYN/pelvic surgery; systemic thrombolysis, surgical/catheter embolectomy, or ECMO."
+        },
+        {
+          "name": "Thrombosis \u2014 Coronary (ACS)",
+          "action": "Emergent PCI / coronary reperfusion once ROSC achieved."
+        }
+      ]
+    },
+    "gynPerioperativePearls": [
+      "Post-op GYN / ruptured ectopic arrest: aggressively evaluate for occult intra-abdominal hemorrhage (Hypovolemia) and acute pulmonary embolism (Thrombosis \u2014 Pulmonary).",
+      "Local anesthetic systemic toxicity (LAST) after nerve/paracervical/TAP block: 20% IV lipid emulsion (1.5 mL/kg bolus over 2\u20133 min, then 0.25 mL/kg/min infusion; reduce epi doses <=1 mcg/kg per ASRA).",
+      "Non-pregnant track: no left uterine displacement (LUD) and no resuscitative hysterotomy (PMCD); if pregnancy >=20 weeks or fundus at/above umbilicus is discovered, switch immediately to Maternal ACLS."
+    ],
+    "codeTeamRoles": [
+      "Team Leader (runs algorithm, calls 2-min cycles & H's/T's)",
+      "Compressors (2 rotating every 2 minutes)",
+      "Airway / Ventilation (BVM -> ETT/SGA + waveform ETCO2)",
+      "Monitor / Defibrillator operator",
+      "IV/IO & Medications RN",
+      "Recorder / Timekeeper (logs shocks, epi q3\u20135m, rhythm checks)"
+    ]
+  }
+}

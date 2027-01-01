@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#7f0d14">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'">
+<meta name="robots" content="noindex, nofollow">
+<title>Rapid Responder</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Rapid Responder">
+<link rel="stylesheet" href="css/rapid-responder.css">
+</head>
+<body>
+<header class="rr-top">
+  <div class="rr-top-row">
+    <a class="rr-back" id="rrBack" href="index.html">← Start</a>
+    <div class="rr-brand">
+      <span class="rr-brand-mark" aria-hidden="true">✚</span>
+      <div>
+        <h1>Rapid Responder</h1>
+        <p class="rr-brand-sub">Live Codes · NRP · Sim Drills</p>
+      </div>
+    </div>
+  </div>
+  <div class="rr-modes" role="tablist" aria-label="Rapid Responder mode">
+    <button type="button" role="tab" id="modeLive" class="rr-mode" aria-selected="true" aria-controls="liveView">Live Emergency</button>
+    <button type="button" role="tab" id="modeDrills" class="rr-mode" aria-selected="false" aria-controls="drillView">Simulation Drills</button>
+  </div>
+</header>
+
+<main>
+  <p class="rr-load" id="rrLoad" role="status">Loading clinical reference…</p>
+
+  <section id="liveView" aria-label="Live Emergency">
+    <div class="rr-tracks" id="trackPicker" role="group" aria-label="Emergency tracks"></div>
+    <div id="trackPanel" hidden></div>
+
+    <section class="rr-log" id="eventLogSection" aria-labelledby="eventLogH" hidden>
+      <div class="rr-log-head">
+        <h2 id="eventLogH">Timestamped Event Log <span class="rr-zero">Zero PHI</span></h2>
+        <div class="rr-log-actions">
+          <button type="button" class="rr-btn rr-btn-light" id="copyLogBtn">Copy for Epic Note</button>
+          <button type="button" class="rr-btn rr-btn-danger" id="resetEventBtn">Reset / New Event</button>
+        </div>
+      </div>
+      <p class="rr-status" id="logStatus" role="status" aria-live="polite"></p>
+      <ol class="rr-log-list" id="eventLog"></ol>
+      <p class="rr-empty" id="eventLogEmpty">No events yet. Tap an action button and it is logged here with elapsed and clock time.</p>
+    </section>
+  </section>
+
+  <section id="drillView" aria-label="Simulation Drills" hidden></section>
+
+  <footer class="rr-foot" id="rrFoot"></footer>
+</main>
+
+<div class="rr-modal" id="confirmModal" role="dialog" aria-modal="true" aria-labelledby="confirmTitle" hidden>
+  <div class="rr-modal-card">
+    <h2 id="confirmTitle">Reset this event?</h2>
+    <p id="confirmText">This clears the timers and the timestamped event log for this event.</p>
+    <div class="rr-modal-actions">
+      <button type="button" class="rr-btn rr-btn-light" id="confirmNo">Keep event</button>
+      <button type="button" class="rr-btn rr-btn-danger" id="confirmYes">Reset / New Event</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/med-dictate/core.js"></script>
+<script src="js/med-dictate/lexicon-obgyn.js"></script>
+<script src="js/rapid-responder.js"></script>
+</body>
+</html>

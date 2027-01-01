@@ -40,7 +40,8 @@ const PREFIX = 'obhg-triage-';
 // v85 (31 Dec 2026): Shift Hub hero, offline med-dictate, Audio Recap Beta, ED / Off-Floor Consults, guideline chips, tap-to-edit running clocks (Edit Clock mini-sheet: Start / Due time pickers, nudge chips, Save / Done, Clear), Quick Clinical Clocks presets, Custom Quick Clock, clock badges on ED / Off-Floor Consult cards, active clocks in the handoff. No clinical content changed; js/content.js untouched.
 // v86 (31 Dec 2026): sole Shift Hub hero and responsive iPad/desktop layout.
 // v87 (31 Dec 2026): dictation self-learning, term sharing, Hospital / Site Pack QR share; off-floor consult units add 3S, 5S, 6S and remove 4N.
-const CACHE = PREFIX + 'v87-2026-12-31-dictate-sitepack';
+// v88 (31 Dec 2026): Rapid Responder — Live Emergency (6 tracks) + 36-step Interactive Simulation Drills + balanced 2x4 starter grid.
+const CACHE = PREFIX + 'v88-2026-12-31-rapid-responder';
 const ASSETS = [
   './',
   './index.html',
@@ -64,6 +65,12 @@ const ASSETS = [
   './super-coder.js',
   './super-coder-data.js',
   './board.html',
+  './rapid-responder.html',
+  './css/rapid-responder.css',
+  './css/rapid-responder-entry.css',
+  './js/rapid-responder.js',
+  './data/code-resus-clinical-spec.json',
+  './data/sim-drills-clinical-spec.json',
   './css/ld-board.css',
   './js/vendor/qrcode-generator.min.js',
   './js/vendor/jsqr.min.js',
@@ -155,6 +162,7 @@ self.addEventListener('fetch', e => {
     const path = new URL(e.request.url).pathname;
     const page = path.endsWith('/nurse.html') ? './nurse.html'
       : path.endsWith('/board.html') ? './board.html'
+      : path.endsWith('/rapid-responder.html') ? './rapid-responder.html'
       : path.endsWith('/resident.html') ? './resident.html'
       : path.endsWith('/hub.html') ? './hub.html'
       : './index.html';

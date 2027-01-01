@@ -1,0 +1,7 @@
+/* Rapid Responder entry points: starter tile + Shift Hub quick-launch pill. */
+#view-start .start-grid .start-tile.start-rapid{border-color:#b3121b;box-shadow:inset 6px 0 0 #b3121b,0 1px 3px rgba(0,0,0,.08)}
+#view-start .start-grid .start-tile.start-rapid .st-ico{stroke:#b3121b}
+#view-start .start-grid .start-tile.start-rapid .st-name{color:#8f0e15}
+.top-links .board-link.rr-board-pill{background:#b3121b;border-color:#b3121b;color:#fff;font-weight:800}
+.top-links .board-link.rr-board-pill:active{background:#7f0d14}
+@media (max-width:639px){#view-start .start-grid .start-tile.start-rapid .st-sub{white-space:normal;overflow:visible;text-overflow:clip}}
