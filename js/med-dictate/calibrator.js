@@ -13,16 +13,31 @@
 
   const CALIBRATION_TEXT =
     'North 238 AB is a 26-year-old G2P1 at 38 weeks 6 days with chronic hypertension on labetalol 100 mg PO BID and preeclampsia with severe features on magnesium sulfate and IV hydralazine protocol. ' +
-    'She presented with leakage of fluid, ROM Plus positive, AROM, GBS positive on penicillin, protein-creatinine ratio 0.8, vertex presentation, cervix 3 centimeters 100 percent effaced and minus 2 station. ' +
+    'She presented with leakage of fluid, ROM Plus positive, SROM, GBS positive on penicillin, protein-creatinine ratio 0.8, vertex presentation, cervix 3 centimeters 100 percent effaced and minus 2 station. ' +
     'She desires an epidural, Pitocin augmentation, and admission to Labor and Delivery for TOLAC.';
 
   const HIGHLIGHT_PHRASES = [
     'North 238 AB', 'G2P1', '38 weeks 6 days', 'chronic hypertension', 'labetalol 100 mg PO BID',
     'preeclampsia with severe features', 'magnesium sulfate', 'IV hydralazine',
-    'ROM Plus positive', 'AROM', 'GBS positive', 'penicillin', 'protein-creatinine ratio 0.8',
+    'ROM Plus positive', 'SROM', 'GBS positive', 'penicillin', 'protein-creatinine ratio 0.8',
     'vertex presentation', 'cervix 3 centimeters 100 percent effaced', 'minus 2 station',
     'epidural', 'Pitocin augmentation', 'Labor and Delivery', 'TOLAC'
   ];
+
+  const CALIBRATION_SCRIPTS = [
+    { id: 'script1', title: 'Labor & Preeclampsia (2N)', text: CALIBRATION_TEXT, highlights: HIGHLIGHT_PHRASES },
+    {
+      id: 'script2',
+      title: 'Postpartum, Induction & Consults (2S / ED)',
+      text: 'South 266 CD is postpartum day 1 after an uncomplicated SVD with EBL 500 milliliters, on nifedipine ER 30 mg and methergine avoided for gestational hypertension. ' +
+        'North 244 EF is a G1P0 at 39 weeks 0 days undergoing induction with Cytotec 50 micrograms PO and Cook balloon, now with meconium, Category II tracing, and chorioamnionitis started on ampicillin and gentamicin. ' +
+        'ED consult 34-year-old after prior LTCS receiving betamethasone, Hemabate, and TXA prophylaxis.',
+      highlights: ['South 266 CD', 'postpartum day 1', 'SVD', 'EBL 500 milliliters', 'nifedipine ER 30 mg', 'methergine', 'gestational hypertension',
+        'North 244 EF', 'G1P0', '39 weeks 0 days', 'Cytotec 50 micrograms PO', 'Cook balloon', 'meconium', 'Category II tracing',
+        'chorioamnionitis', 'ampicillin', 'gentamicin', 'ED consult', 'LTCS', 'betamethasone', 'Hemabate', 'TXA prophylaxis']
+    }
+  ];
+  const scriptIndex = key => (key === 1 || key === '1' || key === 'script2') ? 1 : 0;
 
   const NUMBER_WORDS = {
     'zero': '0', 'oh': '0', 'one': '1', 'two': '2', 'to': '2', 'too': '2', 'three': '3',
@@ -35,40 +50,90 @@
     'a', 'an', 'the', 'is', 'was', 'are', 'at', 'on', 'in', 'to', 'of', 'for', 'with', 'and', 'she', 'her', 'his', 'be'
   ]);
 
+  // Equivalent clinical shorthand, expanded before alignment for both raw and tuned scoring.
+  const unitName = u => {
+    u = u.trim().toLowerCase();
+    if (/^(?:millilit|ml)/.test(u)) return 'ml';
+    if (/^(?:micro|mcg|µ|μ)/.test(u)) return 'mcg';
+    if (/^(?:milli|mg)/.test(u)) return 'mg';
+    if (/^(?:centi|cm)/.test(u)) return 'cm';
+    return 'percent';
+  };
+  const MEASURE = '(?:millilit(?:er|re)s?|mls?|micrograms?|mcg|µg|μg|milligrams?|mg|centimet(?:er|re)s?|cm|percent|%)';
+  const EQUIVALENTS = [
+    [/(\d{2})\s*(?:w|wks?|weeks?)\s*(?:and\s*)?(\d)\s*(?:d|days?)\b/i, m => m[1] + ' weeks ' + m[2] + ' days'],
+    [/\b(\d{2})\.(\d)\s*(?:wks?|weeks?)\b/i, m => m[1] + ' weeks ' + m[2] + ' days'],
+    [/\b(?:2\s*n(?:orth)?|n)\s*-?\s*(\d{3})\b/i, m => 'north ' + m[1]],
+    [/\b(?:2\s*s(?:outh)?|s)\s*-?\s*(\d{3})\b/i, m => 'south ' + m[1]],
+    [/\b(?:post[\s-]*partum\s+day|pp\s*day|ppd)\s*#?\s*(\d+|zero|one|two|three|four|five)\b/i, m => 'postpartum day ' + ({zero:'0',one:'1',two:'2',three:'3',four:'4',five:'5'}[m[1].toLowerCase()] || m[1])],
+    [/\bcat(?:egory)?\.?\s+(iii|ii|i|3|2|1|three|two|one)\b/i, m => 'category ' + ({i:'1',one:'1',ii:'2',two:'2',iii:'3',three:'3'}[m[1].toLowerCase()] || m[1])],
+    [/\bestimated\s+blood\s+loss\b|\be\.b\.l\.?/i, m => 'ebl'],
+    [/\b(\d+)\s*(?:-\s*)?(?:years?[\s-]*old|y\/o|y\.o\.?|yo)\b/i, m => m[1] + ' year old'],
+    [/\bl\s*&\s*d\b/i, m => 'labor and delivery'],
+    [new RegExp(MEASURE + '(?![a-z])', 'i'), m => unitName(m[0])],
+    [/\bp\.?o\.?\s*b\.?i\.?d\.?(?![a-z])/i, m => 'po bid'],
+    [/\b(?:minus|negative)\s+(\d+)\b|(?<![A-Za-z0-9])-(\d+)(?=\s+station\b)/i, m => '- ' + (m[1] || m[2])],
+    [/\bzero\s+point\s+eight\b|\bpoint\s+eight\b/i, m => '0.8'],
+    [/\bone\s+hundred\b/i, m => '100'],
+    [/\bfive\s+hundred\b/i, m => '500'],
+    [/\b(?:twenty|thirty|forty)[\s-]+(?:one|two|three|four|five|six|seven|eight|nine)\b/i, m => {
+      const p = m[0].toLowerCase().split(/[\s-]+/);
+      return String({twenty:20,thirty:30,forty:40}[p[0]] + ['zero','one','two','three','four','five','six','seven','eight','nine'].indexOf(p[1]));
+    }],
+    [/\bfifty\b/i, m => '50'],
+    [/\bg\s*(\d)\s*p\s*(\d)\b/i, m => 'g' + m[1] + 'p' + m[2]],
+    [/\bpresents\b/i, m => 'presented'],
+    // The board normalizer shortens magnesium sulfate to magnesium.
+    [/\bmagnesium\s+sulfate\b/i, m => 'magnesium']
+  ];
+
+  // Keep a mapping back to original characters so suggested dictionary fixes use the actual heard words.
+  function canonicalWithMap(text) {
+    text = String(text || '').trim();
+    const found = [];
+    EQUIVALENTS.forEach((entry, priority) => {
+      const re = new RegExp(entry[0].source, 'gi');
+      let m;
+      while ((m = re.exec(text)) !== null) {
+        if (!m[0].length) { re.lastIndex++; continue; }
+        const a = m.index, b = a + m[0].length;
+        // Don't rewrite a unit or number inside another word.
+        if (a > 0 && /[A-Za-z]/.test(text[a - 1]) && /[A-Za-z0-9]/.test(text[a])) continue;
+        found.push({a:a, b:b, value:entry[1](m), priority:priority});
+      }
+    });
+    found.sort((a,b) => a.a - b.a || a.priority - b.priority);
+    let out = '';
+    const starts = [], ends = [];
+    function append(v, a, b, same) {
+      out += v;
+      for (let i=0;i<v.length;i++) { starts.push(same ? a+i : a); ends.push(same ? a+i+1 : b); }
+    }
+    let pos = 0;
+    for (const f of found) {
+      if (f.a < pos) continue;
+      append(text.slice(pos,f.a),pos,f.a,true);
+      append(' ' + f.value + ' ',f.a,f.b,false);
+      pos=f.b;
+    }
+    append(text.slice(pos),pos,text.length,true);
+    return {out:out,starts:starts,ends:ends};
+  }
+
+  function tokenizeCanonical(text) {
+    const raw=String(text||'').trim();
+    const c=canonicalWithMap(raw);
+    return tokenizeDisplay(c.out).map(t => {
+      const lead=c.out.length-c.out.trimStart().length;
+      const a=c.starts[t.start+lead], b=c.ends[t.end-1+lead];
+      return {surface:raw.slice(a,b),norm:t.norm,start:a,end:b};
+    });
+  }
+
   function canonicalizeForCompare(str) {
-    let s = String(str || '').toLowerCase();
-    s = s.replace(/[’']/g, "'");
-    s = s.replace(/\b(\d{2})\s*w(?:eeks?)?\s*(\d)\s*d(?:ays?)?\b/g, '$1 weeks $2 days');
-    s = s.replace(/\b(\d{2})\.(\d)\s*(?:weeks?|wks?)?\b/g, '$1 weeks $2 days');
-    s = s.replace(/\b(\d{2})\s+and\s+(\d)\b/g, '$1 weeks $2 days');
-    s = s.replace(/\bn\s*(\d{3})\b/g, 'north $1');
-    s = s.replace(/\b(\d+)\s*-\s*year\s*-\s*old\b/g, '$1 year old');
-    s = s.replace(/\b(\d+)\s*(?:yo|y\/o|y\.o\.)\b/g, '$1 year old');
-    s = s.replace(/\bl\s*&\s*d\b/g, 'labor and delivery');
-    s = s.replace(/\bmilligrams?\b/g, 'mg');
-    s = s.replace(/\bcentimeters?\b/g, 'cm');
-    s = s.replace(/%/g, ' percent');
-    s = s.replace(/\b(\d+)\s*cm\b/g, '$1 cm');
-    s = s.replace(/\b(\d+)\s*mg\b/g, '$1 mg');
-    s = s.replace(/\b(\d+)\s*percent\b/g, '$1 percent');
-    s = s.replace(/\bp\.?o\.?\s*b\.?i\.?d\.?\b/g, 'po bid');
-    s = s.replace(/\bi\.?v\.?\b/g, 'iv');
-    s = s.replace(/\bminus\s+(\d)\b/g, '-$1');
-    s = s.replace(/\bnegative\s+(\d)\b/g, '-$1');
-    s = s.replace(/\bzero\s+point\s+eight\b/g, '0.8');
-    s = s.replace(/\bpoint\s+eight\b/g, '0.8');
-    s = s.replace(/\bone\s+hundred\b/g, '100');
-    s = s.replace(/\btwenty[\s-]+six\b/g, '26');
-    s = s.replace(/\bthirty[\s-]+eight\b/g, '38');
-    s = s.replace(/\bthree\b/g, '3');
-    s = s.replace(/\bsix\b/g, '6');
-    s = s.replace(/\btwo\b/g, '2');
-    s = s.replace(/\bg\s*2\s*p\s*1\b/g, 'g2p1');
-    s = s.replace(/\bpresents\b/g, 'presented');
-    s = s.replace(/[-–—]/g, ' ');
-    s = s.replace(/[.,;:!?()"']/g, ' ');
-    s = s.replace(/\s+/g, ' ').trim();
-    return s;
+    return canonicalWithMap(str).out.toLowerCase()
+      .replace(/[-–—,.;:!?()"']/g,' ')
+      .split(/\s+/).filter(Boolean).map(normalizeToken).join(' ');
   }
 
   function tokenizeDisplay(str) {
@@ -226,12 +291,12 @@
     'retention', 'wrong', 'face', 'of', 'plus', 'line', 'track', 'pit', 'cook', 'station', 'ratio', 'severe', 'mild', 'fluid', 'room', 'north', 'south', 'old', 'days', 'weeks'
   ]);
 
-  function analyzeCalibration(rawTranscript, opts) {
+  function alignCalibration(rawTranscript, opts) {
     opts = opts || {};
     const targetText = String(opts.targetText || CALIBRATION_TEXT).trim();
     const cleanedRaw = collapseLoops(String(rawTranscript || '')).trim();
-    const T = tokenizeDisplay(targetText);
-    const H = tokenizeDisplay(cleanedRaw);
+    const T = tokenizeCanonical(targetText);
+    const H = tokenizeCanonical(cleanedRaw);
 
     if (!H.length) {
       return {
@@ -348,6 +413,65 @@
     };
   }
 
+  function dependencies(opts) {
+    let md=(root && root.MedDictate) || null;
+    let store=(opts && opts.personalStore) || (root && root.MedDictatePersonal) || null;
+    if (typeof module !== 'undefined' && module.exports && typeof require === 'function') {
+      try { if (!md) md=require('./core.js'); } catch (_) {}
+      try { if (!store) store=require('./personal-dict.js').store; } catch (_) {}
+    }
+    let entries=[];
+    try {
+      if (opts && Array.isArray(opts.personal)) entries=opts.personal;
+      else if (store && typeof store.list==='function') entries=store.list() || [];
+    } catch (_) {}
+    return {md:md,entries:entries};
+  }
+  const phraseKey=v=>String(v==null?'':v).trim().replace(/\s+/g,' ').toLowerCase();
+  const samePhrase=(a,b)=>phraseKey(a)===phraseKey(b);
+
+  function analyzeCalibration(rawTranscript,opts) {
+    opts=opts||{};
+    const script=CALIBRATION_SCRIPTS[scriptIndex(opts.script)];
+    const targetText=String(opts.targetText||script.text).trim();
+    const cleanedRaw=collapseLoops(String(rawTranscript||'')).trim();
+    const dep=dependencies(opts);
+    const raw=alignCalibration(cleanedRaw,{targetText:targetText});
+    if (!tokenizeDisplay(cleanedRaw).length) {
+      return Object.assign({},raw,{rawScore:0,tunedScore:0,tunedTranscript:cleanedRaw,dictionaryCount:dep.entries.length,targetText:targetText});
+    }
+    let tunedTranscript=cleanedRaw;
+    try {
+      if (dep.md && typeof dep.md.normalize==='function') {
+        const n=dep.md.normalize(cleanedRaw,{mode:'board',packs:['obgyn'],site:'csm',personal:dep.entries});
+        if(n && typeof n.text==='string') tunedTranscript=n.text.trim();
+      }
+    } catch (_) { tunedTranscript=cleanedRaw; }
+    const tuned=tunedTranscript===cleanedRaw ? raw : alignCalibration(tunedTranscript,{targetText:targetText});
+    const suggestions=[],seen=new Set();
+    for(const candidate of tuned.suggestions) {
+      let item=Object.assign({},candidate);
+      // Preserve original wording if the normalizer changed the misheard phrase into something else.
+      if(!cleanedRaw.toLowerCase().includes(item.spoken.toLowerCase())) {
+        const original=raw.suggestions.find(r=>samePhrase(r.replacement,item.replacement));
+        if(original)item=Object.assign({},original);
+      }
+      const alreadySaved=dep.entries.some(e=>e &&
+        ((samePhrase(e.spoken,item.spoken)&&samePhrase(e.replacement,item.replacement)) ||
+         (samePhrase(e.spoken,candidate.spoken)&&samePhrase(e.replacement,candidate.replacement))));
+      const key=phraseKey(item.spoken);
+      if(alreadySaved||seen.has(key))continue;
+      seen.add(key);
+      suggestions.push(item);
+    }
+    return {
+      score:tuned.score,rawScore:raw.score,tunedScore:tuned.score,
+      matchedTokens:tuned.matchedTokens,totalTokens:tuned.totalTokens,
+      suggestions:suggestions,rawTranscript:cleanedRaw,tunedTranscript:tunedTranscript,
+      dictionaryCount:dep.entries.length,targetText:targetText
+    };
+  }
+
   function saveSuggestions(suggestions, personalStore) {
     const store = personalStore || (root && root.MedDictatePersonal);
     if (!store || typeof store.set !== 'function') return 0;
@@ -367,14 +491,19 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function renderHighlightedScript() {
-    let html = esc(CALIBRATION_TEXT);
-    for (const phrase of HIGHLIGHT_PHRASES) {
-      const ep = esc(phrase);
-      html = html.replace(ep, '<mark class="md-calib-hl">' + ep + '</mark>');
+  function renderHighlightedScript(index) {
+    const script=CALIBRATION_SCRIPTS[scriptIndex(index)];
+    const escaped=script.highlights.slice().sort((a,b)=>b.length-a.length).map(p=>p.split('').map(c=>'.*+?^$()[]{}|\\'.includes(c)?'\\'+c:c).join(''));
+    const re=new RegExp(escaped.join('|'),'g');
+    let html='',pos=0,m;
+    while((m=re.exec(script.text))!==null){
+      html+=esc(script.text.slice(pos,m.index))+'<mark class="md-calib-hl">'+esc(m[0])+'</mark>';
+      pos=m.index+m[0].length;
     }
-    return html;
+    return html+esc(script.text.slice(pos));
   }
+
+  let selectedScriptMemory = 0;
 
   function openModal(opts) {
     opts = opts || {};
@@ -394,6 +523,11 @@
             '<button type="button" class="md-close" id="mdCalibClose" aria-label="Close">×</button>' +
           '</div>' +
           '<p class="md-modal-sub">Read this 3-sentence OB script aloud once. On-device alignment catches every term your voice &amp; speech engine miss and saves fixes straight to your Personal Dictionary. <strong>100% on-device, zero PHI.</strong></p>' +
+          '<div class="md-calib-picker" role="group" aria-label="Calibration script">' +
+            '<button type="button" data-calib-script="0" aria-pressed="true" class="is-active">Script 1</button>' +
+            '<button type="button" data-calib-script="1" aria-pressed="false">Script 2</button>' +
+          '</div>' +
+          '<div class="md-calib-script-title" id="mdCalibScriptTitle"></div>' +
           '<div class="md-model-toggle" id="mdCalibModelToggle" role="group" aria-label="Speech model accuracy"></div>' +
           '<div class="md-calib-script" id="mdCalibScript">' + renderHighlightedScript() + '</div>' +
           '<div class="md-audio-status" id="mdCalibStatus" role="status">Tap Record Calibration and read the script above at your normal pace.</div>' +
@@ -434,6 +568,7 @@
     let activeRecorder = null;
     let timerHandle = null;
     let currentResult = null;
+    let selectedScript = scriptIndex(opts.script != null ? opts.script : selectedScriptMemory);
 
     function stopRecording() {
       if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
@@ -463,15 +598,62 @@
       A.renderModelToggle(modelToggle);
     }
 
-    function renderResults(res) {
+    const busy = () => !!activeRecorder || !!activeStream || recordBtn.disabled || recordBtn.hidden;
+    function renderScript() {
+      const script=CALIBRATION_SCRIPTS[selectedScript];
+      selectedScriptMemory=selectedScript;
+      mask.querySelector('#mdCalibScript').innerHTML=renderHighlightedScript(selectedScript);
+      mask.querySelector('#mdCalibScriptTitle').textContent='Script '+(selectedScript+1)+' — '+script.title;
+      mask.querySelectorAll('[data-calib-script]').forEach(btn=>{
+        const on=Number(btn.getAttribute('data-calib-script'))===selectedScript;
+        btn.classList.toggle('is-active',on);
+        btn.setAttribute('aria-pressed',on?'true':'false');
+      });
+    }
+    function clearResults() {
+      currentResult=null;
+      inputEl.value='';
+      resultsEl.hidden=true;
+      resultsEl.innerHTML='';
+      msgEl.textContent='';
+      setProg(null);
+    }
+    function selectScript(index) {
+      if(index===selectedScript)return;
+      if(busy()){setStatus('Finish the current recording and transcription before switching scripts.');return;}
+      selectedScript=scriptIndex(index);
+      mask._calibScript=selectedScript;
+      clearResults();
+      renderScript();
+      setStatus('Ready for Script '+(selectedScript+1)+'. Tap Record Calibration and read the script above.');
+      try{mask.querySelector('.md-modal-card').scrollTop=0;}catch(_){}
+    }
+    mask.querySelectorAll('[data-calib-script]').forEach(btn=>{
+      btn.onclick=()=>selectScript(Number(btn.getAttribute('data-calib-script')));
+    });
+
+    function scoreHeader(res) {
+      const delta=res.tunedScore-res.rawScore;
+      const count=dependencies({}).entries.length;
+      const n=res.suggestions.length;
+      const label=delta===0&&n===0
+        ? 'Tuned '+res.tunedScore+'% · Your dictionary caught everything!'
+        : 'Raw '+res.rawScore+'% → Tuned '+res.tunedScore+'% ('+(delta>=0?'+':'')+delta+'%)';
+      const cls=res.score>=85?'good':(res.score>=65?'mid':'low');
+      return '<div class="md-calib-score '+cls+'"><strong>'+esc(label)+'</strong></div>'+
+        (n?'<p class="md-calib-new">'+n+' new personal voice fix'+(n===1?'':'es')+' ready</p>':'')+
+        '<p class="md-calib-dict">Personal Dictionary: '+count+' custom fix'+(count===1?'':'es')+' active</p>';
+    }
+
+    function renderResults(res, afterSave) {
       currentResult = res;
       resultsEl.hidden = false;
       const n = res.suggestions.length;
-      const scoreClass = res.score >= 85 ? 'good' : (res.score >= 65 ? 'mid' : 'low');
+
       if (!n) {
         resultsEl.innerHTML =
-          '<div class="md-calib-score ' + scoreClass + '"><strong>' + res.score + '% match</strong> · No voice fixes needed!</div>' +
-          '<p class="md-modal-sub">Your speech engine matched every clinical phrase cleanly.</p>' +
+          scoreHeader(res) +
+          '<p class="md-modal-sub">No new voice fixes to save.</p>' +
           '<div class="md-audio-actions"><button type="button" class="md-btn-sec" id="mdCalibRerun">Re-run Calibration</button></div>';
       } else {
         const chipsHtml = res.suggestions.map((s, idx) =>
@@ -485,7 +667,7 @@
         ).join('');
         const selCount = res.suggestions.filter(s => s.selected).length;
         resultsEl.innerHTML =
-          '<div class="md-calib-score ' + scoreClass + '"><strong>' + res.score + '% match</strong> · ' + n + ' personal voice fix' + (n === 1 ? '' : 'es') + ' ready</div>' +
+          scoreHeader(res) +
           '<div class="md-calib-chips">' + chipsHtml + '</div>' +
           '<div class="md-audio-actions">' +
             '<button type="button" class="md-btn-primary" id="mdCalibSave">Save Selected to My Dictionary (' + selCount + ')</button>' +
@@ -524,14 +706,30 @@
       });
       if (saveBtn) {
         saveBtn.onclick = () => {
+          const original = currentResult.rawTranscript;
           const saved = saveSuggestions(currentResult.suggestions);
           msgEl.textContent = saved
             ? 'Saved ' + saved + ' voice fix' + (saved === 1 ? '' : 'es') + ' to My Dictionary! Every future Audio Recap and dictation will apply them automatically.'
             : 'No fixes selected to save.';
+          if (saved > 0) {
+            const updated = analyzeCalibration(original, { script: selectedScript });
+            renderResults(updated, true);
+            setStatus('Analyzed on-device with your updated dictionary (' + updated.tunedScore + '% match).');
+          }
           if (typeof opts.onSaved === 'function') opts.onSaved(saved);
         };
       }
       const rerunBtn = resultsEl.querySelector('#mdCalibRerun');
+      if (rerunBtn && afterSave) {
+        const sw = document.createElement('button');
+        sw.type = 'button';
+        sw.id = 'mdCalibSwitch';
+        sw.className = 'md-btn-primary';
+        const other = selectedScript === 0 ? 1 : 0;
+        sw.textContent = 'Switch to Script ' + (other + 1);
+        sw.onclick = () => selectScript(other);
+        rerunBtn.insertAdjacentElement('afterend', sw);
+      }
       if (rerunBtn) {
         rerunBtn.onclick = () => {
           resultsEl.hidden = true;
@@ -547,8 +745,8 @@
         setStatus('No transcript detected yet — record or dictate the script first.', true);
         return;
       }
-      const res = analyzeCalibration(txt);
-      setStatus('Analyzed on-device (' + res.score + '% match). Review fixes below and tap Save.');
+      const res = analyzeCalibration(txt, { script: selectedScript });
+      setStatus('Analyzed on-device. ' + (res.suggestions.length ? 'Review new fixes below and tap Save.' : 'No new fixes to save.'));
       setProg(null);
       renderResults(res);
     }
@@ -636,6 +834,10 @@
     };
 
     renderModelToggle();
+    if (mask._calibScript != null && mask._calibScript !== selectedScript) clearResults();
+    else if (currentResult) renderResults(analyzeCalibration(currentResult.rawTranscript, {script:selectedScript}));
+    renderScript();
+    mask._calibScript = selectedScript;
     msgEl.textContent = '';
     setProg(null);
     mask.classList.add('open');
@@ -644,6 +846,7 @@
   return {
     CALIBRATION_TEXT: CALIBRATION_TEXT,
     HIGHLIGHT_PHRASES: HIGHLIGHT_PHRASES,
+    CALIBRATION_SCRIPTS: CALIBRATION_SCRIPTS,
     analyzeCalibration: analyzeCalibration,
     saveSuggestions: saveSuggestions,
     canonicalizeForCompare: canonicalizeForCompare,

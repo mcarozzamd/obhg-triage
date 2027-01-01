@@ -168,7 +168,7 @@ test('Audio Recap trims leading and trailing silence with padding', () => {
 
 test('v89 cache bump and content.js untouched', () => {
   const sw = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8');
-  assert.ok(sw.includes("const CACHE = PREFIX + 'v91-2027-01-01-live';"));
+  assert.ok(sw.includes("const CACHE = PREFIX + 'v91.1-2027-01-01-calibrator';"));
   for (const f of ['board.html', 'index.html']) {
     const h = fs.readFileSync(path.join(SITE, f), 'utf8');
     assert.match(h, /js\/med-dictate\/audio-recap\.js\?v=91/);

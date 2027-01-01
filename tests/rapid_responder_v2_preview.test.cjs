@@ -159,7 +159,7 @@ test('metronome math/timing helper matches AHA 2025 ACLS and AAP NRP 9th Ed spec
 test('sw.js precaches v2 drills JSON and js/content.js is completely untouched', () => {
   const sw = rd('sw.js');
   for (const a of ['./data/sim-drills-v2-additions.json', './js/med-dictate/calibrator.js', './js/sbar-handoff.js']) assert.ok(sw.includes("'" + a + "'"), a);
-  assert.ok(sw.includes("const CACHE = PREFIX + 'v91-2027-01-01-live';"));
+  assert.ok(sw.includes("const CACHE = PREFIX + 'v91.1-2027-01-01-calibrator';"));
   assert.ok(sw.includes("path.endsWith('/showcase.html')"));
   const diff = execFileSync('git', ['diff', 'js/content.js'], { cwd: root, encoding: 'utf8' }).trim();
   assert.equal(diff, '');

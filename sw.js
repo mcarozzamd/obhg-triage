@@ -44,7 +44,7 @@ const PREFIX = 'obhg-triage-';
 // v88.1 (31 Dec 2026): feature showcase page + walkthrough video; Super Coder grid cache-buster for stale v86 CSS.
 // v90 (31 Dec 2026): Shift Hub Confirm and save — room glued to initials (North 228AB) is split, and a parse that cannot be saved no longer leaves a green button that ignores the tap; the reason is shown beside the button. AROMGBS -> AROM GBS. No clinical content changed; js/content.js untouched.
 // v89 (31 Dec 2026): Shift Hub Audio Recap — silence trim before on-device transcription, repetition-loop collapse, mid-sentence room parsing, OB phonetic fixes (labetalol, PO BID, ROM Plus, effaced, epidural, cervix, station). No clinical content changed; js/content.js untouched.
-const CACHE = PREFIX + 'v91-2027-01-01-live';
+const CACHE = PREFIX + 'v91.1-2027-01-01-calibrator';
 const ASSETS = [
   './',
   './index.html',

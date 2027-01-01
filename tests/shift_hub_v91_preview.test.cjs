@@ -18,6 +18,15 @@ if (LexObgyn && typeof MedDictate.registerPack === 'function') {
   MedDictate.registerPack('obgyn', LexObgyn);
 }
 
+
+// Alignment-only instance preserves coverage of extraction before built-in corrections.
+const AlignmentOnly = (() => {
+ const ctx = { self: null };
+ ctx.self = ctx;
+ vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'js/med-dictate/calibrator.js'), 'utf8'), ctx);
+ return ctx.MedDictateCalibrator;
+})();
+
 describe('v91 Feature 1: 60-Second Tune My Voice Calibration Engine', () => {
   beforeEach(() => {
     PersonalMod.store.clear();
@@ -27,11 +36,11 @@ describe('v91 Feature 1: 60-Second Tune My Voice Calibration Engine', () => {
     const garbled =
       'North 238 AB is a 26-year-old G2P1 at 38 weeks 6 days with chronic retention on the Batalaw 100 mg PO BID ' +
       'and preeclampsia with severe features on magnesium sulfate and IV hydralazine protocol. ' +
-      'She presented with leakage of fluid, wrong plus positive, AROMGBS positive on penicillin, ' +
+      'She presented with leakage of fluid, wrong plus positive, SROMGBS positive on penny silly, ' +
       'protein-creatinine ratio 0.8, vertex presentation, cervix 3 centimeters 100% of face and minus 2 station. ' +
       'She desires an Paturo, Pitocin augmentation, and admission to Labor and Delivery for TOLAC.';
 
-    const res = Calibrator.analyzeCalibration(garbled);
+    const res = AlignmentOnly.analyzeCalibration(garbled);
     assert.ok(res.score > 50 && res.score < 98, 'Expected partial match score, got ' + res.score);
     const pairs = res.suggestions.map(s => [s.spoken.toLowerCase(), s.replacement.toLowerCase()]);
 
@@ -42,7 +51,7 @@ describe('v91 Feature 1: 60-Second Tune My Voice Calibration Engine', () => {
     assert.ok(hasPair('paturo', 'epidural'), 'Should catch Paturo -> epidural; got: ' + JSON.stringify(pairs));
     assert.ok(hasPair('wrong plus', 'rom plus'), 'Should catch wrong plus -> ROM Plus; got: ' + JSON.stringify(pairs));
     assert.ok(hasPair('chronic retention', 'chronic hypertension'), 'Should catch chronic retention -> chronic hypertension; got: ' + JSON.stringify(pairs));
-    assert.ok(hasPair('aromgbs', 'arom'), 'Should catch AROMGBS -> AROM GBS; got: ' + JSON.stringify(pairs));
+    assert.ok(hasPair('sromgbs', 'srom'), 'Should catch SROMGBS -> SROM GBS; got: ' + JSON.stringify(pairs));
     assert.ok(hasPair('face', 'effaced'), 'Should catch of face -> effaced; got: ' + JSON.stringify(pairs));
   });
 
@@ -50,7 +59,7 @@ describe('v91 Feature 1: 60-Second Tune My Voice Calibration Engine', () => {
     const cleanShorthand =
       'N238 AB is a 26yo G2P1 at 38w6d with chronic hypertension on labetalol 100 mg p.o. b.i.d. ' +
       'and preeclampsia with severe features on magnesium sulfate and IV hydralazine protocol. ' +
-      'She presents with leakage of fluid, ROM Plus positive, AROM, GBS positive on penicillin, ' +
+      'She presents with leakage of fluid, ROM Plus positive, SROM, GBS positive on penicillin, ' +
       'protein creatinine ratio 0.8, vertex presentation, cervix 3 cm 100% effaced and -2 station. ' +
       'She desires an epidural, Pitocin augmentation, and admission to L&D for TOLAC.';
 
@@ -63,8 +72,8 @@ describe('v91 Feature 1: 60-Second Tune My Voice Calibration Engine', () => {
     const garbled =
       'North 238 AB is a 26-year-old G2P1 at 38 weeks 6 days with chronic retention on Batalaw 100 mg PO BID ' +
       'and preeclampsia with severe features on magnesium sulfate and IV hydralazine protocol. ' +
-      'She presented with leakage of fluid, wrong plus positive, AROM, GBS positive on penicillin, ' +
-      'protein-creatinine ratio 0.8, vertex presentation, cervix 3 centimeters 100 percent effaced and minus 2 station. ' +
+      'She presented with leakage of fluid, wrong plus positive, SROM, GBS positive on penny silly, ' +
+      'protein-creatinine ratio 0.8, ver tax presentation, cervix 3 centimeters 100 percent effaced and minus 2 station. ' +
       'She desires an Paturo, Pitocin augmentation, and admission to Labor and Delivery for TOLAC.';
 
     const res = Calibrator.analyzeCalibration(garbled);
