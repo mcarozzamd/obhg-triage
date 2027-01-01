@@ -174,7 +174,7 @@ test('page wiring: Rapid Responder entries, precache, offline navigation, conten
   assert.match(page, /<title>Rapid Responder<\/title>/);
   assert.match(page, /← Back to Shift Hub|id="rrBack"/);
   assert.match(rd('js/rapid-responder.js'), /← Back to Shift Hub/);
-  assert.match(sw, /const CACHE = PREFIX \+ 'v88-2026-12-31-showcase';/);
+  assert.match(sw, /const CACHE = PREFIX \+ 'v89-2026-12-31-audio-recap';/);
   for (const a of ['./rapid-responder.html', './css/rapid-responder.css', './js/rapid-responder.js', './data/code-resus-clinical-spec.json', './data/sim-drills-clinical-spec.json']) assert.ok(sw.includes("'" + a + "'"), a);
   assert.ok(sw.includes("'./rapid-responder.html' ? './rapid-responder.html'") || sw.includes("path.endsWith('/rapid-responder.html') ? './rapid-responder.html'"));
   for (const f of ['rapid-responder.html', 'js/rapid-responder.js', 'css/rapid-responder.css', 'index.html', 'board.html']) assert.doesNotMatch(rd(f), /Code Perfect/, f);

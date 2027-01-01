@@ -42,7 +42,8 @@ const PREFIX = 'obhg-triage-';
 // v87 (31 Dec 2026): dictation self-learning, term sharing, Hospital / Site Pack QR share; off-floor consult units add 3S, 5S, 6S and remove 4N.
 // v88 (31 Dec 2026): Rapid Responder — Live Emergency (6 tracks) + 36-step Interactive Simulation Drills + balanced 2x4 starter grid.
 // v88.1 (31 Dec 2026): feature showcase page + walkthrough video; Super Coder grid cache-buster for stale v86 CSS.
-const CACHE = PREFIX + 'v88-2026-12-31-showcase';
+// v89 (31 Dec 2026): Shift Hub Audio Recap — silence trim before on-device transcription, repetition-loop collapse, mid-sentence room parsing, OB phonetic fixes (labetalol, PO BID, ROM Plus, effaced, epidural, cervix, station). No clinical content changed; js/content.js untouched.
+const CACHE = PREFIX + 'v89-2026-12-31-audio-recap';
 const ASSETS = [
   './',
   './index.html',

@@ -68,6 +68,53 @@
     }
   }
 
+  /* v89: trim leading/trailing silence (and quiet room noise) before on-device transcription.
+     Moonshine/Whisper tiny hallucinate repeated phrases ("She's a doctoral and she's a doctoral ...")
+     when the clip ends with silence while the user reaches for Stop. RMS energy gate over 20 ms frames,
+     threshold = max(absolute floor, 8% of the 95th-percentile frame RMS, 2.5x the noise floor), ~250 ms padding. */
+  function trimSilencePcm(pcm, sampleRate, opts) {
+    sampleRate = sampleRate || 16000;
+    opts = opts || {};
+    const padMs = opts.padMs == null ? 250 : opts.padMs;
+    if (!pcm || !pcm.length) return pcm;
+    const frame = Math.max(1, Math.round(sampleRate * 0.02));
+    const nFrames = Math.ceil(pcm.length / frame);
+    const rms = new Float32Array(nFrames);
+    for (let f = 0; f < nFrames; f++) {
+      const a = f * frame, b = Math.min(pcm.length, a + frame);
+      let sum = 0;
+      for (let i = a; i < b; i++) sum += pcm[i] * pcm[i];
+      rms[f] = Math.sqrt(sum / Math.max(1, b - a));
+    }
+    const sorted = Array.from(rms).sort((x, y) => x - y);
+    const pct = q => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * (sorted.length - 1))))];
+    const p95 = pct(0.95), noise = pct(0.10);
+    if (p95 < 0.002) return pcm; // essentially silent clip: leave as is
+    const thr = Math.max(0.004, p95 * 0.08, noise * 2.5);
+    let first = -1, last = -1;
+    for (let f = 0; f < nFrames; f++) if (rms[f] >= thr) { if (first < 0) first = f; last = f; }
+    if (first < 0) return pcm;
+    const pad = Math.round(sampleRate * padMs / 1000);
+    const start = Math.max(0, first * frame - pad);
+    const end = Math.min(pcm.length, (last + 1) * frame + pad);
+    if (start === 0 && end === pcm.length) return pcm;
+    return pcm.slice(start, end);
+  }
+
+  function collapseLoops(text) {
+    try {
+      const md = root && root.MedDictate;
+      if (md && typeof md.collapseRepetitionLoops === 'function') return md.collapseRepetitionLoops(text);
+    } catch (_) {}
+    return text;
+  }
+
+  /* Anti-repetition decoding options, only for Whisper fallback (Moonshine uses a different decoder). */
+  function decodingOptions(modelId) {
+    if (/whisper/i.test(String(modelId || ''))) return { repetition_penalty: 1.15, no_repeat_ngram_size: 4 };
+    return {};
+  }
+
   async function ensurePipeline(onProgress) {
     if (asrPipeline) return asrPipeline;
     onProgress && onProgress({ status: 'loading', pct: 5, text: 'Loading on-device speech engine…' });
@@ -182,15 +229,22 @@
       try {
         setStatus('Preparing audio locally…');
         setProg(10);
-        const pcm = await decodeTo16kMono(blob);
+        const pcmRaw = await decodeTo16kMono(blob);
+        const pcm = trimSilencePcm(pcmRaw, 16000);
         const pipe = await ensurePipeline(info => {
           setStatus(info.text || 'Loading model…');
           if (typeof info.pct === 'number') setProg(info.pct);
         });
         setStatus('Transcribing on-device…');
         setProg(85);
-        const out = await pipe(pcm);
-        const transcript = String((out && out.text) || '').trim();
+        let out;
+        const genOpts = decodingOptions(loadedModelId);
+        try {
+          out = Object.keys(genOpts).length ? await pipe(pcm, genOpts) : await pipe(pcm);
+        } catch (_) {
+          out = await pipe(pcm); // decoding option unsupported by this model/runtime
+        }
+        const transcript = collapseLoops(String((out && out.text) || '').trim()).trim();
         setProg(100);
         if (!transcript) {
           setStatus('No speech detected. Try speaking closer to the mic or use keyboard dictation.', true);
@@ -274,6 +328,10 @@
   return {
     open: openModal,
     modelId: MODEL_ID,
-    maxSeconds: MAX_SECONDS
+    fallbackModelId: FALLBACK_MODEL_ID,
+    maxSeconds: MAX_SECONDS,
+    trimSilence: trimSilencePcm,
+    collapseLoops: collapseLoops,
+    decodingOptions: decodingOptions
   };
 }));

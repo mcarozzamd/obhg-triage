@@ -671,6 +671,15 @@ function parseDictation(text, undoneIds) {
     const n = digit || { three: "3", four: "4", five: "5", six: "6" }[word.toLowerCase()];
     return n + (dd || wd)[0].toUpperCase() + " ";
   });
+  // v89: room spoken mid-sentence, only when the dictation does not already start with a room.
+  if (!startsWithRoomCue(s)) {
+    const mid = findMidSentenceRoom(s);
+    if (mid) {
+      const pre = s.slice(0, mid.index).replace(/\b(?:in|into)\s+(?:the\s+)?$/i, "");
+      s = (mid.text + " " + (pre + " " + s.slice(mid.index + mid.length))).replace(/\s+/g, " ").trim();
+      s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
+    }
+  }
   const offM = s.match(/^(ED|ER|ICU|PCU|PACU|OR|NICU|CCU|MICU|SICU|Med-Surg|MedSurg|[3-6][NS])\s*[-#]?\s*([0-9]{1,4}[A-Za-z]?)\b/i);
   let roomM = null;
   let customConsultSite = false;
@@ -769,7 +778,8 @@ function parseDictation(text, undoneIds) {
   // Cervical exam: 6/90/-1, 6 cm / 90% / -1, 6 cm 90% -1 (spoken "6 centimeters 90 percent minus 1"), "six ninety minus one", 6 cm.
   const examSet = v => { result.applied.exam = v; result.tokens.push("Exam " + v); };
   take(/\b(\d{1,2})\s*(?:cm)?\s*\/\s*(\d{1,3})\s*%?\s*\/\s*([+\-]?\d)(?!\d)/i, m => examSet(m[1] + "/" + m[2] + "/" + m[3]))
-    || take(/\b(\d{1,2})\s*cm\s+(\d{1,3})\s*%\s*([+\-]\d|0)?(?![\d\/])/i, m => examSet(m[1] + "/" + m[2] + (m[3] ? "/" + m[3] : "")))
+    || take(/\b(\d{1,2})\s*cm\s+(?:and\s+)?(\d{1,3})\s*%\s*(?:effaced\s*)?(?:(?:and|at)\s+)?(?:station\s+)?([+\-]\s?\d)?(?:\s*station\b)?(?![\d\/])/i, m => examSet(m[1] + "/" + m[2] + (m[3] ? "/" + m[3].replace(/\s+/g, "") : "")))
+    || take(/\b(\d{1,2})\s*cm\s+(?:effaced\s+)?(?:(?:and|at)\s+)?([+\-]\s?[0-5])\s*station\b/i, m => examSet(m[1] + " cm / " + m[2].replace(/\s+/g, "")))
     || take(/\b(\d{1,2})\s+(\d{2,3})\s*%?\s+([+\-]\d)(?![\d\/])/i, m => { if (+m[2] > 100) return false; examSet(m[1] + "/" + m[2] + "/" + m[3]); })
     || take(/\b(\d{1,2})\s*cm\b/i, m => examSet(m[1] + " cm"));
   take(/\b(?:pitocin|oxytocin|pit)\b(?!\s+(?:eligible|allowed|due|hold|held|off|stop(?:ped)?|pause(?:d)?)\b)(?:\s*(?:at|@))?\s*(\d+(?:\.\d+)?)?(?!\s*(?:am|pm|cm|w|wks?|weeks?|:)\b)/i, m => {
@@ -925,6 +935,62 @@ function parseDictation(text, undoneIds) {
   if (!result.tokens.length && !result.initials) result.errors.push("No recognized tokens.");
   result.ok = result.errors.length === 0;
   return result;
+}
+
+/* v89: a room spoken mid-sentence ("She's in room north 248 ...", "Patient in 3S 310 ...", "In room 4 ...").
+   Only explicitly cued rooms count: "room/rm/bed <unit?> <number>", "in <unit> <number>", or a compass/floor unit
+   ("north 248", "2 north 240", "3 south 312"). Bare numbers (age 26, 100 mg, 3 cm, 38.6) are never rooms.
+   Returns { index, length, text } with text rewritten to the leading-room form the start parser reads, or null. */
+function findMidSentenceRoom(s) {
+  const UNIT = "(?:(?:2|two)\\s*(?:north|south)|(?:3|4|5|6|three|four|five|six)\\s*[-\\s]?\\s*(?:north|south)|[3-6]\\s*[ns]|2\\s*[ns]|north|south|n|s|ed|er|icu|pcu|pacu|nicu|ccu|micu|sicu|or|med-surg|medsurg|triage|tr|ld|l&d)";
+  const NUM = "(\\d{1,4}[a-z]?)";
+  const NOT_CLIN = "(?!\\s*(?:mg|milligrams?|mcg|micrograms?|grams?|g|cm|centimet(?:er|re)s?|mm|%|percent|yo|yrs?|years?|y\\/o|wks?|weeks?|days?|units?|ml|cc|milliunits?|mu|hours?|hrs?|minutes?|mins?|am|pm|over)\b)(?![./]\\d)(?!\\.\\d)";
+  const cands = [];
+  const cued = new RegExp("\\b(?:room|rm|bed)\\.?\\s+(?:(?:number|no)\\.?\\s+|#\\s*)?(?:(" + UNIT + ")\\s+)?(?:(?:room|rm)\\s+)?" + NUM + "\\b" + NOT_CLIN, "gi");
+  const inUnit = new RegExp("\\bin\\s+(?:the\\s+)?(" + UNIT + ")\\s+(?:(?:room|rm)\\s+)?" + NUM + "\\b" + NOT_CLIN, "gi");
+  const unitOnly = new RegExp("(?:^|\\s)((?:(?:2|two)\\s*(?:north|south)|(?:3|4|5|6|three|four|five|six)\\s*[-\\s]?\\s*(?:north|south)|[3-6]\\s*[ns]|north|south))\\s+" + NUM + "\\b" + NOT_CLIN, "gi");
+  let m;
+  while ((m = cued.exec(s))) cands.push({ index: m.index, length: m[0].length, unit: m[1] || "", num: m[2], cue: true });
+  while ((m = inUnit.exec(s))) cands.push({ index: m.index, length: m[0].length, unit: m[1], num: m[2], cue: true });
+  while ((m = unitOnly.exec(s))) {
+    const lead = m[0].length - m[0].replace(/^\s+/, "").length;
+    cands.push({ index: m.index + lead, length: m[0].length - lead, unit: m[1], num: m[2], cue: false });
+  }
+  if (!cands.length) return null;
+  cands.sort((a, b) => a.index - b.index || b.length - a.length);
+  const c = cands[0];
+  const unit = canonRoomUnit(c.unit);
+  return { index: c.index, length: c.length, text: (unit ? unit + " " : "") + c.num.toUpperCase() };
+}
+function canonRoomUnit(u) {
+  let x = String(u || "").toLowerCase().replace(/[-\s]+/g, " ").trim();
+  if (!x) return "";
+  const fw = { two: "2", three: "3", four: "4", five: "5", six: "6" };
+  x = x.replace(/^(two|three|four|five|six)\b/, w => fw[w]);
+  if (x === "north" || x === "n") return "north";
+  if (x === "south" || x === "s") return "south";
+  if (/^2\s*n(?:orth)?$/.test(x)) return "2 north";
+  if (/^2\s*s(?:outh)?$/.test(x)) return "2 south";
+  const f = x.match(/^([3-6])\s*([ns])(?:orth|outh)?$/);
+  if (f) return f[1] + f[2].toUpperCase();
+  if (x === "er") return "ED";
+  if (x === "medsurg" || x === "med-surg") return "Med-Surg";
+  if (/^(?:ed|icu|pcu|pacu|nicu|ccu|micu|sicu|or)$/.test(x)) return x.toUpperCase();
+  if (x === "triage" || x === "tr") return "triage";
+  if (x === "ld" || x === "l&d") return "LD";
+  return "";
+}
+function startsWithRoomCue(s) {
+  const t = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
+  if (/^(?:ED|ER|ICU|PCU|PACU|OR|NICU|CCU|MICU|SICU|Med-Surg|MedSurg|[3-6][NS])\s*[-#]?\s*[0-9]/i.test(t)) return true;
+  if (/^(?:(?:2N|LD|L&D|LND)\s+)?(?:tr|triage)\s*[-#]?\s*[12]\b/i.test(t)) return true;
+  if (/^(?:\d\s?(?:north|south|east|west)|north|south|east|west)\s*\d/i.test(t)) return true;
+  if (/^\d/.test(t)) return true;
+  const m = t.match(/^([A-Za-z][A-Za-z&\/]{0,7})\\s*\\d/);
+  if (m && resolveUnitCode(m[1])) return true;
+  const m2 = t.match(/^(\d[A-Za-z][A-Za-z0-9&\/]{0,6})\\s*\\d/);
+  if (m2 && resolveUnitCode(m2[1])) return true;
+  return false;
 }
 
 function takeUnitAndRoom(s) {

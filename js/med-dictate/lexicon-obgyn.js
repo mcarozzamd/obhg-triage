@@ -295,7 +295,45 @@
   const patterns = [
     { re: /\b(?:strong|serum)\b(?=\s+(?:at\s+)?\d)/gi, to: 'SROM', rule: 'rom' },
     { re: /\bGBS\s*(?:pause|paws)\b/gi, to: 'GBS positive', rule: 'lab' },
-    { re: /\bGBS\s*(?:neck)\b/gi, to: 'GBS negative', rule: 'lab' }
+    { re: /\bGBS\s*(?:neck)\b/gi, to: 'GBS negative', rule: 'lab' },
+    // --- v89 (31 Dec 2026): real-world iPhone Audio Recap mishearings (Moonshine/Whisper) ---
+    { re: /\bspace\s+in\s+is\b/gi, to: 'patient is', rule: 'ob' },
+    // Labetalol
+    { re: /\b(?:the\s+)?(?:batalaw|battalaw|batala|batalaw's|baytalol|labetalaw|lebetalol|labetolol|labetalon)\b/gi, to: 'labetalol', rule: 'drug' },
+    { re: /\b(?:la|le|luh)\s+bet\s+a\s+(?:lol|law|lol's)\b/gi, to: 'labetalol', rule: 'drug' },
+    { re: /\b(?:the\s+)?beta\s+(?:law|lol)\b(?=\s+\d|\s+(?:mg|milligrams?)\b)/gi, to: 'labetalol', rule: 'drug' },
+    { re: /\b(?:the\s+)?beta\s+(?:law|lol)\b/gi, to: (m, ...a) => {
+        const full = a[a.length - 1], off = a[a.length - 2];
+        const ctx = full.slice(Math.max(0, off - 60), off) + ' ' + full.slice(off, off + m.length + 60);
+        return /\b(?:chtn|htn|hypertension|mg|milligrams?|po|bid|tid|pobid|labetalol|bp|pressures?)\b/i.test(ctx) ? 'labetalol' : m;
+      }, rule: 'drug' },
+    // Dose units
+    { re: /\b(\d+(?:\.\d+)?)\s+milligrams?\b/gi, to: (m, n) => n + ' mg', rule: 'dose', quiet: true },
+    { re: /\b(\d+(?:\.\d+)?)\s+micrograms?\b/gi, to: (m, n) => n + ' mcg', rule: 'dose', quiet: true },
+    // Route + frequency run-togethers (IVPB and IVP are left alone)
+    { re: /\bPO(BID|TID|QID|PRN)\b/gi, to: (m, f) => 'PO ' + f.toUpperCase(), rule: 'dose' },
+    { re: /\bPOQ(\d{1,2})H\b/gi, to: (m, h) => 'PO q' + h + 'h', rule: 'dose' },
+    { re: /\bIVQ(\d{1,2})H\b/gi, to: (m, h) => 'IV q' + h + 'h', rule: 'dose' },
+    { re: /\b(PO|IV)\s+(bid|tid|qid|prn)\b/gi, to: (m, r, f) => r.toUpperCase() + ' ' + f.toUpperCase(), rule: 'dose', quiet: true },
+    { re: /\b(PO|IV)\s+q\s*(\d{1,2})\s*h(?:rs?|ours?)?\b/gi, to: (m, r, h) => r.toUpperCase() + ' q' + h + 'h', rule: 'dose', quiet: true },
+    { re: /\b(PO|IV)\s+(?:b\s*i\s*d|bee\s+eye\s+dee)\b/gi, to: (m, r) => r.toUpperCase() + ' BID', rule: 'dose' },
+    // ROM Plus / AmniSure
+    { re: /\b(?:wrong|rom|ram|rome|rohm|rhom|rom's)\s+plus\b/gi, to: 'ROM Plus', rule: 'rom' },
+    { re: /\bamni\s*sure\b|\bamnee\s+sure\b|\bamni\s+shore\b/gi, to: 'AmniSure', rule: 'rom' },
+    // Effacement
+    { re: /\b(\d{1,3})\s*%\s*(?:of\s+face|a\s+face|faced|of\s+faced|efface)\b/gi, to: (m, n) => n + '% effaced', rule: 'exam' },
+    { re: /\b(\d{1,3})\s*(?:percent|per\s+cent)\s+(?:of\s+face|a\s+face|faced|effaced|efface)\b/gi, to: (m, n) => n + '% effaced', rule: 'exam' },
+    { re: /\b(\d{1,3})\s*%\s+effaced\b/gi, to: (m, n) => n + '% effaced', rule: 'exam', quiet: true },
+    // Epidural
+    { re: /\b(?:at\s+|a\s+|the\s+)?(?:paturo|paturo's|paddural|epiduro|epi\s+dural|eppy\s+dural)\b/gi, to: (m) => (/^(?:at|a|the)\s/i.test(m) && !/^a\s+paturo/i.test(m) ? (/^a\s/i.test(m) ? 'a epidural' : 'epidural') : 'epidural'), rule: 'analgesia' },
+    { re: /\b(desires|wants|requesting|requested|requests|placed|getting|has|with|for|an|the)\s+(?:an\s+|the\s+)?epidermal\b/gi, to: (m, v) => v + ' epidural', rule: 'analgesia' },
+    { re: /\b(desires|wants|requesting|requested|requests|for)\s+(?:an\s+|the\s+)?(?:a\s+)?doctoral\b/gi, to: (m, v) => v + ' epidural', rule: 'analgesia' },
+    // Cervix
+    { re: /\b(?:her|the)\s+ex\s+of\b(?=\s+(?:\d|zero|one|two|three|four|five|six|seven|eight|nine|ten|and\b|closed|complete))/gi, to: 'cervix of', rule: 'exam' },
+    { re: /\bcervics\b|\bservice\s+of\b(?=\s+\d{1,2}\s*(?:cm|centimet|%|percent))/gi, to: (m) => /^service/i.test(m) ? 'cervix of' : 'cervix', rule: 'exam' },
+    // Station
+    { re: /\b(?:minus|negative|neg)\s+(zero|one|two|three|four|five|[0-5])\s+station\b/gi, to: (m, n) => '-' + ({ zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5 }[String(n).toLowerCase()] ?? n) + ' station', rule: 'exam' },
+    { re: /(?:^|\s)-\s+([0-5])\s+station\b/gi, to: (m, n) => (m.startsWith(' ') ? ' ' : '') + '-' + n + ' station', rule: 'exam', quiet: true },
   ];
 
   const fuzzyTerms = [

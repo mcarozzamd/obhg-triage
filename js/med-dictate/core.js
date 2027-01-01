@@ -190,6 +190,49 @@
     return parts[parts.length - 1].replace(/^[^A-Za-z.]+|[^A-Za-z.]+$/g, '');
   }
 
+
+  /* v89: collapse runaway ASR repetition loops (trailing-silence hallucinations such as
+     "She's a doctoral and she's a doctoral She's a doctoral ..."). A 2-12 word phrase repeated
+     3+ times in a row (an "and"/"then" joiner between repeats is allowed) keeps its first copy only.
+     Single-word repeats and non-consecutive repeats are never touched. */
+  function collapseRepetitionLoops(text) {
+    const src = String(text == null ? '' : text);
+    if (!src.trim()) return src;
+    const words = src.trim().split(/\s+/);
+    const norm = w => String(w).toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/^[^a-z0-9%']+|[^a-z0-9%']+$/g, '');
+    let nrm = words.map(norm);
+    const JOIN = /^(?:and|then|&)$/;
+    for (let guard = 0; guard < 50; guard++) {
+      let hit = null;
+      for (let i = 0; i < words.length && !hit; i++) {
+        const maxN = Math.min(12, Math.floor((words.length - i) / 3));
+        for (let n = maxN; n >= 2 && !hit; n--) {
+          const phrase = nrm.slice(i, i + n);
+          if (phrase.length < n || phrase.some(x => !x || !/[a-z]/i.test(x))) continue;
+          let j = i + n, reps = 1;
+          while (j < words.length) {
+            let k = j;
+            if (JOIN.test(nrm[k]) && k + 1 + n <= words.length) {
+              let ok = true;
+              for (let q = 0; q < n; q++) if (nrm[k + 1 + q] !== phrase[q]) { ok = false; break; }
+              if (ok) k = k + 1;
+            }
+            if (k + n > words.length) break;
+            let same = true;
+            for (let q = 0; q < n; q++) if (nrm[k + q] !== phrase[q]) { same = false; break; }
+            if (!same) break;
+            reps++; j = k + n;
+          }
+          if (reps >= 3) hit = { from: i + n, to: j };
+        }
+      }
+      if (!hit) break;
+      words.splice(hit.from, hit.to - hit.from);
+      nrm = words.map(norm);
+    }
+    return words.join(' ');
+  }
+
   function normalize(input, opts) {
     opts = opts || {};
     const raw = String(input == null ? '' : input);
@@ -251,6 +294,10 @@
     }
 
     let s = raw.trim().replace(/[\u2018\u2019]/g, "'").replace(/[\u201C\u201D]/g, '"').replace(/\s+/g, ' ');
+    {
+      const collapsed = collapseRepetitionLoops(s);
+      if (collapsed !== s) { recordFix(s, collapsed, 'repeat-loop', 'pattern', true, 0); s = collapsed; }
+    }
 
     const lockedSpans = [];
     if (personalEntries.length) {
@@ -633,5 +680,5 @@
     return normalize(prevResult.raw, Object.assign({}, opts || {}, { undoneIds: nextUndone }));
   }
 
-  return { version: VERSION, normalize: normalize, undo: undo, registerPack: registerPack, registerSite: registerSite, getPack: getPack, getSite: getSite, metaphone: metaphone, levenshtein: levenshtein };
+  return { version: VERSION, normalize: normalize, undo: undo, collapseRepetitionLoops: collapseRepetitionLoops, registerPack: registerPack, registerSite: registerSite, getPack: getPack, getSite: getSite, metaphone: metaphone, levenshtein: levenshtein };
 }));
