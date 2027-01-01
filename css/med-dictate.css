@@ -288,3 +288,11 @@
 .md-calib-score { display: block; box-sizing: border-box; width: 100%; border-radius: 10px; line-height: 1.4; overflow-wrap: anywhere; margin-bottom: 6px; }
 .md-calib-new, .md-calib-dict { margin: 3px 0; font-size: 12.5px; color: #475569; }
 .md-calib-dict { margin-bottom: 10px; }
+
+/* v92: Shift Hub guideline chip — Card | Flow choice when a matching flow diagram exists */
+.gl-chip.gl-split { padding: 1px 2px 1px 8px; gap: 3px; cursor: default; }
+.gl-split-label { padding-right: 3px; }
+.gl-chip.gl-choice { padding: 3px 8px; min-height: 26px; background: #fff; border-color: #93c5fd; font-weight: 700; }
+.gl-chip.gl-choice-flow { background: #f5f3ff; color: #5b21b6; border-color: #c4b5fd; }
+.gl-split.is-urgent .gl-choice { border-color: #fca5a5; }
+.gl-split.is-urgent .gl-choice-flow { background: #fff; color: #b91c1c; }

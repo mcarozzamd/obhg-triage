@@ -314,6 +314,30 @@
     const match = it => !terms.length || (D.browseMatch ? D.browseMatch(it, q) : terms.every(t => D.searchText(it).includes(t)));
     const groups = [['Flow diagrams', i => i.kind === 'diagram'], ['OB cards', i => i.kind === 'card' && i.book === 'OB'], ['GYN companion cards', i => i.kind === 'card' && i.book === 'GYN']];
     let h = '';
+    // v92: with a query, rank Guideline Cards and Flow Diagrams together by clinical relevance
+    // (id, title, synonym/abbreviation/drug, all-terms, typo tolerance) via js/clinical-search.js.
+    const CS = self.ClinicalSearch;
+    if (terms.length && CS && typeof CS.search === 'function') {
+      const ranked = CS.search(rawQ, C, D);
+      if (!ranked.length) { $('list').innerHTML = '<p>No matches.</p>'; return; }
+      const nCards = ranked.filter(r => r.kind !== 'diagram').length, nFlows = ranked.length - nCards;
+      h += '<div class="grp" id="cs-summary">Best matches (' + ranked.length + ') · ' + nCards + ' card' + (nCards === 1 ? '' : 's') + ' · ' + nFlows + ' flow diagram' + (nFlows === 1 ? '' : 's') + '</div>';
+      ranked.forEach((r, n) => {
+        const it = r.item;
+        const badge = it.kind === 'diagram' ? '<span class="badge cs-kind cs-flow">Flow Diagram</span>' : '<span class="badge cs-kind cs-card">Card</span>';
+        const viaKey = v => CS.tokens(v).join('');
+        const via = r.via && viaKey(r.via) !== viaKey(rawQ) ? '<span class="cs-via">Matched via “' + esc(r.via) + '”</span>' : '';
+        let snip = '';
+        const txt = String(it.text || '').replace(/\s+/g, ' ');
+        const ix = it.kind === 'diagram' ? -1 : txt.toLowerCase().indexOf(terms[0]);
+        if (ix >= 0) snip = esc(txt.slice(Math.max(0, ix - 40), ix + 80)).replace(new RegExp(terms[0].replace(/[.*+?^$()|[\]\\]/g, '\\$&'), 'gi'), m => '<mark>' + m + '</mark>');
+        h += '<button type="button" class="cs-hit" data-open="' + esc(it.id) + '" data-rank="' + (n + 1) + '"><span class="lid">' + kindLabel(it) + '</span>' + esc(label(it)) + ' ' + badge +
+          (it.superseded ? ' <span class="badge warn">SUPERSEDED</span>' : '') + (it.flags && it.flags.length ? ' <span class="badge">⚑ ' + it.flags.length + '</span>' : '') +
+          via + (snip ? '<span class="snip">…' + snip + '…</span>' : '') + '</button>';
+      });
+      $('list').innerHTML = h;
+      return;
+    }
     for (const [g, fn] of groups) {
       const its = C.items.filter(fn).filter(match);
       if (!its.length) continue;
