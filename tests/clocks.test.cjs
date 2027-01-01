@@ -165,5 +165,5 @@ test('UI wiring: edit sheet has Start/Due time inputs, nudge chips, Save / Done 
   assert.match(src, /Custom Quick Clock/);
   assert.match(src, /id="clkCustH"/);
   const sw = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8');
-  assert.match(sw, /v89-2026-12-31-audio-recap/);
+  assert.match(sw, /v90-2026-12-31-confirm-save/);
 });

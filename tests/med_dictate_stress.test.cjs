@@ -345,7 +345,7 @@ test('stress guardrail: new served files have no external CDN and content.js mat
 test('stress guardrail: production service worker cache name and new precache entries', () => {
   const sw = fs.readFileSync(path.join(SITE, 'sw.js'), 'utf8');
   assert.match(sw, /obhg-triage-|const PREFIX = 'obhg-triage-'/);
-  assert.match(sw, /v89-2026-12-31-audio-recap/);
+  assert.match(sw, /v90-2026-12-31-confirm-save/);
   assert.match(sw, /js\/med-dictate\/qr-svg\.js/);
   assert.match(sw, /js\/med-dictate\/site-pack\.js/);
 });

@@ -295,6 +295,8 @@
   const patterns = [
     { re: /\b(?:strong|serum)\b(?=\s+(?:at\s+)?\d)/gi, to: 'SROM', rule: 'rom' },
     { re: /\bGBS\s*(?:pause|paws)\b/gi, to: 'GBS positive', rule: 'lab' },
+    // v90: dictation can glue ROM to GBS ("AROMGBS").
+    { re: /\b(AROM|SROM|PROM|PPROM)\s*GBS\b/gi, to: (m, k) => k.toUpperCase() + ' GBS', rule: 'rom' },
     { re: /\bGBS\s*(?:neck)\b/gi, to: 'GBS negative', rule: 'lab' },
     // --- v89 (31 Dec 2026): real-world iPhone Audio Recap mishearings (Moonshine/Whisper) ---
     { re: /\bspace\s+in\s+is\b/gi, to: 'patient is', rule: 'ob' },

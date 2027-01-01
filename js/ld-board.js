@@ -671,12 +671,24 @@ function parseDictation(text, undoneIds) {
     const n = digit || { three: "3", four: "4", five: "5", six: "6" }[word.toLowerCase()];
     return n + (dd || wd)[0].toUpperCase() + " ";
   });
+  // v90: dictation can glue a room number to the initials ("North 228AB", "N238AB", "2N 238AB", "room 238AB").
+  // Split "238AB" into "238 AB" when the letters are 2-3 initials and the number sits in a room position.
+  // A single trailing letter stays part of the room (off-floor "3S 310A"), and off-floor consult rooms are left alone.
+  s = splitGluedRoomInitials(s);
   // v89: room spoken mid-sentence, only when the dictation does not already start with a room.
   if (!startsWithRoomCue(s)) {
     const mid = findMidSentenceRoom(s);
     if (mid) {
       const pre = s.slice(0, mid.index).replace(/\b(?:in|into)\s+(?:the\s+)?$/i, "");
-      s = (mid.text + " " + (pre + " " + s.slice(mid.index + mid.length))).replace(/\s+/g, " ").trim();
+      // v90: initials spoken right after a mid-sentence room ("room north 238 AB G1") stay right after the room.
+      let tail = s.slice(mid.index + mid.length);
+      let init = "";
+      const initM = tail.match(/^\s+([A-Za-z]{2,3})(?=\s|$)/);
+      if (initM && !DICT_INIT_NOT.test(initM[1]) && !/^(?:is|in|at|on|to|of|and|the|she|her|was|has|had|for|with|yo|mg|cm|po|iv|gbs|rom)$/i.test(initM[1])) {
+        init = " " + initM[1];
+        tail = tail.slice(initM[0].length);
+      }
+      s = (mid.text + init + " " + (pre + " " + tail)).replace(/\s+/g, " ").trim();
       s = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
     }
   }
@@ -980,6 +992,27 @@ function canonRoomUnit(u) {
   if (x === "ld" || x === "l&d") return "LD";
   return "";
 }
+
+/* v90: "North 228AB" / "N238AB" / "2N 238AB" / "room 238AB" / "238AB" -> room number + initials.
+   Only 2-3 trailing letters are treated as initials. One trailing letter is a bed/wing letter and is kept.
+   Off-floor consult prefixes (ED, 3S, 5S, 6S, ICU...) keep their room text unchanged. */
+function splitGluedRoomInitials(s) {
+  const offBefore = /(?:^|\s)(?:ED|ER|ICU|PCU|PACU|OR|NICU|CCU|MICU|SICU|Med-Surg|MedSurg|[3-6]\s*[NS])\s*[-#]?\s*$/i;
+  const roomBefore = /(?:^|[^A-Za-z0-9])(?:(?:in|into)\s+(?:the\s+)?)?(?:(?:room|rm|bed)\.?\s+)?(?:(?:\d\s*)?(?:north|south|east|west)|[2-6]\s*[ns]|[ns]|ld|l&d|lnd|2n)?\s*[-#]?\s*$/i;
+  return String(s || "").replace(/(?<![0-9])(\d{1,4})([A-Za-z]{2,3})\b/g, (m, num, letters, idx, full) => {
+    const before = full.slice(0, idx);
+    if (offBefore.test(before)) return m;
+    const known = layout.some(u => u.rooms.some(r => String(r).toUpperCase() === num.toUpperCase()));
+    const atRoom = before.trim() === "" || roomBefore.test(before);
+    if (!known && !atRoom) return m;
+    // A known board room glued to initials is always split. An unknown number is split only in a room position,
+    // so the preview can say that room is not on the list instead of "Start with a room number".
+    if (!known && !atRoom) return m;
+    if (!atRoom && !known) return m;
+    return num + " " + letters;
+  });
+}
+
 function startsWithRoomCue(s) {
   const t = s.replace(/^(?:in\s+)?(?:room|rm)\.?\s*(?=\S)/i, "");
   if (/^(?:ED|ER|ICU|PCU|PACU|OR|NICU|CCU|MICU|SICU|Med-Surg|MedSurg|[3-6][NS])\s*[-#]?\s*[0-9]/i.test(t)) return true;
@@ -2132,6 +2165,28 @@ function overwriteNotes(parsed, ex) {
   if (a.provider_name && ex.provider_name) chk("Provider", provLabel(ex), provLabel({ provider: a.provider, provider_name: a.provider_name, provider_clinic: a.provider_clinic }));
   return out;
 }
+
+/* v90: a parse that cannot be saved must never look like a live Confirm and save that does nothing.
+   The button stays tappable; tapping it puts the reason right beside the button and highlights it. */
+function showConfirmBlocked(box, parsed, extra) {
+  const why = document.getElementById("parseConfirmWhy");
+  const errs = (parsed && parsed.errors || []).slice();
+  if (parsed && !parsed.room && !errs.some(e => /room/i.test(e))) errs.push("No room was found, so nothing was saved.");
+  let msg = extra || errs.join(" ") || "This update cannot be saved yet.";
+  if (/Room 228 is not on/i.test(msg)) msg += " 2 North skips 228, 230, 232 and 242. Check the room number.";
+  if (why) {
+    why.hidden = false;
+    why.textContent = "Not saved: " + msg;
+    why.classList.add("flash");
+    try { why.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+  }
+  const top = box && box.querySelector(".err");
+  if (top && top !== why) {
+    top.classList.add("flash");
+    try { top.scrollIntoView({ block: "center", behavior: "smooth" }); } catch (e) {}
+  }
+}
+
 function showPreview(parsed) {
   try {
     if (boardTeach && parsed && parsed._mdResult && !(parsed.undoneIds || []).length) {
@@ -2172,8 +2227,9 @@ function showPreview(parsed) {
     ${overwriteNotes(parsed, existing).length ? `<p class="err">Replaces what is on the card: ${overwriteNotes(parsed, existing).map(esc).join("; ")}.</p>` : ""}
     <div class="actions">
       <button type="button" class="cancel" id="parseCancel">Cancel</button>
-      <button type="button" class="ok" id="parseConfirm" ${parsed.ok ? "" : "disabled"}>Confirm and save</button>
-    </div>`;
+      <button type="button" class="ok" id="parseConfirm" ${parsed.ok ? "" : 'aria-disabled="true"'}>Confirm and save</button>
+    </div>
+    <p class="err" id="parseConfirmWhy" hidden></p>`;
   box.querySelectorAll("[data-undo-id]").forEach(btn => {
     btn.onclick = () => {
       const uid = btn.getAttribute("data-undo-id");
@@ -2191,9 +2247,17 @@ function showPreview(parsed) {
   document.getElementById("parseCancel").onclick = () => { pendingParse = null; box.hidden = true; };
   const c = document.getElementById("parseConfirm");
   if (c) c.onclick = () => {
-    if (!pendingParse || !pendingParse.ok) return;
+    if (!pendingParse || !pendingParse.ok || !pendingParse.room) {
+      showConfirmBlocked(box, pendingParse);
+      return;
+    }
     const room = pendingParse.room;
-    applyParsed(pendingParse);
+    try {
+      applyParsed(pendingParse);
+    } catch (e) {
+      showConfirmBlocked(box, pendingParse, "Could not save this update. " + ((e && e.message) || ""));
+      return;
+    }
     pendingParse = null;
     box.hidden = true;
     document.getElementById("dictation").value = "";

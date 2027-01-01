@@ -408,3 +408,8 @@
 @media print { .add-pt-row { display: none !important; } }
 
 .checkout-item .sub { color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+
+/* v90: Confirm and save that cannot save is visibly inactive, but still tappable so the reason can be shown. */
+.preview .ok[aria-disabled="true"] { background: #9bb5a6; color: #f4f7f5; box-shadow: none; }
+.preview .err.flash { outline: 3px solid var(--due); outline-offset: 2px; background: #fff1f0; border-radius: 6px; }
+#parseConfirmWhy { margin: 8px 0 0; }
