@@ -41,7 +41,8 @@ const PREFIX = 'obhg-triage-';
 // v86 (31 Dec 2026): sole Shift Hub hero and responsive iPad/desktop layout.
 // v87 (31 Dec 2026): dictation self-learning, term sharing, Hospital / Site Pack QR share; off-floor consult units add 3S, 5S, 6S and remove 4N.
 // v88 (31 Dec 2026): Rapid Responder — Live Emergency (6 tracks) + 36-step Interactive Simulation Drills + balanced 2x4 starter grid.
-const CACHE = PREFIX + 'v88-2026-12-31-rapid-responder';
+// v88.1 (31 Dec 2026): feature showcase page + walkthrough video; Super Coder grid cache-buster for stale v86 CSS.
+const CACHE = PREFIX + 'v88-2026-12-31-showcase';
 const ASSETS = [
   './',
   './index.html',
@@ -165,6 +166,7 @@ self.addEventListener('fetch', e => {
       : path.endsWith('/rapid-responder.html') ? './rapid-responder.html'
       : path.endsWith('/resident.html') ? './resident.html'
       : path.endsWith('/hub.html') ? './hub.html'
+      : path.endsWith('/showcase.html') ? './showcase.html'
       : './index.html';
     e.respondWith(fetch(e.request).then(resp => { const copy = resp.clone(); caches.open(CACHE).then(c => c.put(page, copy)); return resp; })
       .catch(() => caches.open(CACHE).then(c => c.match(page))));

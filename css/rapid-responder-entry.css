@@ -5,3 +5,6 @@
 .top-links .board-link.rr-board-pill{background:#b3121b;border-color:#b3121b;color:#fff;font-weight:800}
 .top-links .board-link.rr-board-pill:active{background:#7f0d14}
 @media (max-width:639px){#view-start .start-grid .start-tile.start-rapid .st-sub{white-space:normal;overflow:visible;text-overflow:clip}}
+
+/* v88 cache-buster: keep Super Coder in the 2x4 grid even if a stale v86 responsive stylesheet is served. */
+#view-start .start-grid > #start-coder{grid-column:auto;justify-self:stretch;width:100%}

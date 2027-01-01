@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OB OnCall — Bedside Command Center for L&amp;D Teams</title>
+<meta name="description" content="OB OnCall: the instant, offline-first, zero-PHI bedside command center for Labor &amp; Delivery teams. Feature tour and narrated video walkthrough.">
+<meta name="theme-color" content="#0d2342">
+<link rel="icon" href="assets/icons/icon-192.png">
+<style>
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#14233b;background:#f3f6fa;line-height:1.5}
+img{max-width:100%;display:block}
+a{color:inherit}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.hero{background:radial-gradient(900px 500px at 85% 0%,#1d3f6e 0%,#0d2342 50%,#08162b 100%);color:#fff;padding:22px 0 56px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px}
+.brand .dot{width:32px;height:32px;border-radius:9px;background:#b3121b;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px}
+.brand small{font-weight:600;color:#9fb6d6;font-size:12px;letter-spacing:1.4px;text-transform:uppercase}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:12px;padding:13px 22px;font-weight:800;font-size:17px;text-decoration:none;border:2px solid transparent}
+.btn.primary{background:#b3121b;color:#fff;box-shadow:0 8px 24px rgba(179,18,27,.35)}
+.btn.ghost{border-color:rgba(255,255,255,.45);color:#fff}
+.hero-grid{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center;margin-top:40px}
+.badge{display:inline-block;background:#b3121b;font-weight:800;font-size:13px;letter-spacing:1.4px;padding:7px 13px;border-radius:999px;text-transform:uppercase}
+h1{font-size:clamp(34px,5vw,56px);line-height:1.05;margin:16px 0 14px;letter-spacing:-1px;font-weight:900}
+.lead{font-size:clamp(17px,2vw,21px);color:#d6e2f3;margin:0 0 24px;max-width:620px}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.hero-shots{display:flex;justify-content:center;gap:16px;align-items:flex-end}
+.hero-shots img{border-radius:22px;box-shadow:0 24px 60px rgba(0,0,0,.5),0 0 0 5px rgba(255,255,255,.1);width:auto;height:560px}
+.hero-shots img:last-child{height:520px;margin-bottom:28px}
+section{padding:56px 0}
+.sec-h{text-align:center;max-width:760px;margin:0 auto 28px}
+.sec-h h2{font-size:clamp(26px,3.4vw,38px);margin:0 0 8px;letter-spacing:-.5px;color:#0d2342}
+.sec-h p{margin:0;color:#4a5b75;font-size:18px}
+.video-card{background:#08162b;border-radius:22px;padding:12px;box-shadow:0 20px 50px rgba(13,35,66,.25)}
+video{width:100%;border-radius:14px;display:block;background:#000;aspect-ratio:16/9}
+.video-meta{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:#c9d6ea;font-size:14px;padding:10px 8px 2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}
+.card{background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 6px 22px rgba(13,35,66,.08);border-top:6px solid var(--c,#1f5fa8);display:grid;grid-template-columns:1fr 200px;gap:0}
+.card .txt{padding:22px 22px 22px 24px}
+.card .num{display:inline-flex;width:34px;height:34px;border-radius:10px;background:var(--c,#1f5fa8);color:#fff;align-items:center;justify-content:center;font-weight:900;margin-bottom:10px}
+.card h3{margin:0 0 8px;font-size:22px;color:#0d2342;line-height:1.2}
+.card ul{margin:0;padding-left:20px;color:#34445e}
+.card li{margin:0 0 6px}
+.card .media{background:#eef2f7;display:flex;align-items:flex-start;justify-content:center;padding:16px 14px 0;overflow:hidden;max-height:520px}
+.card .media img{border-radius:14px 14px 0 0;box-shadow:0 8px 22px rgba(0,0,0,.18);width:100%;height:auto}
+.pills{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:30px}
+.pills span{background:#fff;border:1.5px solid #d5deea;border-radius:999px;padding:8px 14px;font-weight:700;color:#0d2342;font-size:15px}
+.bottom-cta{background:#0d2342;color:#fff;border-radius:22px;padding:34px 26px;text-align:center;margin-top:40px}
+.bottom-cta h2{margin:0 0 8px;font-size:30px}
+.bottom-cta p{margin:0 0 20px;color:#c9d6ea}
+footer{background:#08162b;color:#aebfda;padding:26px 0;font-size:14px;text-align:center}
+footer strong{color:#fff}
+@media (max-width:900px){
+ .hero-grid{grid-template-columns:1fr;text-align:center}
+ .lead{margin-left:auto;margin-right:auto}
+ .cta{justify-content:center}
+ .grid{grid-template-columns:1fr}
+}
+@media (max-width:560px){
+ .card{grid-template-columns:1fr}
+ .card .media{padding:0 40px;max-height:420px}
+ .card .media img{border-radius:14px 14px 0 0}
+ .hero-shots img{height:400px}
+ .hero-shots img:last-child{height:370px}
+}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <div class="top">
+      <div class="brand"><span class="dot">+</span> OB OnCall <small>v88</small></div>
+      <a class="btn ghost" href="./index.html">Launch Live App</a>
+    </div>
+    <div class="hero-grid">
+      <div>
+        <span class="badge">100% Offline · Zero PHI · Zero IT / BAA Friction</span>
+        <h1>OB OnCall — Bedside Command Center for L&amp;D Teams</h1>
+        <p class="lead">The instant, offline-first shift board, dictation, emergency timers, and simulation drills built by an OB hospitalist for Labor &amp; Delivery nurses and physicians.</p>
+        <div class="cta">
+          <a class="btn primary" href="./index.html">Launch Live App</a>
+          <a class="btn ghost" href="#video">Watch the Walkthrough</a>
+        </div>
+      </div>
+      <div class="hero-shots">
+        <img src="assets/showcase-home-iphone.png" alt="OB OnCall start page with Shift Hub and Rapid Responder" width="1170" height="2532">
+        <img src="assets/showcase-rapid-grid-iphone.png" alt="Rapid Responder six-track Live Emergency grid" width="1170" height="2532">
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="video">
+  <div class="wrap">
+    <div class="sec-h"><h2>Watch the 70-second walkthrough</h2><p>A quick narrated tour of every flagship feature.</p></div>
+    <div class="video-card">
+      <video controls playsinline preload="metadata" poster="assets/ob-oncall-walkthrough-poster.png">
+        <source src="assets/ob-oncall-walkthrough.mp4" type="video/mp4">
+        Your browser does not support embedded video. <a href="assets/ob-oncall-walkthrough.mp4">Download the walkthrough</a>.
+      </video>
+      <div class="video-meta"><span>OB OnCall v88 · Narrated feature walkthrough</span><span>1:11 · HD</span></div>
+    </div>
+  </div>
+</section>
+
+<section id="features" style="padding-top:10px">
+  <div class="wrap">
+    <div class="sec-h"><h2>Six flagship features</h2><p>Built around a real 24-hour L&amp;D shift. Works on iPhone, iPad, and desktop, and installs to the Home Screen.</p></div>
+    <div class="grid">
+      <article class="card" style="--c:#1f5fa8">
+        <div class="txt"><div class="num">1</div><h3>Shift Hub &amp; Smart Clinical Clocks</h3>
+          <ul><li>Every room on one multi-column board, with status at a glance</li><li>Editable running clocks with a Next Up bar: severe-BP recheck, GBS redose, PPH recheck, MgSO4 stop</li><li>ED &amp; Off-Floor Consults with automatic guideline chips</li><li>One-tap shift handoff at sign-out</li></ul></div>
+        <div class="media"><img src="assets/showcase-shifthub-ipad.png" alt="Shift Hub on iPad with rooms, clocks, and consults"></div>
+      </article>
+      <article class="card" style="--c:#0f7b6c">
+        <div class="txt"><div class="num">2</div><h3>Offline med-dictate &amp; Site Pack QR</h3>
+          <ul><li>Dictation tuned for OB language: “room two forty” becomes room 240</li><li>Auto-corrections you can tap to undo</li><li>On-device self-learning: “Always fix X → Y?”</li><li>60-second Hospital / Site Pack setup, shared with the unit by offline QR code</li></ul></div>
+        <div class="media"><img src="assets/showcase-dictation-iphone.png" alt="Dictation preview with correction chips"></div>
+      </article>
+      <article class="card" style="--c:#b3121b">
+        <div class="txt"><div class="num">3</div><h3>Rapid Responder — Live Emergency Mode</h3>
+          <ul><li>Six tracks: Maternal ACLS/BLS, Adult/GYN ACLS/BLS, NRP, PPH/MTP, Severe HTN/Eclampsia, Shoulder Dystocia</li><li>4:00 PMCD incision and 5:00 delivery countdowns, 2:00 CPR cycle</li><li>NRP 9th Edition Golden Minute, live SpO2 targets, weight-based dosing</li><li>Timestamped event log, ready to copy into your note</li></ul></div>
+        <div class="media"><img src="assets/showcase-rapid-acls-iphone.png" alt="Maternal ACLS track with PMCD countdown"></div>
+      </article>
+      <article class="card" style="--c:#6b3fa0">
+        <div class="txt"><div class="num">4</div><h3>Interactive Nurse &amp; Physician Simulation Drills</h3>
+          <ul><li>PPH, Shoulder Dystocia, and Severe HTN / Eclampsia scenarios</li><li>Separate L&amp;D Nurse (RN) and Physician (MD/DO) tracks, 36 timed steps</li><li>Answer by multiple choice, typed text, or voice dictation</li><li>Printable drill completion and debrief summary for unit drill records</li></ul></div>
+        <div class="media"><img src="assets/showcase-drill-ipad.png" alt="Simulation drill step with answer modes"></div>
+      </article>
+      <article class="card" style="--c:#b7791f">
+        <div class="txt"><div class="num">5</div><h3>Visual Algorithms &amp; Guideline Cross-Links</h3>
+          <ul><li>One-page visual flowcharts for triage and inpatient OB decisions</li><li>Patient-to-guideline chips link each room to the matching protocol</li><li>Super Coder CPT &amp; ICD-10 quick reference</li><li>Resident Mode teaching and pearls, plus note templates</li></ul></div>
+        <div class="media"><img src="assets/showcase-browse-ipad.png" alt="Browse guidelines list of visual algorithms"></div>
+      </article>
+      <article class="card" style="--c:#2f7d32">
+        <div class="txt"><div class="num">6</div><h3>Bilingual Patient Education &amp; Zero-PHI Design</h3>
+          <ul><li>40 bilingual English / Spanish patient handouts on the phone, no printing</li><li>Initials and room numbers only. No names, MRNs, or dates of birth</li><li>All data stays on the device: no server, no login, no analytics of patient data</li><li>Works fully offline after the first load</li></ul></div>
+        <div class="media"><img src="assets/showcase-education-ipad.png" alt="Bilingual patient education handouts with English and Spanish"></div>
+      </article>
+    </div>
+    <div class="pills"><span>iPhone</span><span>iPad</span><span>Desktop</span><span>Install to Home Screen</span><span>Works offline</span><span>Initials only</span></div>
+    <div class="bottom-cta">
+      <h2>Try OB OnCall now</h2>
+      <p>No download, no account. Open it in your browser and add it to your Home Screen.</p>
+      <a class="btn primary" href="./index.html">Launch Live App</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap"><strong>Decision support &amp; simulation training tool · not unit policy · not the medical record · zero PHI</strong><br>Doses to be checked against pharmacy build and current institutional protocol.</div>
+</footer>
+</body>
+</html>
